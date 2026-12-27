@@ -5,7 +5,7 @@ Northwind Clinics, Office Administrator, req 4471. Near West Side of Chicago, hy
 **Verdict: APPLY**
 
 - Pay: $56,000 to $64,000 clears the $52,000 floor and the conditional band, and includes John's $60,000 target. It matches the Northwind row in SCREEN.md.
-- Fit: The weekly schedule maps to scheduling, the evening check to insurance claims, the binder to written procedures. QuickBooks is entering and checking only, which is fine because it is preferred, not required.
+- Fit: The evening check and the unpaid list map to insurance claims, the weekly schedule to scheduling, the shared order list to supplies, the binder to written procedures. QuickBooks is preferred: certified, but entering and checking only.
 - Level: Fits. About four years as an Office Administrator plus the front desk before that. No people to manage, no refused title.
 - Gates: None tripped. Office schedule, commute, benefits and hours meet SCREEN.md.
-- Next: The larger office team offers room to learn. Lead with the schedule bullet, then the claims check. Send application questions to recruiting@northwind-clinics.example.com. No separate outreach under the application authorization.
+- Next: The larger office team offers room to learn. Lead with the two claims bullets, then the schedule. Send application questions to recruiting@northwind-clinics.example.com. No separate outreach under the application authorization.

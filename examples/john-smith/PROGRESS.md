@@ -13,7 +13,7 @@
 ## Open questions
 - Bramble Point Staffing: client name and rate before any resume (PIPELINE.md).
 - Orchardline Distribution: pay range and office days before applying.
-- First aid certificate runs out on 2027-04-12: renew it or take it off the resume.
+- QuickBooks Online certificate from 2025-09-20: ask Intuit whether it has to be renewed.
 
 ## Gaps (known thin spots, not to be filled with guesses)
 - The double supplier charges have no confirmed outcome. Interview only, never "money saved".

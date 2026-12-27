@@ -2,7 +2,7 @@
 
 Usage:
   <python> tools/build_resume.py <data>/resume/resume.md
-  options: --pages 2 (allowed pages, default 1)   --spacing compact|normal|roomy|relaxed|airy|large|loose|open|wide (force a layout)
+  options: --pages 2 (allowed pages, default 1)   --spacing compact|snug|normal|roomy, and with --allow-short relaxed|airy|large|loose|open|wide (force a layout)
            --suffix Healthcare (variant name)       --profile <folder> (where RESUME-RULES, VOICE, NUMBERS live)
            --out <folder> (write elsewhere, for samples and tests)   --no-pdf (Word file only, no gate)
            --paper a4|letter (default: the "Paper:" line in RESUME-RULES.md, else letter, for the US and Canada)
@@ -14,7 +14,7 @@ Usage:
 What it does:
   1. Builds First_Last_Resume.docx: one column, Calibri, real Title, Heading and bullet styles, contact details
      in the page body, no tables, text boxes, images, headers or footers. That is what ATS software reads best.
-  2. Makes the PDF (Word on Windows, else LibreOffice) in the likeliest of six layouts and keeps the
+  2. Makes the PDF (Word on Windows, else LibreOffice) in the likeliest of four tight layouts and keeps the
      one that fills the page best without going past the allowed page count.
   3. Puts the result in <data>/resume/draft/ and runs the QUALITY GATE on it. <data>/resume/live/ is what the user approved, so it only
      changes with --publish. Then the previous files go to <data>/resume/history/NN_YYYY-MM-DD/. Nothing is deleted.
@@ -45,21 +45,22 @@ import paths  # noqa: E402
 
 FONT = "Calibri"
 ACCENT = (0x1F, 0x3A, 0x5F)
-TIERS = {  # tightest first. A solid page lands between 85 and 96% in one of them. A thin one doesn't, and that is on purpose.
-    "compact": dict(body=10, after=0.5, section=7, role=4, lr=0.6, tb=0.5, line=1.0),
-    "normal": dict(body=10.5, after=1.5, section=10, role=6, lr=0.6, tb=0.55, line=1.03),
-    "roomy": dict(body=10.5, after=2.5, section=14, role=8, lr=0.6, tb=0.65, line=1.08),
-    "relaxed": dict(body=10.5, after=3.5, section=17, role=10, lr=0.6, tb=0.75, line=1.13),
-    "airy": dict(body=10.5, after=4.5, section=20, role=12, lr=0.6, tb=0.8, line=1.17),
-    "large": dict(body=11, after=4, section=18, role=11, lr=0.6, tb=0.75, line=1.13),
+TIERS = {  # tightest first. All of them are tight: a page is filled with lines, never with the space between them.
+    "compact": dict(body=10, after=0.5, section=8, role=5, lr=0.6, tb=0.5, line=1.0, name=22),
+    "snug": dict(body=10.5, after=0.7, section=9, role=6, lr=0.6, tb=0.5, line=1.0, name=24),
+    "normal": dict(body=10.5, after=1.2, section=11, role=7, lr=0.6, tb=0.55, line=1.02, name=24),
+    "roomy": dict(body=10.5, after=1.7, section=13, role=8, lr=0.6, tb=0.6, line=1.04, name=26),
 }
 OPEN = {  # only with --allow-short: every true fact is on the page, and it should still look finished
-    "loose": dict(body=10.5, after=5.8, section=23, role=14, lr=0.6, tb=0.85, line=1.23),
-    "open": dict(body=10.5, after=7, section=26, role=17, lr=0.6, tb=0.95, line=1.3),
-    "wide": dict(body=11.5, after=8, section=29, role=19, lr=0.6, tb=1, line=1.35),
+    "relaxed": dict(body=10.5, after=2.2, section=16, role=10, lr=0.6, tb=0.7, line=1.08, name=26),
+    "airy": dict(body=10.5, after=3, section=21, role=13, lr=0.6, tb=0.8, line=1.12, name=28),
+    "large": dict(body=11, after=3, section=20, role=12, lr=0.6, tb=0.75, line=1.1, name=28),
+    "loose": dict(body=10.5, after=4.5, section=25, role=16, lr=0.6, tb=0.9, line=1.18, name=28),
+    "open": dict(body=11, after=5.5, section=28, role=18, lr=0.6, tb=1, line=1.24, name=28),
+    "wide": dict(body=11.5, after=6.5, section=31, role=20, lr=0.6, tb=1, line=1.3, name=28),
 }
 LAYOUTS = {**TIERS, **OPEN}
-FULL, TOO_FULL, LINE = 0.85, 0.96, 0.75      # how much of the last page, and of each line, has to be used
+FULL, TOO_FULL, LINE, EDGE = 0.85, 0.96, 0.75, 0.9      # how much of the last page and of each line has to be used, and how far the bullets run to the right on average
 INDENT = 0.2
 # How wide each letter of the font is, in 1/2048 of its size. So a script can tell how much of a line a bullet fills, without Word.
 _WIDTHS = {452: "'", 463: " ", 470: "il", 490: "j", 511: ",\u2019", 516: "I", 517: ".", 548: ":;", 621: "()", 625: "f", 627: "-", 653: "J", 667: "!", 686: "t", 714: "r", 791: "/\\", 801: "s", 809: "z",
@@ -108,13 +109,23 @@ def one_line_job(title, where, dates, room, size):
     return inches(f"{title}, {where}", size) * 1.03 + inches(dates, size) + 0.25 < room
 
 
+def with_lines(next_items):
+    """A job or a project, not a certificate."""
+    return bool(next_items) and next_items[0][0] in ("bullet", "labelled", "text")
+
+
+def on_two_lines(t, title, where, dates, room, next_items):
+    """A job with bullets shows its employer on a line of its own. A certificate or a degree needs that only when it is too long."""
+    return bool(where) and (with_lines(next_items) or not one_line_job(title, where, dates, room, t["body"]))
+
+
 def estimate(doc, tier, paper="letter"):
     """-> (pages, share of the last page that is used), worked out from the letter widths. Within about 3% of the real page."""
     t = LAYOUTS[tier]
-    size, room, row, y = t["body"], PAPER[paper][0] - 2 * t["lr"], t["body"] * 1.2207 * t["line"], 22 * 1.2207
-    y += (1 + 11.5 * 1.2207 * t["line"] if doc["headline"] else 0) + (2 + 10 * 1.2207 * t["line"] if doc["contact"] else 0)
+    size, room, row, y = t["body"], PAPER[paper][0] - 2 * t["lr"], t["body"] * 1.2207 * t["line"], t["name"] * 1.2207
+    y += (1 + 12 * 1.2207 * t["line"] if doc["headline"] else 0) + (2 + 10 * 1.2207 * t["line"] if doc["contact"] else 0)
     for s in doc["sections"]:
-        y += t["section"] + size * 1.2207 + 4
+        y += t["section"] + (size + 1) * 1.2207 + 5
         jobs, last, items = any(k == "role" for k, _, _ in s["items"]), "", list(s["items"])
         column = skill_column([a for k, a, _ in items if k == "labelled"], size) if not jobs else 0
         while items:
@@ -122,7 +133,7 @@ def estimate(doc, tier, paper="letter"):
             if kind == "role":
                 _, firm, place = items.pop(0) if items and items[0][0] == "org" else ("", "", "")
                 where = ", ".join(x for x in (firm, place) if x)
-                y += (t["role"] if last and last != "role" else 0) + row * (2 if where and not one_line_job(a, where, b, room, size) else 1) + t["after"]
+                y += (t["role"] if last and last != "role" else 0) + row * (2 if on_two_lines(t, a, where, b, room, items) else 1) + t["after"]
             elif kind == "labelled" and not jobs:
                 y += row * len(broken(b, room - (column or INDENT), size)) + t["after"]
             else:
@@ -138,12 +149,16 @@ def die(msg):
     sys.exit(1)
 
 
+def unlinked(s):
+    return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", s).replace("__", "").strip()
+
+
 def clean(s):
-    return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", s).replace("**", "").replace("__", "").strip()
+    return unlinked(s).replace("**", "").strip()
 
 
 def parse(md):
-    doc = {"name": "", "contact": "", "headline": "", "sections": []}
+    doc = {"name": "", "contact": "", "headline": "", "sections": [], "bold": {}}
     sec = None
     for line in (raw.rstrip() for raw in md.splitlines()):
         if not line.strip():
@@ -167,6 +182,9 @@ def parse(md):
             body = line.lstrip()[2:]
             m = re.match(r"\*\*(.+?)\*\*\s*(.*)", body)
             sec["items"].append(("labelled", clean(m.group(1)), clean(m.group(2))) if m else ("bullet", clean(body), ""))
+            parts = unlinked(m.group(2) if m else body).split("**")
+            if len(parts) > 2 and len(parts) % 2:
+                doc["bold"]["".join(parts)] = parts          # "fell from **11% to 4%** in a year": every second part is printed bold
         elif line.startswith("**") and sec["items"] and sec["items"][-1][0] == "role":
             left, _, right = line.partition("|")
             sec["items"].append(("org", clean(left), clean(right)))
@@ -202,7 +220,7 @@ def build_docx(doc, path, tier="normal", created=None, paper="letter"):
         for tight in st.element.get_or_add_pPr().findall(qn("w:contextualSpacing")):       # "no space between bullets", whatever the space is set to
             tight.getparent().remove(tight)
     d.styles["Normal"].element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
-    for sname, size in (("Title", 22), ("Heading 1", t["body"])):  # real structure, plain look
+    for sname, size in (("Title", t["name"]), ("Heading 1", t["body"] + 1)):  # real structure, plain look
         st = d.styles[sname]
         rpr, ppr = st.element.get_or_add_rPr(), st.element.get_or_add_pPr()
         for old in rpr.findall(qn("w:rFonts")) + ppr.findall(qn("w:pBdr")):
@@ -228,34 +246,39 @@ def build_docx(doc, path, tier="normal", created=None, paper="letter"):
             gap.set(qn("w:val"), str(spaced))
             r._r.get_or_add_rPr().append(gap)
 
-    def job(title, dates, employer="", place="", before=0):
-        """Title, employer and place on the left, dates on the right. Two lines only when one is too short."""
+    def job(title, dates, employer="", place="", before=0, rest=()):
+        """Title left and dates right. Below it the employer left and the place right, or everything on one line for a certificate."""
         where = ", ".join(x for x in (employer, place) if x)
-        one = one_line_job(title, where, dates, room, t["body"])
-        p = para(before=before, after=0 if where and not one else t["after"])
-        p.paragraph_format.tab_stops.add_tab_stop(Inches(room), WD_TAB_ALIGNMENT.RIGHT)
-        p.paragraph_format.keep_with_next = True
+        two = on_two_lines(t, title, where, dates, room, rest)
+
+        def line(before, after):
+            p = para(before=before, after=after)
+            p.paragraph_format.tab_stops.add_tab_stop(Inches(room), WD_TAB_ALIGNMENT.RIGHT)
+            p.paragraph_format.keep_with_next = True
+            return p
+        p = line(before, 0 if two else t["after"])
         run(p, title, bold=True)
-        if where and one:
+        if where and not two:
             run(p, f", {where}")
         if dates:
-            run(p, f"\t{dates}", color=gray)
-        if where and not one:
-            p = para(after=t["after"])
-            p.paragraph_format.keep_with_next = True
-            run(p, where, color=gray)
+            run(p, f"\t{dates}", bold=with_lines(rest), color=gray)
+        if two:
+            p = line(0, t["after"] + 0.5)
+            run(p, employer or place, color=navy)
+            if employer and place:
+                run(p, f"\t{place}", color=gray)
 
-    run(para(style="Title"), doc["name"], bold=True, size=22, color=navy)
+    run(para(style="Title"), doc["name"], bold=True, size=t["name"], color=navy)
     if doc["headline"]:
-        run(para(before=1), doc["headline"], bold=True, size=11.5, color=gray)
+        run(para(before=1), doc["headline"], bold=True, size=12, color=gray)
     if doc["contact"]:
         run(para(before=2), doc["contact"], size=10, color=gray)
     for sec in doc["sections"]:
-        h = para(before=t["section"], after=3, style="Heading 1")
+        h = para(before=t["section"], after=4, style="Heading 1")
         h.paragraph_format.keep_with_next = True
-        run(h, sec["title"].upper(), bold=True, color=navy, spaced=12)
+        run(h, sec["title"].upper(), bold=True, color=navy, spaced=16)
         bdr, b = OxmlElement("w:pBdr"), OxmlElement("w:bottom")
-        for k, v in (("w:val", "single"), ("w:sz", "6"), ("w:space", "1"), ("w:color", "A9B4C2")):
+        for k, v in (("w:val", "single"), ("w:sz", "6"), ("w:space", "1"), ("w:color", "1F3A5F")):
             b.set(qn(k), v)
         bdr.append(b)
         h._p.get_or_add_pPr().append(bdr)
@@ -265,7 +288,7 @@ def build_docx(doc, path, tier="normal", created=None, paper="letter"):
             kind, a, b = items.pop(0)
             if kind == "role":
                 _, employer, place = items.pop(0) if items and items[0][0] == "org" else ("", "", "")
-                job(a, b, employer, place, before=t["role"] if last and last != "role" else 0)      # certificates stay close together
+                job(a, b, employer, place, before=t["role"] if last and last != "role" else 0, rest=items)      # certificates stay close together
             elif kind == "org":
                 job(a, b)
             elif kind == "labelled" and not has_jobs:
@@ -282,7 +305,10 @@ def build_docx(doc, path, tier="normal", created=None, paper="letter"):
                 pf.tab_stops.add_tab_stop(Inches(INDENT))
                 if kind == "labelled":
                     run(p, a + " ", bold=True)
-                run(p, b if kind == "labelled" else a)
+                words = b if kind == "labelled" else a
+                for n, part in enumerate(doc["bold"].get(words, [words])):
+                    if part:
+                        run(p, part, bold=n % 2 == 1)
             else:
                 run(para(after=t["after"]), a)
             last = kind
@@ -446,7 +472,7 @@ NAMED = re.compile(r"(?<=\s)[A-Z][\w+.-]*\s+\d[\d.]*(?![\d%]|,\d|\s*(?:percent|h
 # Forms and plans that are called by a number, and a year that says when: "401(k) plans", "1099 forms", "the 2025 audit".
 KNOWN = re.compile(r"\b40[13]\s?\(?[kb]\b\)?|\b501\s?\(c\)(?:\s?\(\d+\))?|\b(?:1040|1099)s?\b(?=\s+(?:form|return|filing|contractor|statement)s?\b)|\bform\s+\d+\b|"
                    r"\b(?:19|20)\d\d\s+to\s+(?:(?:19|20)\d\d|present)\b|"
-                   rf"(?:\b(?:in|since|during|before|until|after|by|the|spring|summer|fall|autumn|winter|season)\s+|\(|,\s*|\b{MONTH[:-6]}\s+)(?:19|20)\d\d\b(?!\s+(?:people|staff|employees|customers|patients|hours|orders|units))", re.I)
+                   rf"(?:\b(?:in|since|during|throughout|before|until|after|by|the|early|late|spring|summer|fall|autumn|winter|season|(?:all|half|start|end|rest|spring|summer|fall|autumn|winter)\s+of)\s+|\(|,\s*|\b{MONTH[:-6]}\s+)(?:19|20)\d\d\b(?!\s+(?:people|staff|employees|customers|patients|hours|orders|units))", re.I)
 ESTIMATE_WORDS = re.compile(r"\b(?:estimated?|about|around|roughly|approximately|nearly|almost|up to|identified|potential|possible)\b|~", re.I)
 
 
@@ -571,6 +597,13 @@ def short_lines(doc, tier="normal", paper="letter"):
     return [f"{cut(x)} fills {int(wide * 100)}%" for wide, x in short] if len(short) > 2 else []
 
 
+def held_back(doc, tier="normal", paper="letter"):
+    """Bullets that stop well before the right edge leave a white strip down the page. -> (how far they run on average, the shortest ones)"""
+    size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
+    runs = sorted((min(1, inches(x, size) / room), x) for job in jobs_in(doc) for x in job)
+    return (sum(w for w, _ in runs) / len(runs) if runs else 1), [f"{cut(x)} stops at {int(w * 100)}%" for w, x in runs[:6] if w < EDGE]
+
+
 def long_lines(doc, tier="normal", paper="letter"):
     size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
     return [f"{cut(x)} is {inches(x, size) / room - 1:.0%} too long" for job in jobs_in(doc) for x in job if inches(x, size) > room]
@@ -603,14 +636,27 @@ def weak_spots(doc):
     newest, lazy = next((job for job in [*jobs_in(doc, WORK[:3]), *jobs] if job), []), [cut(x) for job in jobs for x in job if LAZY.match(x)]
     if lazy:
         out.append(("Weak verbs", "; ".join(lazy[:6]) + ". Say what they did"))
-    if jobs and len(newest) < 5:
-        out.append(("Newest job", f"{len(newest)} line{'' if len(newest) == 1 else 's'}. Five to seven is right after a year in a job"))
+    if jobs and len(newest) < 6:
+        out.append(("Newest job", f"{len(newest)} line{'' if len(newest) == 1 else 's'}. Seven to nine is right after a year in a job"))
     absolute = [cut(x) for job in jobs for x in job if ABSOLUTE.search(x)]
     if absolute:
         out.append(("Too perfect", "; ".join(absolute[:4]) + ". Never, always, nothing: nobody believes it. A count, or leave it out"))
     undated = [f"{a}, {b}".strip(", ") for s in doc["sections"] if s["title"].lower().endswith(WORK[:3]) for k, a, b in s["items"] if k == "role" and not re.search(r"\d", b)]
     if undated:
         out.append(("No dates", "; ".join(undated) + ". Ask for the years, or leave the job out"))
+    named = [(s["items"][n][1], s["items"][n + 1:n + 3]) for s in doc["sections"] if s["title"].lower().endswith(WORK[:3]) for n, i in enumerate(s["items"]) if i[0] == "role"][:2]
+    no_scope = [title for title, below in named if not any(k == "text" for k, _, _ in below)]
+    if no_scope:
+        out.append(("Scope line", "; ".join(no_scope) + ". One line under the employer, before the bullets: how big the place is, their part in it, who they report to"))
+    skills = next((s for s in doc["sections"] if s["title"].lower().endswith("skills")), None)
+    if skills and len(skills["items"]) < 4:
+        out.append(("Skills", f"{len(skills['items'])} rows. Four or five, grouped, are read first by people and by software"))
+    lines = [x for job in jobs for x in job]
+    bold = [x for x in lines if x in doc["bold"]]
+    if len(lines) > 5 and len(bold) * 4 < len(lines):
+        out.append(("Nothing stands out", f"{len(bold)} of {len(lines)} lines have their result in bold. About half should, a few words each: fell from **11% to 4%**"))
+    elif len(bold) * 4 > len(lines) * 3 or any(len(part) > 45 for x in bold for part in doc["bold"][x][1::2]):
+        out.append(("Too much bold", "about half of the lines, and only the few words that say what came of it. Otherwise nothing stands out again"))
     bare = [x for x in newest if not re.search(r"\d", x)]
     if newest and len(bare) * 2 > len(newest):
         out.append(("Proof", f"{len(newest) - len(bare)} of the {len(newest)} lines of the newest job say how many or how much. Ask for more: at least half should"))
@@ -637,6 +683,9 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
     short, alone = short_lines(doc, tier, paper), lonely_words(doc, tier, paper)
     rows.append(("Short bullets", "PASS" if not short else "SHORT" if short_ok else "FAIL", ("; ".join(short[:8]) + (f"; and {len(short) - 8} more" if len(short) > 8 else "") + f". Each needs {LINE:.0%}")
                  if short else f"every bullet fills at least {LINE:.0%} of its line, or no more than two are shorter"))
+    run, early = held_back(doc, tier, paper)
+    rows.append(("Right edge", "PASS" if run >= EDGE else "SHORT" if short_ok else "FAIL", f"the bullets run to {int(run * 100)}% of the width on average" + (
+        "" if run >= EDGE else f", {EDGE:.0%} is needed, or a white strip runs down the page. " + "; ".join(early) + ". Add the fact that is missing: with what, for whom, since when, what came of it")))
     add("Lonely words", not alone, "; ".join(alone) or "none")
     same = copied(bullets + [a for s in doc["sections"] for k, a, _ in s["items"] if k == "text"], src) if src else []
     if same:
@@ -701,13 +750,13 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
     return rows
 
 
-THIN = """The page is too thin. Only true facts may fill it, so do this now, in this order:
+THIN = """The page has too few lines, or lines that stop too early. A full page holds 41 to 45 lines, and they run to the right edge. Only true facts may do that, so now, in this order:
   1. Look for confirmed facts that are not on the page yet: PROFILE.md, STORIES.md, SKILLS.md, NUMBERS.md.
   2. Ask the user ONE tick list: eight things that people in exactly this job also do, "just the letters, and a number or a few words for each". From these
      corners: money and orders, stock, who does what, standing in for somebody, new people, complaints, records, machines, safety and first aid, events and social media, school or clubs.
      Talk about their work, never about percentages, builds or checks.
   3. Write one full line for each new fact, in their words, not in the words of the list. A line is too short? Join it with another fact, or cut it.
-     Never add words to it: two short lines are fine, a stretched one is not.
+     A line that stops early lacks a fact: with what, for whom, how many, since when. Ask for that, never add words.
   4. Build again and open the picture. "That is everything", from the user, ends the questions (docs/03, "When there is nothing more")."""
 FINISHED = 'YYYY-MM-DD | finished as it is, nothing more to add after the tick list: "<what they said>" | revisit when: a new job, course or project'
 
@@ -923,7 +972,7 @@ def main():
                 made, = to_draft([tdocx], draft, base, {**record, "layout": tier})
                 print("\n".join(f"  {status:<5} {name}: {note}" for name, status, note in rows))
                 if any(r[1] == "FAIL" for r in rows):
-                    print(THIN if any(r[0] in ("Page fill", "Short bullets") for r in rows) else "Fix these in resume.md and build again.")
+                    print(THIN if any(r[0] in ("Page fill", "Short bullets", "Right edge") for r in rows) else "Fix these in resume.md and build again.")
                     sys.exit(1)
                 print(f"Draft: {made}\nNo Word or LibreOffice answered, so no PDF, and the page was only worked out.{BLOCKED} Otherwise open the .docx in Word, Google Docs or Pages, save "
                       "it as a PDF with the same name next to it, and go on with steps 4 and 5 in docs/03. --publish checks that PDF.")
@@ -967,7 +1016,7 @@ def main():
     weak = [r[0] for r in rows if r[1] == "WEAK"]
     if fails:
         print(f"\nNOT DONE: {len(fails)} check{'' if len(fails) == 1 else 's'} failed ({', '.join(r[0] for r in fails)}). --publish is refused until all of them pass.")
-        if any(r[0] in ("Page fill", "Short bullets") for r in fails):
+        if any(r[0] in ("Page fill", "Short bullets", "Right edge") for r in fails):
             print(THIN)
         else:
             print("Fix it in resume.md and build again. Too long? Cut or join the weakest lines. Never squeeze.")

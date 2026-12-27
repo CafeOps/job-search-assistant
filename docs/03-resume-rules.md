@@ -8,7 +8,9 @@ file wins.
 
 A resume is finished only when ALL of this is true. The builder checks what a script can check, and refuses `--publish` until everything passes:
 - [ ] Exactly the agreed page count: one page under 10 years of experience, no blank page.
-- [ ] The page is 85 to 96% full ("When there is nothing more" below is the one exception).
+- [ ] The page is 85 to 96% full of LINES: about 41 to 45 of them, close together. Space between the lines doesn't count ("When there is nothing more" is the one exception).
+- [ ] The bullets run to the right edge: 90% of the width on average, better 95%. No white strip down the page.
+- [ ] A scope line stands under the employer of the two newest jobs, and the skills have 4 or 5 rows.
 - [ ] Every line fits (Rule 1), no word stands alone on a last line, no banned word (Rule 5).
 - [ ] The user confirmed every claim and every number (Rules 0 and 6). Nothing was added to fill the page.
 - [ ] You OPENED `preview/page-N.png` and went through the visual checklist.
@@ -25,12 +27,14 @@ in an interview", not an audit. The user is the final fact check. A mistake they
 
 ## Rule 1. Line width
 
-One line per bullet. The builder measures the letters: 75 to 98% of the line, about 85 to 115 characters. Two may be shorter, because a short true
-line is better than a stretched one. The user's own width goes into RESUME-RULES.md as `Line width band (Rule 1): A to B`.
+One line per bullet, and it reaches the right edge: 93 to 99% of the width, about 107 to 119 characters. The builder measures the letters and refuses a page
+whose bullets stop at less than 90% on average. A line that stops early lacks a fact: with what, for whom, how many, since when, what came of it. Ask for it.
+Never fill the gap with words. Two lines may stay shorter. The user's own width goes into RESUME-RULES.md as `Line width band (Rule 1): A to B`.
 
 ## Rule 2. Structure
 
-- A fixed bullet count per role (`Bullets per role (Rule 2): current N, previous M`), often 5 to 7 and 3 or 4.
+- A fixed bullet count per role (`Bullets per role (Rule 2): current N, previous M`), often 7 to 9 and 4 or 5, and 2 for a project.
+- One plain line under each employer, before the bullets: how big the place is, their part in it, who they report to.
 - Each bullet covers a different lane of the job. No two say the same thing.
 - Every bullet makes sense to a stranger: no internal project names, ticket numbers or team jargon.
 - Never add or drop a bullet without telling the user.
@@ -65,6 +69,7 @@ A student or a first job: school kitchens, projects, teams, clubs, family and un
 - No absolutes: never, always, nothing. A count, or leave it out. An exact figure that is only an estimate looks made up: write "about 30%".
   You may calculate from their numbers (52 of 60 is 87%).
 - The first line of the newest job is the best match for the jobs they want.
+- **The result in bold, in about half of the lines:** `denials fell from **11% to 4%**`. A few words each, so that ten seconds are enough to find them.
 - **Summary:** two or three full lines. Who they are, with years and field. The one or two proofs that fit the target best, with the number.
   Never a wish or a plan ("seeking", "moving into", "ready to"). For a career change the headline names the new field, not a title they never had.
 - Current job: present tense for what goes on, past tense for a finished result. Older jobs: past tense. Plain words, no sales talk.
@@ -138,13 +143,14 @@ new lines to paste, and check the page with `tools/check_render.ps1` or `.sh`.
    (`examples/benchmarks/README.md`). It is also the bar: take its habits, never its facts or sentences. Read your draft as the user would say it: if
    it sounds like an AI resume, rewrite it.
 3. **Build:** `<python> tools/build_resume.py <data>/resume/resume.md`. It puts the result in `draft/`, runs the
-   QUALITY GATE and renders the page images. The live resume stays as it was. **Loop until nothing FAILs.** "Page fill" under 85% or
-   "Short bullets" mean that facts are missing, not words: look for confirmed ones in PROFILE, STORIES and SKILLS, ask the user, build again. WEAK is a line a recruiter stumbles over. LOOK lines are for you to judge. Paper is US Letter unless RESUME-RULES.md says `Paper: A4`.
+   QUALITY GATE and renders the page images. The live resume stays as it was. **Loop until nothing FAILs.** "Page fill" under 85%,
+   "Right edge" and "Short bullets" mean that facts are missing, not words: look for confirmed ones in PROFILE, STORIES and SKILLS, ask the user, build again. WEAK is a line a recruiter stumbles over. LOOK lines are for you to judge. Paper is US Letter unless RESUME-RULES.md says `Paper: A4`.
 4. **Look at it.** Open every `preview/page-N.png` (Claude Code: read the PNG file. Codex: view the image. Antigravity: `read_file`) and go through the visual
    checklist below. Fix and rebuild until every item passes. A script can't see a page.
 5. **Compare it with the example, blind:** `<python> tools/compare.py --with <first-job, hands-on, office or new-field>`. It covers the names and
-   prints a brief for ONE fresh critic (Claude Code: a new subagent. Antigravity: `invoke_subagent`. Codex: a new session), on the strongest model you can use at high effort, never a fast or mini one. The critic scores both pages
-   without knowing whose they are. Give the scores back with `--scores`. Behind on craft, order or look: that is your own work, the user hears nothing
+   prints a brief for ONE fresh critic that has not seen this conversation: a new session (Claude Code: `claude -p` in an empty folder, or a new chat. Codex: a new session.
+   Antigravity: `invoke_subagent`), on the strongest model you can use at high effort, never a fast or mini one. A helper started from this chat may get the user's messages along: its last
+   line says what it knew before, and if it knew whose page is whose, its scores don't count. The critic scores both pages without knowing whose they are. Give the scores back with `--scores`. Behind on craft, order or look: that is your own work, the user hears nothing
    about it. Behind on facts: the critic's questions go to the user, word for word. Rewrite, build, compare again. It is about how well the page
    tells what this person did, not how much that is, so a first job can hold up next to a long career. Only the user can end it with a gap left.
    A user who wants a second opinion can give the two covered pictures and the brief to another AI chat, also a free one.
@@ -159,7 +165,8 @@ it. Do steps 4 and 5 on that, and when the user approves: `<python> tools/build_
 
 ### Visual checklist (step 4)
 
-1. The page looks full and balanced, with no empty block at the bottom and no stray blank page.
+1. The page is full of text: no empty block at the bottom, no white strip on the right, no air between the lines. Put it next to the example's picture: does it look as
+   full? If not, facts are missing. No stray blank page.
 2. The top third says who they are and what they do, at a glance.
 3. Every bullet on one line. No word on a line of its own, no heading alone at the bottom.
 4. Name, headline and contact line on the left. Dates in one straight right-hand column.

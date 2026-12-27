@@ -24,7 +24,7 @@ class BuildResume(unittest.TestCase):
         self.assertEqual(titles[:3], ["Summary", "Skills", "Experience"])
         kinds = [k for k, _, _ in d["sections"][2]["items"]]
         self.assertEqual(kinds.count("role"), 2)
-        self.assertEqual(kinds.count("bullet"), 11)
+        self.assertEqual((kinds.count("bullet"), kinds.count("text")), (13, 2))         # and a scope line under each employer
 
     def test_build_docx_named_and_archived(self):
         try:
@@ -61,11 +61,11 @@ class BuildResume(unittest.TestCase):
 
     def test_numbers_have_to_be_the_locked_ones(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
-        good = ["Cut the planning from 8 hours to 1.5 a week for 14 staff.", "Recall letters by mail merge, saving an estimated 4 hours a week.",
+        good = ["Cut the planning from 8 hours to 1.5 a week for 38 staff.", "Recall letters by mail merge, saving an estimated 4 hours a week.",
                 "Cut manual steps from 12 to 3."]
         self.assertEqual(build_resume.check_numbers(good, numbers), [])
         for line, words in (("Planned shifts for 2027 staff.", "2027 in"), ("Saved $8,400 on supplies.", "interviews only"),
-                            ("Recall letters by mail merge, saving 4 hours a week.", "is an estimate"), ("Led 20 teams.", "20 in")):
+                            ("Helped 15 patients a week with their bill.", "is an estimate"), ("Led 22 teams.", "22 in")):
             with self.subTest(line):
                 self.assertIn(words, "; ".join(build_resume.check_numbers([line], numbers)))
         unconfirmed = numbers.replace("| 2027-01-17 | 2027-01-20 |", "| no | |", 1)
@@ -76,7 +76,7 @@ class BuildResume(unittest.TestCase):
         doc = build_resume.parse(SAMPLE.read_text(encoding="utf-8"))
         everything = " ".join([doc["contact"], doc["headline"], *(f"{a} {b}" for s in doc["sections"] for _, a, b in s["items"])])
         self.assertEqual(build_resume.missing_text(doc, everything), [])
-        self.assertEqual(len(build_resume.missing_text(doc, everything.replace("Trained 9 new staff on booking", ""))), 1)
+        self.assertEqual(len(build_resume.missing_text(doc, everything.replace("Entered 1,900 paper files", ""))), 1)
         phone = doc["contact"].split("|")[1].strip()
         self.assertEqual(build_resume.missing_text(doc, everything.replace(phone, "")), [phone])
 
@@ -208,7 +208,7 @@ class BuildResume(unittest.TestCase):
         thin = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Cashier | 2019 to Present\n**Corner Shop** | Bristol\n"
                                   "- Helped customers\n- Cleaned the shop\n- Served about 300 customers a shift on the till and settled refunds and complaints without calling a manager\n")
         found = dict(build_resume.weak_spots(thin))
-        self.assertEqual(set(found), {"Weak verbs", "Newest job", "Proof"})
+        self.assertEqual(set(found), {"Weak verbs", "Newest job", "Scope line", "Proof"})
         self.assertEqual(build_resume.short_lines(thin), [])          # two short ones are fine, a third is not
         thin["sections"][0]["items"].append(("bullet", "Locked up", ""))
         self.assertEqual([x.split(" fills")[0] for x in build_resume.short_lines(thin)], ["'Helped customers'", "'Cleaned the shop'", "'Locked up'"])
@@ -219,10 +219,40 @@ class BuildResume(unittest.TestCase):
         doc = build_resume.parse("# Ana Lopez\nBristol\n\n## Experience\n### Cashier | 2019 to Present\n" + lines + "- Served about 300 customers a shift on the till and settled every single refund and every complaint without the shop manager\n")
         self.assertTrue(build_resume.long_lines(doc, "roomy") and not build_resume.long_lines(doc, "compact"))
         best = max(build_resume.TIERS, key=lambda t: build_resume.worth(doc, *build_resume.estimate(doc, t), t))
-        self.assertIn(best, ("airy", "large", "relaxed"))
+        self.assertEqual(best, "roomy")
+
+    def test_a_result_in_bold(self):
+        doc = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Clerk | 2019 to Present\n**Corner Shop** | Bristol\n"
+                                 "- Cut denials from **11% to 4%** in a year\n- **Orders:** packed **90 a day**, alone\n- Left a ** star in\n")
+        self.assertEqual([(k, a, b) for k, a, b in doc["sections"][0]["items"][2:]],
+                         [("bullet", "Cut denials from 11% to 4% in a year", ""), ("labelled", "Orders:", "packed 90 a day, alone"), ("bullet", "Left a  star in", "")])
+        self.assertEqual(doc["bold"], {"Cut denials from 11% to 4% in a year": ["Cut denials from ", "11% to 4%", " in a year"], "packed 90 a day, alone": ["packed ", "90 a day", ", alone"]})
+        try:
+            import docx
+        except ImportError:
+            self.skipTest("python-docx not installed")
+        with tempfile.TemporaryDirectory() as t:
+            build_resume.build_docx(doc, Path(t) / "x.docx")
+            bold = [r.text for p in docx.Document(str(Path(t) / "x.docx")).paragraphs if p.style.name == "List Bullet" for r in p.runs if r.bold]
+        self.assertEqual(bold, ["11% to 4%", "Orders: ", "90 a day"])
+        plain = build_resume.parse(SAMPLE.read_text(encoding="utf-8").replace("**", ""))
+        self.assertIn("Nothing stands out", dict(build_resume.weak_spots(plain)))
+
+    def test_air_is_not_text_and_a_white_strip_fails(self):
+        """31 lines spread over a page, or lines that stop early, once passed as a full page."""
+        for tier in build_resume.TIERS.values():
+            self.assertLess(tier["body"] * 1.2207 * tier["line"] + tier["after"], 15.1)           # from one line to the next, in points
+        strong = SAMPLE.read_text(encoding="utf-8")
+        check = lambda text, fill=0.94: {name: status for name, status, _ in build_resume.gate(build_resume.parse(text), build_resume.read_profile(None), {"pages": 1, "wraps": []}, None, fill, 1, tier="snug")}
+        self.assertEqual(check(strong)["Right edge"], "PASS")
+        cut = "\n".join(x[:88].rstrip() if x.startswith("- ") and not x.startswith("- **") else x for x in strong.splitlines())
+        self.assertEqual(check(cut)["Right edge"], "FAIL")
+        lines = strong.splitlines()
+        few = build_resume.parse("\n".join(x for n, x in enumerate(lines) if not (x.startswith("- ") and sum(y.startswith("- ") for y in lines[:n]) > 9)))
+        self.assertLess(max(fill for _, fill in (build_resume.estimate(few, tier) for tier in build_resume.TIERS)), 0.85)
 
     def test_the_width_of_a_line(self):         # measured with the real font: 6.272 inches at 11 pt
-        text = "Moved the weekly schedule of 14 staff from paper to Excel, which saves 6.5 planning hours per week."
+        text = "Moved the weekly schedule of 38 staff from paper to Excel, which saves 6.5 planning hours per week."
         self.assertAlmostEqual(build_resume.inches(text, 11), 6.272, delta=0.05)
         self.assertEqual(build_resume.broken("one two three four", build_resume.inches("one two three")), ["one two three", "four"])
 
@@ -247,9 +277,11 @@ class BuildResume(unittest.TestCase):
 
     def test_a_plain_year_is_not_a_figure(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
-        for line in ("Built a schedule for the clinics (2025).", "Safety course, 2023.", "Renewed March 2025.", "Led it in summer 2024.", "Led it from 2019 to 2022.", "Had no team before 2022."):
+        for line in ("Built a schedule for the clinics (2025).", "Safety course, 2023.", "Renewed March 2025.", "Led it in summer 2024.", "Led it from 2019 to 2022.", "Had no team before 2022.",
+                     "Left no shift open in all of 2026.", "Moved it at the end of 2024.", "Kept it up throughout 2025."):
             self.assertEqual(build_resume.check_numbers([line], numbers), [], line)
-        self.assertTrue(build_resume.check_numbers(["Served 2025 people."], numbers))
+        for line in ("Served 2025 people.", "Fed all of 2025 people."):
+            self.assertTrue(build_resume.check_numbers([line], numbers), line)
 
     def test_dates(self):
         for good in ("Mar 2023 to present", "Paused", "Expected May 2027", "March 2023 to Present", "Sep 2019 to Aug 2021", "2013 to 2016", "2020"):
@@ -258,9 +290,9 @@ class BuildResume(unittest.TestCase):
 
     def test_a_number_used_for_something_else(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
-        odd = "; ".join(build_resume.number_meanings(["Managed 14 clinics.", "Saved 14% on supplies.", "A weekly schedule for 14 staff."], numbers))
-        self.assertIn("14 in 'Managed 14 clinics", odd)
-        self.assertIn("14% in 'Saved", odd)
+        odd = "; ".join(build_resume.number_meanings(["Managed 38 clinics.", "Saved 38% on supplies.", "A weekly schedule for 38 staff."], numbers))
+        self.assertIn("38 in 'Managed 38 clinics", odd)
+        self.assertIn("38% in 'Saved", odd)
         self.assertNotIn("schedule for", odd)
 
     def test_bold_words_in_front_of_a_bullet(self):

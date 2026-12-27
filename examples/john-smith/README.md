@@ -1,6 +1,6 @@
 # Example: John Smith
 
-A finished profile for an invented person. Everything here is made up except the college and certification names, and proof files are described, not included.
+A finished profile for an invented person. Everything here is made up except the names of software and certificates, and proof files are described, not included.
 
 Show it at the start as "where we're headed". After each intake phase, compare the user's file with the matching one here, and ask one more round or log the gap in PROGRESS.md if theirs is thinner. Never copy a fact, number or wording into their files.
 

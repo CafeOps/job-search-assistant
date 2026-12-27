@@ -8,10 +8,10 @@ Tried out from start to finish by simulated job seekers in many trades, on Windo
 - **Four example resumes and two example letters** (`examples/benchmarks`) show how good "finished" looks: a first job, a hands-on trade, an office job and a
   change of field. `tools/compare.py` puts the draft next to the closest one, and a critic scores both without knowing whose they are. Is the draft
   behind, the AI asks for the missing facts and tries again, until it holds up or you say that this is all. A sentence copied from an example doesn't pass.
-- **A page that is thin doesn't pass.** `tools/build_resume.py` ends with an error, and refuses `--publish`, when the page is under 85% full, when a line
-  wraps, when more than two lines are short or when a word stands alone. Everything true is on the page already? `--allow-short` takes a roomier layout.
+- **A page that is thin doesn't pass.** `tools/build_resume.py` ends with an error, and refuses `--publish`, when the page is under 85% full, when its bullets stop
+  short of the right edge, when a line wraps or when a word stands alone. Space between the lines doesn't count as full: all layouts are tight. Everything true is on the page already? `--allow-short` takes a roomier layout.
 - The AI asks with a list to tick: people remember what they did when they see it.
-- A cleaner look with six spacings, and cover letters in the same look: `--letter`.
+- A stronger look: 41 to 45 close lines, the employer on its own line, one line that says how big the place is, results in bold (`**like this**` in resume.md), projects. Cover letters match: `--letter`.
 
 ### Better first lists
 - The search uses your town, not the whole region around it. "Houston, TX" is understood, and "New York" means the city. Titles that you typed come first,

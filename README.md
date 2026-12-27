@@ -9,7 +9,7 @@ You need a computer for both.
 
 **Example:** the job list and the resume of a made-up office administrator, made with this kit ([whole page](examples/john-smith/preview/page-1.png)). More pages: [first job](examples/benchmarks/first-job/preview/page-1.png), [factory engineer](examples/benchmarks/hands-on/preview/page-1.png), [new field](examples/benchmarks/new-field/preview/page-1.png).
 
-<p><a href="examples/john-smith/sample-digest.txt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/jobs-dark.png"><img src="docs/assets/jobs-light.png" width="400" alt="The job list in a browser: titles to click, with place, pay and what matches"></picture></a> <a href="examples/john-smith/preview/page-1.png"><img src="docs/assets/resume.png" width="400" alt="The upper half of a finished one-page resume"></a></p>
+<p><a href="examples/john-smith/sample-digest.txt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/jobs-dark.png"><img src="docs/assets/jobs-light.png" width="400" alt="The job list in a browser: titles to click, with place, pay and what matches"></picture></a> <a href="examples/john-smith/preview/page-1.png"><img src="docs/assets/resume.png" width="400" alt="The upper part of a finished one-page resume"></a></p>
 
 ## Option 1: Just find me jobs
 Works without an AI. A free AI chat or a local AI can give you a second opinion on each job.

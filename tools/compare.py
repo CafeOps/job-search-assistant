@@ -30,7 +30,7 @@ POINTS = {"craft": "every line says one thing, starts with what they did, and ha
           "specific": "a stranger knows what they did, with what and for whom",
           "proof": "how many, how often, from what to what, or a fact that can be checked, and all of it believable",
           "order": "the best match for the job is in the top third, and nothing important hides at the bottom",
-          "look": "even spacing, nothing broken, easy to skim in ten seconds"}
+          "look": "the page is full of text down to the bottom and out to the right edge, close lines, clear blocks, results that stand out, nothing broken, easy to skim in ten seconds"}
 FACTS = ("specific", "proof")       # only the user can close these. The other three are the writer's work
 LETTER = {"craft": "every sentence says one thing, in a human voice, with no empty opening line, no flourish and no boast",
           "order": "it opens with what the employer needs and the one reason they fit, and then proves it"}
@@ -42,7 +42,8 @@ Score both from 1 to 5 on:
 {points}
 5 = among the best you have seen for that kind of job, 3 = like most. Be strict. Then quote the three weakest lines of each page,
 and for each the question you would ask that person to make it strong. Don't rewrite, and don't invent anything.
-Start your answer with this line, with your numbers in the order above: one 0 0 0 0 0, two 0 0 0 0 0"""
+Start your answer with this line, with your numbers in the order above: one 0 0 0 0 0, two 0 0 0 0 0
+End it with one line: what you knew about these pages or people before you opened the pictures. "Nothing" is the right answer."""
 
 
 # ---------- the two pictures ----------
@@ -133,7 +134,7 @@ def compare(name, letter=None):
     before = load(note)
     note.write_text(json.dumps({"mine": mine, "with": name, "file": pdf.stem, "letter": str(letter or ""), "lines": wording(source),
                                 "round": before.get("round", 0) + 1 if before.get("letter", "") == str(letter or "") else 1}), encoding="utf-8")
-    print("Give this brief, word for word, to ONE critic with a fresh context (Claude Code: a new subagent. Antigravity: invoke_subagent. Codex: a new session) on the strongest model you can use, at high effort. Never a fast or mini model:\n"
+    print("Give this brief, word for word, to ONE critic that has not seen this conversation (a new session. Claude Code: claude -p in an empty folder, or a new chat. Antigravity: invoke_subagent) on the strongest model you can use, at high effort. Never a fast or mini model:\n"
           "it misses weak writing. Nothing else goes with it: not whose pages these are, not what you think. Never score it yourself: you wrote one of them.\n"
           "You can't start one, or the user wants a second opinion from outside? They drop one.png, two.png and the brief into another AI chat, also a free one (Gemini, ChatGPT), and\n"
           "bring back the answer with its first line. Names are covered, employers are not.\n\n"

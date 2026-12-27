@@ -34,7 +34,7 @@ Remove extra rows autofill invents.
 
 ## Certifications (only these)
 - Microsoft Office Specialist: Excel Associate, Microsoft. Earned 2024-10-18. Doesn't expire.
-- Adult First Aid/CPR/AED, American Red Cross. Earned 2025-04-12, expires 2027-04-12. Current.
+- QuickBooks Online Certified User, Intuit. Earned 2025-09-20. Current.
 
 ## Screening answers
 - Work authorization / sponsorship: Authorized to work in the United States. No sponsorship required now or later.

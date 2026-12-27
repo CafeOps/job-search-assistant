@@ -17,11 +17,11 @@ and the visual check. Run its resume pass when you finish here.
    They swap what they like.
 3. **Write the bullets** from the story's own words, by Rule 4 in `../03-resume-rules.md`. A number keeps its status word ("estimated"). No
    internal names.
-4. **One duties bullet** for the current job: a scope line that says what they run day to day, so the reader
-   sees the job and not only the projects.
+4. **One scope line** under each employer, without a dash: how big the place is, their part in it, who they
+   report to. The daily work goes into the bullets too, with how much and how often, not only the projects.
 5. **Skills** come from confirmed rows in SKILLS.md only. "Daily at work" and "project at work" go in. Ask
    before listing a tool last used three or more years ago. "Study or lab" goes in
-   only if labelled and the user wants it. "Exposure" stays off. Three or four labelled lines, ordered by
+   only if labelled and the user wants it. "Exposure" stays off. Four or five labelled lines, each most of the way across, ordered by
    what the target postings ask for most, spelled as the postings spell them.
 6. **Headline and summary** from PERSONA.md.
 7. **Education, certifications, projects.** Exact names. An unfinished degree uses the wording in SCREEN.md.
