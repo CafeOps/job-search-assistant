@@ -2,6 +2,7 @@
 .github/ISSUE_TEMPLATE/bug-report.yml
 .github/ISSUE_TEMPLATE/config.yml
 .github/ISSUE_TEMPLATE/trade-or-site.yml
+.github/workflows/tests-mac.yml
 .github/workflows/tests.yml
 .gitignore
 AGENTS.md

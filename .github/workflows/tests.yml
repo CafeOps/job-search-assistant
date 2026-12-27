@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
         python: ["3.9", "3.x"]                          # the oldest that works, and the one python.org gives today
         exclude:
           - {os: ubuntu-latest, python: "3.9"}      # the newest Linux no longer offers it
