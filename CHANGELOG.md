@@ -9,7 +9,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - `start.bat` (Mac and Linux: `scanner/start.py`) asks a few plain questions and shows the first jobs a few minutes later. Then it is a small menu.
 - It finds a local AI (Ollama, LM Studio, Jan, llama.cpp) by itself and lets it read each job and say why it fits. It never hides a job.
 - The list opens in your browser, with links to click. Every day by itself if you like. A day without news stays quiet, a week without news doesn't,
-  so you know that it still runs.
+  so you know that it still runs. On a Mac it says so when the kit sits where macOS blocks daily programs, like Downloads, and how to move it.
 - **Any AI chat, also a free one:** a menu choice turns one job from the list, or any LinkedIn link, and what you said about yourself into a question
   you can paste.
 - No favourite employers? Type your town and pick from the ones with that name.

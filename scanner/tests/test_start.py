@@ -360,6 +360,11 @@ class Conversation(Case):
                 mock.patch.object(start.sys, "platform", "win32"):
             t.daily(cfg)
         self.assertEqual(ran[-1][-1], "-Uninstall")
+        typed[:], said = [""], []
+        t.say = said.append
+        with mock.patch.object(start.subprocess, "run", lambda command, check: mock.Mock(returncode=1)), mock.patch.object(start.sys, "platform", "darwin"):
+            t.daily(cfg)            # a Mac that refuses, for example because the kit is in Downloads
+        self.assertEqual(said[-1], "  That did not work. The lines above say why.")
         folders = [str(start.HERE), str(self.folder / "mine")]
         with mock.patch.object(start.paths, "is_chosen", lambda: False), mock.patch.object(start.paths, "data_dir", lambda: self.folder), \
                 mock.patch.object(start.paths, "set_data_dir", lambda p: p):

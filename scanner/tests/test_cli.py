@@ -99,5 +99,47 @@ class Commands(Case):
         self.assertIn("Email is not set up", self.run_it("--status").stdout)
 
 
+@unittest.skipIf(sys.platform == "win32", "Windows has its own schedule script")
+class MacSchedule(Case):
+    """install-launchagent.sh in a made-up home folder, with a launchctl that does nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.home, stand_ins = self.folder / "home", self.folder / "bin"
+        stand_ins.mkdir()
+        for name in ("launchctl", "plutil"):
+            (stand_ins / name).write_text("#!/bin/sh\n")
+            (stand_ins / name).chmod(0o755)
+        self.env = {**os.environ, "HOME": str(self.home), "PATH": f"{stand_ins}{os.pathsep}{os.environ['PATH']}", "PYTHON": sys.executable}
+
+    def install(self, kit, data="Job Hunt"):
+        script = self.home / kit / "scanner" / "install-launchagent.sh"
+        script.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(SCANNER / script.name, script)
+        env = {**self.env, "DATA_DIR": str(self.home / data)}
+        r = subprocess.run(["/bin/bash", str(script), "07:00"], capture_output=True, text=True, env=env, timeout=60)     # on a Mac that is bash 3.2
+        plist = self.home / "Library" / "LaunchAgents" / "com.jobsearchassistant.scan.plist"
+        return r, plist.read_text(encoding="utf-8") if plist.exists() else ""
+
+    def paste(self, line):
+        self.assertEqual(subprocess.run(["/bin/bash", "-c", line], env=self.env, timeout=60).returncode, 0, line)
+
+    def test_a_kit_in_downloads_is_refused_and_the_lines_it_gives_work(self):
+        r, plist = self.install("Downloads/job-search-assistant-main 2")        # Finder's name for a second download
+        self.assertEqual((r.returncode, r.stdout, plist), (1, "", ""), r.stderr)
+        self.assertIn("Not scheduled: macOS blocks daily programs in Downloads", r.stderr)
+        move, begin = [line.strip() for line in r.stderr.splitlines() if line.startswith("  ")]
+        self.paste(move)
+        self.paste(begin.replace("python3 scanner/start.py", "test -f scanner/install-launchagent.sh"))
+        r, plist = self.install("job-search-assistant-main 2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"<string>{self.home}/job-search-assistant-main 2/scanner/run.sh</string>", plist)
+
+    def test_a_job_hunt_folder_on_the_desktop_is_refused_too(self):
+        r, plist = self.install("kit", "Desktop/Job Hunt")
+        self.assertEqual((r.returncode, r.stdout, plist), (1, "", ""), r.stderr)
+        self.assertIn(f"  mv ~/Desktop/Job\\ Hunt ~/ && python3 {self.home}/kit/tools/setup_check.py --data-dir ~/Job\\ Hunt\n", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

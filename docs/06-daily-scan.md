@@ -129,7 +129,8 @@ Send one approved test, have the user confirm it arrived, and record the standin
 **Windows:** `powershell -ExecutionPolicy Bypass -File scanner\install-task.ps1 -Time 07:00` registers "Job Search Assistant
 - daily scan". It runs only while the PC is on and the user is signed in, and catches up if the PC was off or asleep.
 
-**Mac:** `bash scanner/install-launchagent.sh 07:00` installs a launchd job. It catches up when the Mac wakes.
+**Mac:** `bash scanner/install-launchagent.sh 07:00` installs a launchd job. It catches up when the Mac wakes. macOS blocks scheduled programs in
+Downloads, Desktop, Documents and iCloud Drive: when the kit or the data folder is there, the script refuses and says what to move.
 
 After days off, the next scan looks back further by itself (up to `catch_up_days`, normally 7). Once a week it also asks GitHub whether a newer version of
 the kit is out, and the list says so (`"check_updates": false` turns that off). To update: download the kit again and replace the old kit folder.

@@ -38,6 +38,36 @@ if [ "${1:-}" = "--run-now" ]; then
   exit 0
 fi
 
+# macOS keeps scheduled programs out of these folders, unless bash has Full Disk Access. Say so here, instead of scheduling a scan
+# that can't run.
+blocked() (
+  shopt -s nocasematch
+  case "$1/" in
+    "$HOME"/Downloads/*|"$HOME"/Desktop/*|"$HOME"/Documents/*|"$HOME/Library/Mobile Documents"/*) exit 0 ;;
+  esac
+  exit 1
+)
+WHY="Not scheduled: macOS blocks daily programs in Downloads, Desktop, Documents and iCloud Drive, and"
+MOVE="If the menu is open, stop it with 8. Then paste this line, which moves it to your home folder:"
+if blocked "$ROOT"; then
+  {
+    echo "$WHY this kit is in there."
+    echo "$MOVE"
+    printf '  mv ~/%q ~/\n' "${ROOT:$((${#HOME} + 1))}"
+    echo "From then on, start it with this line, and switch the daily search on again:"
+    printf '  cd ~/%q && python3 scanner/start.py\n' "${ROOT##*/}"
+  } >&2
+  exit 1
+elif blocked "$DATA"; then
+  {
+    echo "$WHY your job-hunt folder is in there."
+    echo "$MOVE"
+    printf '  mv ~/%q ~/ && python3 %q --data-dir ~/%q\n' "${DATA:$((${#HOME} + 1))}" "$ROOT/tools/setup_check.py" "${DATA##*/}"
+    echo "Then switch the daily search on again."
+  } >&2
+  exit 1
+fi
+
 PYBIN="${PYTHON:-}"
 if [ -z "$PYBIN" ] && [ -f "$DATA/SETUP.md" ]; then
   PYBIN="$(sed -n 's/.*Python command to use for every kit command: *`\([^`]*\)`.*/\1/p' "$DATA/SETUP.md" | head -n 1)"
