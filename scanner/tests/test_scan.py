@@ -4,8 +4,9 @@ import unittest
 
 from helpers import NOW, Case, Web, card, job, posting, settings
 
-from engine import network
+from engine import network, newer, places
 from engine import scan as scan_module
+from engine.page import page
 from engine.store import load
 
 LATER = NOW + dt.timedelta(minutes=5)
@@ -100,7 +101,7 @@ class Memory(Case):
         for path, content in before.items():
             self.assertEqual(path.read_bytes(), content, path.name)
         new = {p.name for p in self.folder.rglob("*") if p.is_file()} - {p.name for p in before}
-        self.assertEqual(new, {preview.name, preview.with_suffix(".json").name, "2027-02-10.jsonl.gz"})   # the last one is for --try
+        self.assertEqual(new, {preview.name, preview.with_suffix(".html").name, preview.with_suffix(".json").name, "2027-02-10.jsonl.gz"})   # the last one is for --try
 
     def test_looks_back_further_after_days_off(self):
         s, ago = settings(), lambda days: {"last_scan": "x", "searched": {"linkedin": (NOW - dt.timedelta(days=days)).isoformat()}}
@@ -320,10 +321,37 @@ class Digest(Case):
     def test_a_town_where_linkedin_found_work_is_near_for_other_sites_too(self):
         mine = {"linkedin": {"enabled": False, "searches": [{"location": "Chicago, Illinois, United States", "distance": 25}]}, "max_picks": 10}
         at = lambda n, place, **more: fresh(n, company=f"Team Co {n}", location=place, **more)
-        body, _, _ = self.scan([at(1, "Evanston, IL", src="linkedin", in_range=True), at(2, "Evanston, IL, US"), at(3, "Evanston, WY, US"), at(4, "Peoria, IL, US")], **mine)
+        body, _, _ = self.scan([at(1, "Evanston, IL", src="linkedin", in_range=True), at(2, "Evanston, IL, US"), at(3, "Evanston, WY, US"), at(4, "Peoria, IL, US")], **mine)      # an Evanston in another state is not near
         self.assertEqual([n for n in "1234" if f"Team Co {n}" in body], ["1", "2"])
         body, _, _ = self.scan([at(5, "Evanston, Illinois")], now=LATER, **mine)       # remembered
         self.assertIn("Team Co 5", body)
+
+    def test_near_across_a_state_line_and_without_states(self):
+        def near(searched, found, other):
+            jobs = [job(src="linkedin", location=found, in_range=True), job(location=other)]
+            places.mark_near(jobs, settings(linkedin={"searches": [{"location": searched, "distance": 25}]}), {})
+            return bool(jobs[1].get("in_range"))
+        self.assertTrue(near("Jersey City, New Jersey, United States", "New York, NY", "New York, NY, US"))
+        self.assertTrue(near("Leeds, England, United Kingdom", "Bradford, England, United Kingdom", "Bradford, West Yorkshire"))
+        self.assertTrue(near("Toronto, Ontario, Canada", "Oshawa, Ontario, Canada", "Oshawa, ON, CA"))
+        self.assertFalse(near("Toronto, Ontario, Canada", "Ontario, Canada", "Ontario, Canada"))      # a province is not a town
+
+    def test_a_newer_version_is_mentioned_and_asked_for_once_a_week(self):
+        web = Web().add("main/VERSION", "99.1.0\n")
+        body, _, _ = self.scan(web=web, check_updates=True)
+        self.assertIn("A newer version of this kit is out: 99.1.0", body)
+        self.scan(web=web, now=LATER, check_updates=True)
+        self.assertEqual(sum("VERSION" in url for url in web.asked), 1)
+        self.assertEqual(newer.line({"newest": newer.MINE}), "")
+
+    def test_the_list_as_a_page_with_links(self):
+        _, _, path = self.scan([fresh(1), fresh(2)])
+        text = path.with_suffix(".html").read_text(encoding="utf-8")
+        self.assertIn('<h2><a href="https://jobs.example.com/greenhouse/1"', text)
+        text = page("1. <script>x</script> - Q & A\nLink: https://x.example/1?a=1&b=2\n\n- Cook - Bolt (Leeds): https://x.example/2  [closed]")
+        self.assertNotIn("<script>", text)        # strangers wrote the words, so nothing in them is code
+        self.assertIn('<a href="https://x.example/1?a=1&amp;b=2" target="_blank" rel="noreferrer">1. &lt;script&gt;x&lt;/script&gt; - Q &amp; A</a>', text)
+        self.assertIn('rel="noreferrer">Cook - Bolt (Leeds)</a>   [closed]', text)
 
     def test_a_second_scan_on_one_day_keeps_the_first_list(self):
         self.scan([fresh(1)])

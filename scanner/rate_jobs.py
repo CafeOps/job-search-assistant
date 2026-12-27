@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 
 PLACES = ("http://localhost:11434", "http://localhost:1234", "http://localhost:1337", "http://localhost:8080")
-POSTING_CHARS, ABOUT_CHARS, CONTEXT = 6000, 3000, 8192
+POSTING_CHARS, ABOUT_CHARS, CONTEXT, MOST_WORDS = 6000, 3000, 8192, 4000        # a small model can get stuck in a loop: 4000 is the end
 ORDER = {"yes": 0, "maybe": 1, "no": 2, "?": 3}
 QUESTION = """You sort job postings for one person. Compare the posting with what the person wrote.
 
@@ -70,17 +70,23 @@ class LocalModel:
 
     def __init__(self, url="", model="", ask=call, think=False):
         self.ask, self.think = ask, think
+        best = None
         for place in [url.rstrip("/").removesuffix("/v1")] if url else PLACES:
             for is_ollama, names in ((True, self._ollama), (False, self._others)):
                 try:
-                    found = [n for n in names(place) if "embed" not in n.lower()]
+                    loaded, found = ([n for n in group if "embed" not in n.lower()] for group in names(place))
                 except (NoAnswer, AttributeError, KeyError, TypeError):
                     continue
-                if is_ollama and not found:
-                    break               # Ollama is there, but only with models that run elsewhere
-                if found:
-                    self.url, self.model, self.ollama = place, model or found[0], is_ollama
-                    return
+                if found:           # the app that has a model open wins from one that only has them on the disk
+                    fits = (not model or model in found, bool(loaded))
+                    if best is None or fits > best[0]:
+                        best = (fits, place, model or (loaded or found)[0], is_ollama)
+                break               # with nothing found, Ollama is there but only has models that run elsewhere
+            if best and all(best[0]):
+                break
+        if best:
+            _, self.url, self.model, self.ollama = best
+            return
         raise NoAnswer("no local AI app answered. Start Ollama, LM Studio, Jan or llama.cpp with a model loaded and its local server "
                        "on, or say where it is with --url")
 
@@ -93,7 +99,7 @@ class LocalModel:
             running = here("/api/ps")       # the one the user has open comes first
         except (NoAnswer, KeyError, TypeError):
             running = []
-        return running + installed
+        return running, installed
 
     def _others(self, place):
         """LM Studio lists every model on the disk. The one that is loaded comes first."""
@@ -101,15 +107,15 @@ class LocalModel:
             loaded = [m["id"] for m in self.ask(place + "/api/v0/models", timeout=5)["data"] if m.get("state") == "loaded"]
         except (NoAnswer, AttributeError, KeyError, TypeError):
             loaded = []
-        return loaded + [m["id"] for m in self.ask(place + "/v1/models", timeout=5)["data"] if not m["id"].endswith("cloud")]
+        return loaded, [m["id"] for m in self.ask(place + "/v1/models", timeout=5)["data"] if not m["id"].endswith("cloud")]
 
     def answer(self, question):
         messages = [{"role": "user", "content": question}]
         if self.ollama:     # its own address is the only one that lets us ask for enough room
             r = self.ask(self.url + "/api/chat", {"model": self.model, "messages": messages, "stream": False, "think": self.think,
-                                                  "options": {"temperature": 0, "num_ctx": CONTEXT}})
+                                                  "options": {"temperature": 0, "num_ctx": CONTEXT, "num_predict": MOST_WORDS}})
             return (r.get("message") or {}).get("content") or ""
-        r = self.ask(self.url + "/v1/chat/completions", {"model": self.model, "messages": messages, "temperature": 0})
+        r = self.ask(self.url + "/v1/chat/completions", {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": MOST_WORDS})
         return ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
 
 

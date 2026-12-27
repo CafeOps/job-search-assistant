@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from linkedin_jobs import paragraphs
 
 from ..jobs import make_job, parse_when
@@ -31,7 +33,7 @@ class Oracle(Board):
         def pages(word):
             offset = 0
             while True:
-                finder = f"siteNumber={site},limit={PAGE},offset={offset},sortBy=POSTING_DATES_DESC" + (f",keyword=%22{'%20'.join(str(word).split())}%22" if word else "")
+                finder = f"siteNumber={site},limit={PAGE},offset={offset},sortBy=POSTING_DATES_DESC" + (f",keyword=%22{quote(' '.join(str(word).split()))}%22" if word else "")
                 data = fetch_json(ctx, API.format(host) + "recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations"
                                                           f"&finder=findReqs;{finder}")
                 rows = ((data.get("items") or [{}])[0]).get("requisitionList") or []

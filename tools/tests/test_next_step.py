@@ -42,6 +42,10 @@ class NextStep(unittest.TestCase):
         self.assertIsNone(guide(persona="positioning confirmed 2027-01-10"))
         self.assertEqual(guide(persona="interview: role 2 of 4"), "docs/persona/README.md")
 
+    def test_a_persona_build_holds_the_interview(self):
+        text = "- setup: done\n- harvest: done (4 files)\n- intake: not started\n- persona: sweep done 2027-01-10 (4 sources)\n- rules: not started\n"
+        self.assertEqual(next_step.next_step(text)[1], "docs/persona/README.md")
+
     def test_new_user(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertIn("a new user", next_step.describe(d))

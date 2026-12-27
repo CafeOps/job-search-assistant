@@ -7,13 +7,14 @@
 - Reads your mailbox only if you turn on `job_alerts`: read only, and only mail from LinkedIn's alert addresses.
 - Keeps your email app password in your computer's own password store (Windows Credential Manager, macOS Keychain).
 - Keeps your files in a folder you choose, outside the kit. The scan's log stays there too.
+- Asks GitHub once a week for the number of the newest version, nothing else. `"check_updates": false` in the settings turns that off.
 - Downloads a public list of employers once a month, to look employers up on your computer. LinkedIn also sees the names you look for there.
 
 ## What the scan does not do
 
 - It never logs in to LinkedIn, and never uses your account or cookies.
 - When a site says "too many requests", it waits, and then stops.
-- It sends nothing by itself, apart from the daily email to you, and only after you set that up.
+- It sends nothing by itself, apart from the daily email to you, and only after you set that up. A question for an AI chat is only copied: you paste it.
 
 ## When you use an AI assistant
 

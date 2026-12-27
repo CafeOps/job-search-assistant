@@ -12,10 +12,6 @@ def _pick(n, j, s, today):
         flags.append("Check first: on your flag list.")
     if s.agencies and s.agencies.search(j["company"]):
         flags.append("A staffing agency: ask who the employer is and what it pays before you send a resume.")
-    if not j.get("pay"):
-        flags.append("No pay posted: get the number first.")
-    if j.get("date_unknown"):
-        flags.append("Posting date unknown: first seen today, so it may be older.")
     known = [f"Good news: {j['knows']}"] if j.get("knows") else []
     if j.get("fit"):
         f = j["fit"]
@@ -26,7 +22,7 @@ def _pick(n, j, s, today):
     return [f"{n}. {j['title']} - {j['company']}{carried}",
             f"Where: {j['location']}" + (" (remote)" if j.get("remote_search") and "remote" not in j["location"].lower() else ""),
             f"Posted: {j['posted']}{fresh}  (source: {j['source']})",
-            f"Pay: {j.get('pay', 'not posted')}",
+            f"Pay: {j.get('pay') or 'not posted, so ask first'}",
             "Type: " + "; ".join([j.get("type") or "unknown"] + ([f"level: {j['seniority']}"] if j.get("seniority") not in (None, "", "Not Applicable") else [])),
             *([f"Matches: {', '.join(j['stack_hits'][:8])}"] if j.get("stack_hits") else []),
             *([f"Asks for: {' | '.join(j['asks'])}"] if j.get("asks") else []),
@@ -82,10 +78,12 @@ def _waiting(jobs, s):
     return [f"ALSO A MATCH ({len(jobs)}, in full in the next emails. max_picks decides how many come at a time):", *_some(jobs, SHOWN_WAITING), ""]
 
 
-def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting=(), hours=None, tips=(), first=False, expired=0):
+def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting=(), hours=None, tips=(), first=False, expired=0, update=""):
     lines = []
     if report.problems:
         lines += ["SCAN PROBLEMS (fix these, the results below may be incomplete):", *(f"- {p}" for p in report.problems), ""]
+    if update:
+        lines += [update, ""]
     lines += [f"Job scan {day}: {len(picks)} pick{'' if len(picks) == 1 else 's'}.", ""]
     if hours and hours > s.max_age_hours + 12:
         lines += [f"{'This is the first scan' if first else 'Some of your sources were not read for a while'}, so this one looked back "

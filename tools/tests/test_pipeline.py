@@ -29,6 +29,11 @@ class Pipeline(unittest.TestCase):
         self.assertEqual((sent, answers), (5, 1))       # outreach, rate-first, ready and pay check are not applications
         self.assertEqual(by, {"employer watchlist": (3, 1), "linkedin": (2, 0)})
 
+    def test_a_form_that_froze_and_a_late_withdrawal(self):
+        r = rows("| 2027-01-25 | Acme | Clerk | | Applied. | | SUBMITTED? |", "| 2027-01-20 | Bolt | Clerk | | Applied. | | WITHDRAWN after interview |")
+        self.assertIn("find out whether it really went out", pipeline.look(r, dt.date(2027, 1, 26))[0][0])
+        self.assertEqual(pipeline.numbers(r)[:2], (1, 1))
+
     def test_working_days(self):
         self.assertEqual(pipeline.working_days(dt.date(2027, 2, 5), dt.date(2027, 2, 8)), 1)    # Friday to Monday
 

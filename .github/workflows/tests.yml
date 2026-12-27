@@ -49,3 +49,10 @@ jobs:
             foreach ($e in $errors) { Write-Output "$($_.Name): $e"; $bad = 1 }
           }
           exit $bad
+      - name: The start file starts, and a question for an AI chat lands on the clipboard
+        shell: powershell
+        run: |
+          $said = '' | cmd /c ".\start.bat" | Out-String
+          if ($said -notmatch 'get their own folder') { Write-Output $said; exit 1 }
+          python -c "import sys; sys.path[:0] = ['scanner', 'tools']; import start; sys.exit(not start.to_clipboard('Question for an AI chat'))"
+          if ($LASTEXITCODE -ne 0 -or (Get-Clipboard | Out-String) -notmatch 'Question for an AI chat') { Write-Output 'The clipboard did not get it'; exit 1 }

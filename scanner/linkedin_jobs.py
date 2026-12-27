@@ -449,7 +449,7 @@ def use_tool(li, name, args):
         word, place, company = (str(args.get(k) or "").strip() for k in ("keyword", "location", "company"))
         if not place or not (word or company):
             return "Give a keyword and a location, for example keyword 'nurse' and location 'Leeds, England'.", True
-        r = li.search(word, place, int(args.get("hours") or 72), 1, args.get("distance"), bool(args.get("remote")), [company] if company else [])
+        r = li.search(word, place, int(args.get("hours") or 72), 1, args.get("distance"), str(args.get("remote")).lower() in ("true", "yes", "1"), [company] if company else [])
         problem = " ".join(x for x in (r["warning"], "" if r["status"] == 200 else explain(r["status"]) + ". Wait a minute, then try once more.") if x)
         lines = [f"{j['id']} | {j['title']} | {j['company']} | {j['location']} | {j['posted']}" for j in r["jobs"][:15]]
         return "\n".join([*([f"PROBLEM: {problem}"] if problem else []), *(lines or ["No jobs found."])]), bool(problem and not lines)

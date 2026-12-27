@@ -63,8 +63,15 @@ NAME_HINT = re.compile(r"resume|résumé|curriculum|(^|[^a-z])cv([^a-z]|$)|cover
 TEXT_HINT = re.compile(r"\b(experience|employment history|work history)\b.*\b(education|skills)\b|"
                        r"\bdear (hiring|recruit|sir|madam)|\bsincerely\b|\bcover letter\b", re.I | re.S)
 # Papers that are never opened to see whether they might be a resume.
-PRIVATE_NAME = re.compile(r"pay ?-?_?(?:slip|stub|roll)|\btax|\bt4\b|\bw-?2\b|p60|p45|\bbank|statement|passport|\bvisa\b|medical|health|insurance|"
-                          r"\bwill\b|divorce|custody|court|invoice|receipt|mortgage|lease|contract|agreement|offer|\bnda\b|password|\bsin\b|\bssn\b", re.I)
+PRIVATE_NAME = re.compile(r"pay ?(?:slip|stub|roll)|\btax|\bt ?4\b|\bw ?2\b|\b(?:1040|1099)\b|p ?60\b|p ?45\b|\bbank|statement|passport|\bvisa\b|medical|health|insurance|"
+                          r"\blast will\b|divorce|custody|court|invoice|receipt|mortgage|lease|contract|agreement|offer|\bnda\b|password|\bsin\b|\bssn\b", re.I)
+
+
+def plain_name(stem):
+    """'2025_W-2' -> '2025 W 2', 'JohnCV' -> 'John CV'."""
+    return re.sub(r"[\W_]+", " ", re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", stem))
+
+
 MAX_MB = 20
 PROGRESS_SECONDS = 2.0
 
@@ -375,9 +382,9 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
             reason = None
             if evidence:
                 reason = evidence_kind(f)
-            elif NAME_HINT.search(f.stem):
+            elif NAME_HINT.search(f.stem) or NAME_HINT.search(plain_name(f.stem)):
                 reason = "name"
-            elif PRIVATE_NAME.search(re.sub(r"[\W_]+", " ", f.stem)) or evidence_kind(f):       # "2025_Tax_Return" too
+            elif PRIVATE_NAME.search(plain_name(f.stem)) or evidence_kind(f):
                 continue            # the name says it is something private, so it is not opened to find out
             elif f.suffix.lower() in CONTENT_EXTS and not is_bundle:
                 text = read_content(f)

@@ -63,6 +63,8 @@ ISO = {"us": "united states", "ca": "canada", "gb": "united kingdom", "uk": "uni
 
 
 def countries_in(s):
+    if re.match(r"\s*Ontario, CA\b", s):          # a city in California, or the province written by a Canadian site
+        return {"canada", "united states"}
     found = {k for k, (ci, cs) in _COMPILED.items() if ci.search(s) or (cs and cs.search(s))}
     if {"canada", "united states"} <= found:        # "Toronto, ON, CA": here CA is Canada, not California
         ci, cs = _COMPILED["united states"]
@@ -95,16 +97,27 @@ def same_region(j, s):
     return False
 
 
+def state_in(place):
+    """The state or province in an address: 'Chicago, IL, US' -> 'IL', 'Toronto, Ontario, Canada' -> 'ON'. '' when it names none."""
+    for part in (p.strip() for p in place.split(",")[1:]):
+        code = REGION_CODE.get(part.lower(), part)
+        if code in REGION_CODE.values():
+            return code
+    return ""
+
+
 def mark_near(jobs, s, memory):
     """LinkedIn and NHS Jobs check the distance, the employers' own sites don't. So a town where those two found work within the
-    user's distance counts as near for every other site too. memory keeps the towns between scans."""
+    user's distance counts as near for every other site too, also across a state line. memory keeps the towns between scans."""
     area = "; ".join(f"{x['location']} {x['distance'] or ''}" for x in s.searches() if not x["remote"])
-    old = memory.get("towns", []) if memory.get("area") == area else []
-    towns = {*old, *(town_of(j["location"]).lower() for j in jobs if j.get("in_range") and j["source"] in ("linkedin", "nhs-jobs"))}
-    memory.update(area=area, towns=sorted(t for t in towns if t and not countries_in(t)))       # "Ontario, Canada" is not a town
-    no_region = all(x["location"].count(",") < 2 for x in s.searches())
+    key = lambda place: f"{town_of(place).lower()}|{state_in(place)}"
+    is_town = lambda place: not countries_in(town_of(place)) or place.count(",") > 1 or re.search(r",\s*[A-Z]{2}$", place)      # "Ontario, Canada" is none
+    found = {key(j["location"]) for j in jobs if j.get("in_range") and j["source"] in ("linkedin", "nhs-jobs") and j["location"] and is_town(j["location"])}
+    towns = found | set(memory.get("towns", []) if memory.get("area") == area else [])
+    memory.update(area=area, towns=sorted(towns))
     for j in jobs:
-        if not j.get("in_range") and town_of(j["location"]).lower() in memory["towns"] and (no_region or "," not in j["location"] or same_region(j, s)):
+        town, state = key(j["location"]).split("|")
+        if town and not j.get("in_range") and (f"{town}|{state}" in towns or f"{town}|" in towns or (not state and any(t.startswith(f"{town}|") for t in towns))):
             j["in_range"] = True
 
 

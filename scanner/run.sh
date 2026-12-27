@@ -95,7 +95,9 @@ OPEN_LIST="$(printf '%s\n' "$CFG_VALUES" | sed -n 6p)"
 OPENER="$(command -v open || true)"
 [ -z "$OPENER" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && OPENER="$(command -v xdg-open || true)"     # cron on Linux has no screen
 if [ "$MAIL" = "none" ] && [ "$OPEN_LIST" = "True" ] && [ -n "$OPENER" ]; then     # set by scanner/start.py: the list opens on the screen
-  "$OPENER" "$DIGEST" >/dev/null 2>&1
+  PAGE="${DIGEST%.txt}.html"
+  [ -f "$PAGE" ] || PAGE="$DIGEST"
+  "$OPENER" "$PAGE" >/dev/null 2>&1
   "$PY" "$ROOT/scanner/jobscan.py" --mark-sent "$BATCH" >>"$LOG" 2>&1
   log "opened $DIGEST on the screen"
   exit 0
@@ -125,7 +127,7 @@ case "$MAIL" in
 esac
 printf '%s\n' "$REPLY" >>"$LOG"
 SAID="$(sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d' <<<"$REPLY")"
-if [ "$MAIL_RC" -ne 0 ] || ! grep -qxE "SENT( $BATCH)?\.?" <<<"$SAID" || grep -q '^FAILED' <<<"$SAID"; then
+if [ "$MAIL_RC" -ne 0 ] || ! grep -qxE "[*_ ]*SENT( $BATCH)?[.!*_ ]*" <<<"$SAID" || grep -q '^FAILED' <<<"$SAID"; then
   fail "$(tail -n 1 <<<"$SAID") (exit $MAIL_RC; batch $BATCH stays queued and comes back in the next scan)"
 fi
 

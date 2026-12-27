@@ -183,6 +183,17 @@ def _skills(j, s):
     return None
 
 
+_KIND = r"(?:full|part)[\s-]?time|temporary|casual|seasonal|internship|volunteer|permanent"
+_TYPE_SAID = re.compile(rf"\b(?:job|employment|position|contract) type\W{{1,3}}((?:{_KIND})[^\n.;]{{0,30}})|\bthis is an? (?:[\w-]+,? ){{0,2}}?({_KIND}) "
+                        rf"(?:job|role|position|opportunity)|\b({_KIND}) only\b", re.I)
+
+
+def type_said(j):
+    """The employment type. Not every site has a field for it, and then the text often says it: "This is a part-time position"."""
+    m = None if j.get("type") else _TYPE_SAID.search(j.get("desc") or "")
+    return j.get("type") or (next(filter(None, m.groups())) if m else "")
+
+
 def _unwanted(kind, s):
     """Does the employment type, or the title, name a type the user doesn't want? LinkedIn calls a "Support Volunteer" full-time, so the
     title counts too. "Full-time or part-time" is a choice, so that is fine."""
@@ -282,7 +293,7 @@ def judge(j, s):
         return None
     if INTERNAL.search(j.get("desc", "")):
         return "internal applicants only"
-    if s.exclude_types and (_unwanted(j.get("type"), s) or _unwanted(s.own_titles.sub(" ", j["title"]) if s.own_titles else j["title"], s)):
+    if s.exclude_types and (_unwanted(type_said(j), s) or _unwanted(s.own_titles.sub(" ", j["title"]) if s.own_titles else j["title"], s)):
         return "job type you don't want"
     why = settle(j, [r for r in (_skills(j, s), _contract(j, s), _pay(j, s)) if r])
     if j.get("also"):               # more than one setting is in the way, so it did not "just miss"

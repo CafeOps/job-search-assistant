@@ -116,7 +116,7 @@ pass it to the run script.
 
 `"skip_empty": true` in the email block sends nothing on a day without news, but at least one email a week.
 
-`none` with `"open_list": true` opens the list on the screen after a scheduled scan (Windows and Mac), which needs no email at all. `scanner/start.py`
+`none` with `"open_list": true` opens the list in the browser after a scheduled scan (Windows and Mac), which needs no email at all. `scanner/start.py`
 sets it up this way.
 
 `none` alone is digest only. The picks stay queued and come back in the next digest until the user has read them and you run
@@ -131,7 +131,8 @@ Send one approved test, have the user confirm it arrived, and record the standin
 
 **Mac:** `bash scanner/install-launchagent.sh 07:00` installs a launchd job. It catches up when the Mac wakes.
 
-After days off, the next scan looks back further by itself (up to `catch_up_days`, normally 7).
+After days off, the next scan looks back further by itself (up to `catch_up_days`, normally 7). Once a week it also asks GitHub whether a newer version of
+the kit is out, and the list says so (`"check_updates": false` turns that off). To update: download the kit again and replace the old kit folder.
 
 Use this task (or the Mac launch agent), not your AI app's own scheduler or automations. An automation that asks the AI to
 "do the job email" skips the send-unchanged and acknowledge steps (AGENTS.md rule 11).

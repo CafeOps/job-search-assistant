@@ -23,7 +23,8 @@ scanner/
     occupations.py    other names for common jobs ("registered nurse" is also RN). Add your own trade here
     network.py        who the user knows at an employer
     opinion.py        asks the user's local AI about each pick
-    digest.py         the email's text
+    digest.py         the email's text. page.py turns it into a page with links
+    newer.py          is there a newer version of the kit?
     store.py          everything remembered between runs
     runlog.py         the log
     insights.py       what the log means: the report, the weekly advice, trying a setting

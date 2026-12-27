@@ -135,7 +135,7 @@ def show_try(postings, lines, before, edits):
 def ideas(postings, raw):
     """A few one-step loosenings, tried on the saved postings. Only the ones that would have added jobs."""
     s, out = Settings(raw), []
-    trials = [("min_stack_hits", s.min_hits - 1) if s.stack and s.min_hits > 1 else None,
+    trials = [("min_stack_hits", s.min_hits - 1) if s.stack and s.min_hits >= 1 else None,
               ("min_stack_hits_offtitle", s.min_hits_off_title - 1) if s.lane and s.min_hits_off_title > s.min_hits else None,
               ("pay_floor", int(s.pay_floor * 0.9)) if s.pay_floor else None,
               ("contracts.min_months", max(1, int(s.min_months / 2))) if s.min_months > 1 else None]

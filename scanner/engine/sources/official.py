@@ -54,7 +54,7 @@ class CanadaJobBank(Official):
 
     def ask(self, word, place, ctx):
         ctx.client.host_pace["www.jobbank.gc.ca"] = 5.0         # its robots.txt asks for this
-        province = next((code for name, code in PROVINCES.items() if name in place.lower()), "")
+        province = next((code for name, code in PROVINCES.items() if name in place.lower() or f", {code}," in f"{place},"), "")
         q = {"searchstring": word, "sort": "D", "rows": 100, **({"fprov": province} if province else {})}
 
         def make(e):
@@ -102,7 +102,10 @@ class TeachingVacancies(Official):
         jobs = []
         for page in range(1, 11):       # the newest first, 100 a page
             ctx.progress(f"{self.label}: page {page}")
-            data = fetch_json(ctx, f"https://teaching-vacancies.service.gov.uk/api/v1/jobs.json?page={page}")["data"]
+            try:
+                data = fetch_json(ctx, f"https://teaching-vacancies.service.gov.uk/api/v1/jobs.json?page={page}")["data"]
+            except SourceError as e:        # keep what the pages before it had
+                raise SourceError(str(e), jobs) from None
             jobs += collect(ctx, self.label, data, make)
             last = parse_when(data[-1].get("datePosted"))[0] if data else None
             if not last or (ctx.now - last).total_seconds() / 3600 > ctx.hours:

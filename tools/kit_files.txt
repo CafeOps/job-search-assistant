@@ -74,8 +74,10 @@ scanner/engine/insights.py
 scanner/engine/jobs.py
 scanner/engine/mailbox.py
 scanner/engine/network.py
+scanner/engine/newer.py
 scanner/engine/occupations.py
 scanner/engine/opinion.py
+scanner/engine/page.py
 scanner/engine/pay.py
 scanner/engine/places.py
 scanner/engine/report.py

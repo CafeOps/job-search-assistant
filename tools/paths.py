@@ -17,6 +17,11 @@ from pathlib import Path
 
 APP = "job-search-assistant"
 ENV_VAR = "JOBHUNT_DATA_DIR"
+if sys.platform == "darwin" and not os.environ.get("SSL_CERT_FILE") and os.path.exists("/etc/ssl/cert.pem"):
+    import ssl
+    if not ssl.get_default_verify_paths().cafile:
+        os.environ["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"        # a new Python on a Mac has no certificates of its own yet, so no email could be sent
+
 CLOUD_MARKERS = ("onedrive", "icloud", "clouddocs", "mobile documents", "dropbox", "google drive", "googledrive")
 
 

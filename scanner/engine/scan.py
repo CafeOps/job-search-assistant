@@ -6,9 +6,10 @@ import json
 
 from linkedin_jobs import says_remote
 
-from . import insights, network, opinion, rules
+from . import insights, network, newer, opinion, rules
 from .digest import digest
 from .jobs import UTC, absorb, job_key, merge_duplicates, norm_company, parse_when, resolve_dates, text_mark, title_key
+from .page import page
 from .places import REMOTE_RE, mark_near
 from .report import Report
 from .runlog import RunLog
@@ -276,19 +277,22 @@ class Scan:
         batch, batch_id = queue[:s.max_picks], self.now.strftime("%Y%m%d-%H%M%S")
         near = [j for j in self.rows if j.get("near_miss") and j["reject"]]
         tips = insights.weekly(history, store, s, self.now)
+        update = newer.check(self.client, status, self.day) if s.check_updates and not self.dry else status.get("update")
         body = digest(self.day.isoformat(), batch_id, batch, near, unread, self.counts, len(jobs), self.report, s,
-                      queue[len(batch):], self.hours, tips, first=self.first, expired=box["expired"])
+                      queue[len(batch):], self.hours, tips, first=self.first, expired=box["expired"], update=newer.line(update))
         self.quiet = s.skip_empty and not (batch or near or self.report.problems or tips or self.first) and self.emailed_lately(status)
         name = f"preview-{self.day}" if self.dry else f"{self.day}"
         path = store.out / f"{name}.txt"
         store.keep_earlier(name)
         write_text(path, body)
+        write_text(path.with_suffix(".html"), page(body))
         write_json(store.out / f"{name}.json", [{k: v for k, v in j.items() if k != "desc"} for j in self.rows])
         write_json(store.lookups_file, lookups)
         store.save_postings(self.opened, self.day)      # after a preview too, so --try has something to work with
         if not self.dry:
             store.save_outbox(queue, {**box["batches"], batch_id: [j["id"] for j in batch]})
             self.remember(unread, len(jobs), batch, batch_id, status, self.client.clock() - started, windows)
+            store.update_status(update=update)
             if tips:
                 store.update_status(last_advice=self.day.isoformat())
         return body, batch_id, path

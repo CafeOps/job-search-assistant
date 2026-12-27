@@ -8,7 +8,11 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 ### Start in minutes, without an AI
 - `start.bat` (Mac and Linux: `scanner/start.py`) asks a few plain questions and shows the first jobs a few minutes later. Then it is a small menu.
 - It finds a local AI (Ollama, LM Studio, Jan, llama.cpp) by itself and lets it read each job and say why it fits. It never hides a job.
-- Every day by itself, without email: new jobs open on your screen, and nothing opens on a day without news.
+- The list opens in your browser, with links to click. Every day by itself if you like. A day without news stays quiet, a week without news doesn't,
+  so you know that it still runs.
+- **Any AI chat, also a free one:** a menu choice turns one job and what you said about yourself into a question you can paste.
+- No favourite employers? Type your town and pick from the ones with that name.
+- Once a week it looks for a newer version of the kit and tells you.
 - Ready settings for twelve kinds of work in `examples/searches`. Skills are optional.
 - Settings have plain names: `wanted_titles`, `skills`, `must_mention`, `min_skills`, `min_skills_other_titles`. The old names still work.
 
@@ -28,6 +32,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - Every town inside your distance counts, not only the ones you listed. On the employers' own sites a town counts once LinkedIn found work there
   within your distance.
 - "Remote" is what the posting says. LinkedIn's own remote filter no longer does anything.
+- "Only remote", weekly pay, and a plain "no" are understood as answers. Skipping "manager" also skips "office manager".
 - "2 days a week in the office" is no longer read as weekly pay. That turned a $90,000 salary into $4.7 million and hid the job.
 - Pay is read right for part-time hours, `30,000pa`, `59 500 $`, `15,50`, single figures, other currencies, and next to a bonus or a night premium.
 - "Staff" in "staff nurse" is not a level. A posting that says "we are looking for a nurse" counts, whatever its title.
@@ -53,7 +58,9 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - A4 paper. Years without months. A short honest page is fine.
 - Every number in a bullet is compared with your confirmed list, and shown when it was confirmed for something else.
 - `tools/pipeline.py`: what is due today, and whether your applications get answers. `--who "Acme"`: people you know there.
-- The search for old documents never opens files named like pay slips, tax or medical papers, and stays out of work storage.
+- The search for old documents never opens files named like pay slips, tax or medical papers, however they are written (`2025_W-2.pdf`), and stays out
+  of work storage. It does find `JohnCV.pdf`.
+- The resume check knows 401(k), 1099 forms and Windows 11, and shows numbers in names so an invented count can't hide there.
 - The setup starts with four plain choices and reads one guide at a time. The example person is now an office administrator.
 
 ### Changed behaviour to know about

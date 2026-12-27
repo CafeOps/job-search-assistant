@@ -30,7 +30,7 @@ def morning():
         j("linkedin", "0000000001", "Office Administrator", "Bramble Point Staffing", "Chicago, IL", SKILLS + " 12 month contract. 5 days a week in the office.",
           type="Contract", seniority="Associate"),
         j("linkedin", "0000000003", "Office Coordinator", "Orchardline Distribution", "Chicago, IL", SKILLS + " QuickBooks.", type="Full-time", seniority="Associate"),
-        j("linkedin", "0000000004", "Administrative Assistant", "Harborview Foods", "Evanston, IL", "Scheduling, Excel and front desk. $46,000 to $49,500 a year."),
+        j("linkedin", "0000000004", "Administrative Assistant", "Brightwater Foods", "Evanston, IL", "Scheduling, Excel and front desk. $46,000 to $49,500 a year."),
         j("linkedin", "0000000005", "Senior Office Administrator", "Quillstone Retail", "Chicago, IL", SKILLS),
         j("linkedin", "0000000006", "Office Administrator", "Meridian Vale Financial", "Chicago, IL", SKILLS),      # John applied on Feb 3
         j("linkedin", "0000000007", "Dental Assistant", "Fernwood Dental", "Chicago, IL", "Help the dentist."),

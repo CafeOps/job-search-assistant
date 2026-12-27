@@ -48,7 +48,7 @@ DEFAULT_BANNED = ["leveraged", "spearheaded", "streamlined", "seamless", "seamle
                   "responsible for", "helped to", "utilized", "cutting-edge", "best-in-class", "proven track record"]
 MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
          r" \d{4}")
-DATE_RE = re.compile(rf"^(({MONTH}|\d{{4}}) to ({MONTH}|\d{{4}}|Present)|(?:Expected )?(?:{MONTH}|\d{{4}})|In progress)$")
+DATE_RE = re.compile(rf"^(({MONTH}|\d{{4}}) to ({MONTH}|\d{{4}}|Present)|(?:Expected )?(?:{MONTH}|\d{{4}})|In progress|Paused)$", re.I)
 PAPER = {"letter": (8.5, 11), "a4": (8.27, 11.69)}       # inches
 
 
@@ -333,6 +333,9 @@ def publish(built, live, base, archive=True):
 FIGURE = re.compile(r"(?<![\w./])\d[\d,]*(?:\.\d+)?(?![\d/]|[A-Za-z]{2})")        # not the 3 in "S3", not "24/7"
 # A number that belongs to a name: "Microsoft 365", "Windows 11", "ISO 9001", "Class 1 licence", "Tier 2". Not the first word: "Managed 14".
 NAMED = re.compile(r"(?<=\s)[A-Z][\w+.-]*\s+\d[\d.]*(?![\d%]|,\d|\s*(?:percent|hours?|people|staff|employees|sites|days|weeks|months|years))")
+# Forms and plans that are called by a number, and a year that says when: "401(k) plans", "1099 forms", "the 2025 audit".
+KNOWN = re.compile(r"\b40[13]\s?\(?[kb]\b\)?|\b501\s?\(c\)(?:\s?\(\d+\))?|\b(?:1040|1099)s?\b(?=\s+(?:form|return|filing|contractor|statement)s?\b)|\bform\s+\d+\b|"
+                   r"\b(?:in|since|during|the)\s+(?:19|20)\d\d\b(?!\s+(?:people|staff|employees|customers|patients|hours|orders|units))", re.I)
 ESTIMATE_WORDS = re.compile(r"\b(?:estimated?|about|around|roughly|approximately|nearly|almost|up to|identified|potential|possible)\b|~", re.I)
 
 
@@ -357,7 +360,7 @@ def check_numbers(lines, numbers_md):
     """Every number in a bullet must be a locked, confirmed figure, used the way it was locked. -> list of problems."""
     rows, out = locked_figures(numbers_md), []
     for text in lines:
-        for n in (x.replace(",", "") for x in FIGURE.findall(NAMED.sub(" ", text))):
+        for n in (x.replace(",", "") for x in FIGURE.findall(NAMED.sub(" ", KNOWN.sub(" ", text)))):
             mine = [row for figures, row in rows if n in figures]
             where = f"in '{text[:40]}...'"
             if not mine:
@@ -414,10 +417,12 @@ def read_profile(folder):
     banned_block = "\n".join(l for l in section("## Banned").splitlines() if not l.lower().startswith("punctuation"))
     added = section("## Added by the user")
     words = re.findall(r'"([^"]+)"', banned_block + added)
-    words += re.findall(r"^\s*[-*]\s+([^\"\n(]+?)\s*$", added, re.M)      # "- rockstar" without quotes counts too
+    bare = re.findall(r"^\s*[-*]\s+([^\"\n(]+?)\s*$", added, re.M)      # "- rockstar, ninja" without quotes counts too
+    own = [w.strip() for line in bare for w in (line.split(",") if all(len(w.split()) < 4 for w in line.split(",")) else [line])]
+    words += own
     words += [w for w in re.split(r",\s*|\n", re.sub(r'"[^"]*"', "", banned_block)) if re.fullmatch(r"[a-z][a-z -]+", w.strip())]
     for w in (x.strip(" ,.;:").lower() for x in words):
-        if len(w) > 3 and w not in prof["banned"]:
+        if (len(w) > 3 or (len(w) > 1 and w in map(str.lower, own))) and w not in prof["banned"]:
             prof["banned"].append(w)
     allowed = section("## Allowed").lower()
     prof["banned"] = [w for w in prof["banned"] if w not in allowed]
@@ -428,8 +433,10 @@ def read_profile(folder):
 def gate(doc, prof, res, text, fill, allowed):
     rows = []
     add = lambda name, ok, note: rows.append((name, "PASS" if ok else "FAIL", note))
-    bullets = [a for s in doc["sections"] for k, a, _ in s["items"] if k == "bullet"]
-    lines = bullets + [f"{a} {b}" for s in doc["sections"] for k, a, b in s["items"] if k == "labelled"]
+    has_roles = lambda s: any(k == "role" for k, _, _ in s["items"])
+    counts_as_bullet = lambda s, k: k == "bullet" or (k == "labelled" and has_roles(s))      # "- **Scheduling:** moved 14 staff" under a job
+    bullets = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if counts_as_bullet(s, k)]
+    lines = bullets + [f"{a} {b}" for s in doc["sections"] for k, a, b in s["items"] if k == "labelled" and not has_roles(s)]
 
     add("Page count", res["pages"] is not None and res["pages"] <= allowed, f"{res['pages']} of {allowed} allowed")
     if fill is None:
@@ -452,7 +459,7 @@ def gate(doc, prof, res, text, fill, allowed):
             for k, _, _ in s["items"]:
                 if k == "role":
                     counts.append(0)
-                elif k == "bullet" and counts:
+                elif counts_as_bullet(s, k) and counts:
                     counts[-1] += 1
         cur, prev = prof["per_role"]
         add("Bullets per role", counts[:1] == [cur] and all(c == prev for c in counts[1:2]),
@@ -467,7 +474,10 @@ def gate(doc, prof, res, text, fill, allowed):
         odd = number_meanings(bullets, prof["numbers"])
         if odd:
             rows.append(("What numbers mean", "LOOK", "; ".join(odd)))
-        others = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if k in ("text", "labelled")
+        named = [f"'{m.strip()}'" for b in bullets for m in NAMED.findall(b)]
+        if named:
+            rows.append(("Numbers in names", "LOOK", "read as part of a name, like Windows 11. If one is a count, it belongs in NUMBERS.md: " + ", ".join(named)))
+        others = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if k in ("text", "labelled") and not counts_as_bullet(s, k)
                   and s["title"].lower() in ("summary", "projects", "experience")]
         loose = check_numbers(others, prof["numbers"])
         if loose:

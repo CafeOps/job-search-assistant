@@ -36,6 +36,14 @@ class Answers(unittest.TestCase):
         self.assertEqual([x for x in ("480", "38k", "21.50", "2600", "480 a week") if start.pay_unclear(x, "United Kingdom")], ["480"])     # then it asks
         self.assertTrue(start.pay_unclear("250000", "Japan"))
 
+    def test_only_remote(self):
+        cfg = start.make_settings({**NURSE, "country": "United Kingdom", "remote": "only remote"})
+        self.assertEqual((cfg["linkedin"]["searches"], cfg["allow_remote"]), ([{"location": "United Kingdom", "remote": True}], True))
+        judge = lambda place, text: rules.rejudge(job(title="Nurse", location=place, desc=text), Settings(cfg))
+        self.assertIsNone(judge("United Kingdom", "This is a fully remote role within the UK."))
+        self.assertEqual(judge("Leeds, England", "On the ward."), "location")
+        self.assertEqual([len(start.make_settings({**NURSE, "remote": x})["linkedin"]["searches"]) for x in ("no", "sure", "yes please")], [1, 2, 2])
+
     def test_no_is_not_a_word_to_look_for(self):
         cfg = start.make_settings({**NURSE, "skip_employers": "nope", "skip_titles": "None", "skills": "n/a", "warn": "No."})
         self.assertEqual([cfg[k] for k in ("exclude_companies", "title_exclude_words", "skills", "watch_for")], [[], [], [], []])
@@ -69,8 +77,9 @@ class Answers(unittest.TestCase):
 
     def test_settings_written_by_an_ai_become_the_first_answers(self):
         cfg = {"keywords": ["cook"], "wanted_titles": ["cook", "chef"], "linkedin": {"searches": [{"location": "Cork, Ireland", "distance": 10}]}, "pay_floor": 30000,
-               "skills": [["haccp", "food safety"]], "min_skills": 1, "contracts": {"allowed": False}}
+               "skills": [["haccp", "food safety"]], "min_skills": 1, "contracts": {"allowed": False}, "exclude_types": ["part-time"]}
         a = start.answers_from(cfg)
+        self.assertEqual(a["hours"], "full-time")
         self.assertEqual((a["titles"], a["title_words"], a["place"], a["miles"], a["pay"], a["skills"], a["temporary"]),
                          ("cook", "cook, chef", "Cork, Ireland", "10", "30000", "haccp", "no"))
         new = start.make_settings({**a, "miles": "30 km"}, {**cfg, "_answers": a})
@@ -125,7 +134,7 @@ class Conversation(Case):
         return web.add("seeMoreJobPostings", "").add("jobPosting/", posting("<p>We care for patients. Five years of experience and NMC registration.</p>"))
 
     def test_from_nothing_to_a_first_list_and_an_opinion(self):
-        said, store = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "Leeds Trust", "", "", "", "", "1 yes", "7")
+        said, store = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "Leeds Trust", "", "", "", "", "1 yes", "8")
         cfg = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg["linkedin"]["searches"], [{"location": "Leeds, England, United Kingdom", "distance": 25}])
         self.assertEqual(cfg["linkedin"]["employers"], ["Leeds Trust"])
@@ -144,7 +153,7 @@ class Conversation(Case):
         self.ai = Model
         original, start.Scan.__init__.__defaults__ = start.Scan.__init__.__defaults__, (*start.Scan.__init__.__defaults__[:-1], Model())
         self.addCleanup(setattr, start.Scan.__init__, "__defaults__", original)
-        said, store = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "nights", "yes", "8 years on a ward", "", "7")
+        said, store = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "nights", "yes", "8 years on a ward", "", "8")
         self.assertIn("My experience: 8 years on a ward", (self.folder / "about.txt").read_text(encoding="utf-8"))
         self.assertIn('Your local AI: yes. It is ward work. ("We care for patients")', said)
 
@@ -153,9 +162,45 @@ class Conversation(Case):
         cfg = {**start.make_settings(NURSE), "watchlist": [by_hand], "_added": {"watchlist": [], "employers": ["Old Trust"]}}
         cfg["linkedin"]["employers"] = ["Old Trust", "Added By Hand"]
         (self.folder / "scanner-config.json").write_text(json.dumps(cfg), encoding="utf-8")
-        self.talk(self.web(), "3", "", "", "", "", "", "", "", "", "Leeds Trust", "", "", "", "", "7")
+        self.talk(self.web(), "3", "", "", "", "", "", "", "", "", "Leeds Trust", "", "", "", "", "8")
         new = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
         self.assertEqual((new["watchlist"], new["linkedin"]["employers"]), ([by_hand], ["Added By Hand", "Leeds Trust"]))
+
+    def test_the_towns_own_employers(self):
+        web = self.web().add("companies.csv", "ats,name,slug,url,options\nlever,Leeds Hospital,lh,https://jobs.lever.co/lh,\nlever,Leeds Schools,ls,https://jobs.lever.co/ls,\n"
+                                              "lever,Leeds Zoo,lz,https://jobs.lever.co/lz,\n").add("postings/", [])
+        asked = []
+        t = start.Talk(self.store, client(web), ask=lambda prompt: "1 2", say=asked.append)
+        cfg = t.employers(["Leeds"], start.make_settings(NURSE))
+        self.assertEqual([w["company"] for w in cfg["watchlist"]], ["Leeds Zoo", "Leeds Schools"])       # the shortest names first
+        self.assertIn("1 Leeds Zoo   2 Leeds Schools   3 Leeds Hospital", "\n".join(asked))
+
+    def test_a_town_becomes_the_employers_that_were_picked(self):
+        web = self.web().add("companies.csv", "ats,name,slug,url,options\nlever,Leeds Zoo,lz,https://jobs.lever.co/lz,\nlever,Leeds Schools,ls,https://jobs.lever.co/ls,\n")
+        web.add("postings/", [])
+        self.talk(web, "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "Leeds", "", "", "", "", "2", "", "8")
+        saved = lambda: json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
+        self.assertEqual((saved()["_answers"]["employers"], [w["slug"] for w in saved()["watchlist"]]), ("Leeds Schools", ["ls"]))
+        asked = len(web.asked)
+        self.talk(web, "3", "", "", "", "", "", "", "", "20", "", "", "", "", "", "8")       # only the pay changes: the employers stay, and nobody is asked again
+        self.assertEqual(([w["slug"] for w in saved()["watchlist"]], saved()["contracts"]["hourly_floor"]), (["ls"], 20))
+        self.assertFalse([u for u in web.asked[asked:] if "COMPANY" in u or "postings/" in u])
+
+    def test_the_link_of_a_job_site(self):
+        t = start.Talk(self.store, client(self.web().add("postings/acme", [])), ask=lambda prompt: self.fail("nothing to ask"), say=lambda line: None)
+        self.assertEqual([w["slug"] for w in t.employers(["https://jobs.lever.co/acme"], start.make_settings(NURSE))["watchlist"]], ["acme"])
+
+    def test_a_question_for_any_ai_chat(self):
+        said, _ = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "", "", "7", "1", "8 years on a ward", "8")
+        question = (self.folder / "ask-an-ai.txt").read_text(encoding="utf-8")
+        for words in ("Never make up experience", "My experience: 8 years on a ward", "Staff Nurse - Leeds Trust", "Five years of experience and NMC registration"):
+            self.assertIn(words, question)
+        self.assertIn("ask-an-ai.txt", said)
+
+    def test_a_skipped_word_also_goes_from_the_other_names(self):
+        s = lambda **over: Settings(start.make_settings({**NURSE, "titles": "office administrator", "skip_titles": "senior, manager", **over}))
+        self.assertEqual(rules.by_listing(job(title="Office Manager"), s()), "title you don't want")
+        self.assertIsNone(rules.by_listing(job(title="Office Manager"), s(titles="office manager")))       # that one was typed
 
     def test_a_name_that_several_employers_share(self):
         t = start.Talk(self.store, client(), ask=lambda prompt: "2", say=lambda line: None)
@@ -173,7 +218,7 @@ class Conversation(Case):
     def test_an_area_instead_of_a_town(self):
         web = self.web().add("typeaheadType=GEO", [{"id": "5", "displayName": "New York City Metropolitan Area"}])
         web.add("/jobs/search?", card(1, "Line Cook", "Diner", "New York, NY"))
-        said, _ = self.talk(web, "cook", "", "New York", "yes", "", "", "", "", "18", "", "", "", "", "", "1 applied", "6", "7")
+        said, _ = self.talk(web, "cook", "", "New York", "yes", "", "", "", "", "18", "", "", "", "", "", "1 applied", "6", "8")
         cfg = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
         self.assertEqual((cfg["currency"], cfg["remote_country"]), ("USD", "United States"))
         self.assertIn("1. Line Cook - Diner", said)
@@ -190,6 +235,7 @@ class Conversation(Case):
         typed, ran = ["25:00", "soon", "7:30 pm"], []
         t = start.Talk(self.store, client(), ask=lambda prompt: typed.pop(0), say=lambda line: None)
         t.file, cfg = self.folder / "c.json", start.make_settings(NURSE)
+        del cfg["email"]        # settings written by hand can leave it out
         with mock.patch.object(start.subprocess, "run", lambda command, check: ran.append(command) or mock.Mock(returncode=0)), \
                 mock.patch.object(start.sys, "platform", "win32"):
             t.daily(cfg)
@@ -206,7 +252,7 @@ class Conversation(Case):
             (out / name).write_text(text, encoding="utf-8")
             os.utime(out / name, (age, age))
         (self.folder / "scanner-config.json").write_text(json.dumps(start.make_settings(NURSE)), encoding="utf-8")
-        self.assertIn("1. Cook", self.talk(self.web(), "2", "7")[0])
+        self.assertIn("1. Cook", self.talk(self.web(), "2", "8")[0])
 
     def test_the_second_time_it_is_a_menu(self):
         (self.folder / "scanner-config.json").write_text(json.dumps(start.make_settings(NURSE)), encoding="utf-8")

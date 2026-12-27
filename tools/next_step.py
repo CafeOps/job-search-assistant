@@ -13,8 +13,8 @@ import paths  # noqa: E402
 
 STEPS = [("setup", "stage 1, the computer check", "AGENTS.md"),
          ("harvest", "stage 2, finding old documents", "docs/02-document-harvest.md"),
+         ("persona", "the persona build", "docs/persona/README.md"),        # once begun, it holds the interview
          ("intake", "stage 3, the interview", "docs/01-intake-interview.md"),
-         ("persona", "the persona build", "docs/persona/README.md"),
          ("rules", "stage 4, the resume rules", "docs/03-resume-rules.md"),
          ("resume", "stage 5, the resume", "docs/03-resume-rules.md"),
          ("scan", "stage 6, the daily scan", "docs/06-daily-scan.md"),

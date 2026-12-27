@@ -3,6 +3,7 @@ so a crash never leaves half a file.
 
   out/YYYY-MM-DD.txt     the digest that gets emailed (contains "Batch: <id>"). After a second scan that day the first one is in
                          out/YYYY-MM-DD-HHMMSS.txt
+  out/YYYY-MM-DD.html    the same words as a page, with links to click
   out/YYYY-MM-DD.json    every listing of that run with its reject reason
   out/preview-*.txt      what --dry and --try show. Never emailed
   outbox.json            picks not yet confirmed as sent, and the batch ids handed to the mail step
@@ -75,7 +76,7 @@ class Store:
 
     def keep_earlier(self, name):
         """A second scan on one day must not wipe the first list: its jobs count as shown, so they would never come back."""
-        for f in (self.out / f"{name}.txt", self.out / f"{name}.json"):
+        for f in (self.out / f"{name}{kind}" for kind in (".txt", ".html", ".json")):
             if f.exists():
                 os.replace(f, f.with_name(f"{name}-{dt.datetime.fromtimestamp(f.stat().st_mtime):%H%M%S}{f.suffix}"))
 

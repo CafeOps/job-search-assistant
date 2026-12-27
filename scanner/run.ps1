@@ -88,7 +88,8 @@ if (-not $mode) { $mode = 'smtp' }
 if (@('smtp', 'claude', 'codex', 'none') -notcontains $mode) { Fail "unknown mail mode '$mode' (use smtp, claude, codex or none)" }
 # Digest-only mode: stop here. Nothing is emailed and nothing is acknowledged, so the picks stay queued.
 if ($mode -eq 'none' -and $cfg -and $cfg.email.open_list -eq $true) {     # set by scanner\start.py: the list opens on the screen
-  Start-Process -FilePath $digest
+  $page = [IO.Path]::ChangeExtension("$digest", 'html')
+  Start-Process -FilePath $(if (Test-Path -LiteralPath $page) { $page } else { $digest })
   & $py @pyArgs $scan --mark-sent $batch 2>&1 | Out-File -FilePath $log -Append -Encoding utf8
   Log "opened $digest on the screen"
   exit 0
@@ -128,7 +129,7 @@ switch ($mode) {
 $mailCode = $LASTEXITCODE
 $reply | Out-File -FilePath $log -Append -Encoding utf8
 $said = @($reply | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-$sent = ($said -cmatch "^SENT( $batch)?\.?$") -and -not ($said -cmatch '^FAILED')
+$sent = ($said -cmatch "^[*_ ]*SENT( $batch)?[.!*_ ]*$") -and -not ($said -cmatch '^FAILED')
 if ($mailCode -ne 0 -or -not $sent) {
   Fail "$($said | Select-Object -Last 1) (exit $mailCode; batch $batch stays queued and comes back in the next scan)"
 }

@@ -50,7 +50,7 @@ function Resolve-Python {
   return $null
 }
 $py = Resolve-Python
-if (-not $py) { throw 'No Python 3.9 or newer that a schedule can rely on. Install it from python.org (tick "Add python.exe to PATH") and run this again.' }
+if (-not $py) { throw 'No Python 3.9 or newer that a schedule can rely on. (The one from the Microsoft Store moves with every update.) Install the one from python.org, nothing to tick, and run this again.' }
 Write-Host "Using Python: $py"
 
 # Resolve the data folder to an ABSOLUTE path now, so the scheduled job never depends on the environment later.

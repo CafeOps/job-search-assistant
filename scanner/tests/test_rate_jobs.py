@@ -86,6 +86,19 @@ class Rating(Case):
             raise rate_jobs.NoAnswer(url)
         self.assertEqual(rate_jobs.LocalModel(ask=app).model, "small")
 
+    def test_the_app_with_an_open_model_wins(self):
+        def ask(url, data=None, timeout=0):
+            answers = {"11434/api/tags": {"models": [{"name": "on-the-disk"}]}, "11434/api/ps": {"models": []},
+                       "1234/api/v0/models": {"data": [{"id": "open", "state": "loaded"}]}, "1234/v1/models": {"data": [{"id": "other"}, {"id": "open"}]}}
+            for end, answer in answers.items():
+                if url.endswith(end):
+                    return answer
+            raise rate_jobs.NoAnswer(url)
+        m = rate_jobs.LocalModel(ask=ask)
+        self.assertEqual((m.model, m.ollama), ("open", False))
+        m = rate_jobs.LocalModel(model="on-the-disk", ask=ask)       # asked for by name
+        self.assertEqual((m.model, m.ollama), ("on-the-disk", True))
+
     def test_a_quote_in_two_pieces(self):
         text = "Minimum of 2 years experience in a kitchen. A food safety certificate is needed."
         self.assertTrue(rate_jobs.read_answer("FIT: yes\nWHY: x\nQUOTE: 2 years experience ... food safety certificate", text)["checked"])

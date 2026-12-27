@@ -209,6 +209,11 @@ class Levels(unittest.TestCase):
         self.assertEqual(titled("Data Support Volunteer"), "job type you don't want")
         self.assertEqual(titled("Cook, Part-Time", exclude_types=["part-time"]), "job type you don't want")
         self.assertIsNone(titled("Cook (full-time or part-time)", exclude_types=["part-time"]))
+        said = lambda text: rules.judge(job(desc="Grill and Pastry. " + text, type=""), settings(exclude_types=["part-time", "volunteer"]))
+        for text in ("This is a part-time position.", "Part time only.", "Employment type: Part-time", "This is an unpaid volunteer role."):
+            self.assertEqual(said(text), "job type you don't want", text)
+        for text in ("Employment Type: Full-time or part-time", "We offer part-time and full-time roles.", "Lead our volunteer team."):
+            self.assertIsNone(said(text), text)
 
     def test_the_text_can_name_the_job_when_the_title_does_not(self):
         s = settings(lane_title_words=["nurse"], stack_terms=[], core_terms=[], title_exclude_words=["veterinary"])

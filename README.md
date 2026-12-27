@@ -27,6 +27,7 @@ Flag: Mentions: weekends.
 | You have | Do this | You get |
 |---|---|---|
 | **No AI** | [answer a few questions](#no-ai) | jobs that fit, every day if you like |
+| **A free AI chat** (ChatGPT, Claude, Gemini) | [the same](#no-ai) | the same, and for any job a ready question to paste in your chat |
 | **A local AI** (Ollama, LM Studio, Jan) | [the same, it finds your AI by itself](#a-local-ai) | the same, and your AI reads each job and says why it fits |
 | **Codex** (paid ChatGPT) or **Claude Code** (paid Claude) | [paste one message](#codex-or-claude-code) | all of it: jobs, resume, applications, interview practice |
 | Only want to search LinkedIn | [one file, one command](#only-the-linkedin-search) | a list for you, or for any AI chat |
@@ -39,8 +40,11 @@ Flag: Mentions: weekends.
 3. **Windows:** double-click `start.bat`. If Windows warns you: More info, Run anyway.
    **Mac and Linux:** open Terminal, type `python3 ` with a space after it, drag the file `start.py` from the `scanner` folder into the window, press Enter.
 
-It asks what you do, where, and what you'd never take. The first list comes three to eight minutes later. Next time you get a small menu: new jobs, the
-last list, change an answer, how is my search doing, look every day by itself.
+It asks what you do, where, and what you'd never take. The first list comes three to eight minutes later. The list also opens in your browser, with links to
+click. Next time you get a small menu: new jobs, the last list, change an answer, how is my search doing, look every day by itself, my applications.
+
+**Any AI chat, also a free one:** choose *ask any AI about a job* and the number of a job. The ad, what you said about yourself and four questions
+(should I apply, what do I have and miss, what to find out first, a cover letter) land on your clipboard, on Linux in a file. Paste that in your chat.
 
 ### A local AI
 
@@ -61,8 +65,8 @@ Open Codex or Claude Code (the **Code** tab in the Claude desktop app), start a 
 > Do the computer setup yourself. Ask me only for personal answers, sign-ins and approvals.
 
 It asks what would help most: find jobs, improve your resume, help with one application, or all of it. Next time, open the same folder in the app and say
-"continue". Other assistants that can run commands (Gemini CLI, Cursor and others) should work too. The normal ChatGPT and Claude chat windows can't:
-they have no access to files and programs on your computer.
+"continue". Other assistants that can run commands (Gemini CLI, Cursor and others) should work too. The normal ChatGPT and Claude chat windows can't
+run programs on your computer: for those, use [the start script](#no-ai) and *ask any AI about a job*.
 
 ### Only the LinkedIn search
 
@@ -84,7 +88,8 @@ says is really in the posting.
 - **LinkedIn**, without your account, and LinkedIn's own alert emails if you want
 - **Official job services:** Job Bank (Canada), NHS Jobs and Teaching Vacancies (England)
 - **Employers' own sites:** type a name like "Cleveland Clinic", "Appleton Area School District" or "Home Depot". It looks them up in an open list of
-  210,000 employers and can read the job sites of 80,000 of them: hospitals, cities, school districts, hotels, shops, offices. An RSS feed works too
+  210,000 employers and can read the job sites of 80,000 of them: hospitals, cities, school districts, hotels, shops, offices. No idea who? Type your
+  town: "Houston" shows Houston ISD and Houston Methodist. A careers link or an RSS feed works too
 
 ## What it does
 
@@ -101,8 +106,10 @@ Ready-made settings for twelve kinds of work, from nurse and electrician to ware
 
 - Your answers and lists stay in a folder you choose. Downloading the kit again never touches it. More in [SECURITY.md](SECURITY.md).
 - It reads LinkedIn slowly on purpose: in a hurry you get fewer jobs, not more.
+- It understands ads in English. It finds ads in other languages too, but may miss their pay and requirements.
 - The daily scan runs on your computer, so only while it's on. After days off it looks back further by itself.
 - The email needs an address that can make an "app password", like Gmail, Yahoo or iCloud. Without one, the list opens on your screen.
+- Job sites change. Once a week it looks here for a newer version and tells you.
 - Something broke? `--status` and `--bug-report` say what, and the bug report has nothing personal in it.
 - To share the kit, send the link to this page.
 

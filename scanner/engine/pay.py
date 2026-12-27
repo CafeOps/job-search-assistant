@@ -4,13 +4,13 @@ from __future__ import annotations
 import re
 
 # 59 500 | 90,000.50 | 6,00,000 | 3.500,00 | 90.000 | 15,50 | 90000.50
-_NUM = (r"\d{1,3}(?:[ \u00a0\u202f'\u2019]\d{3})+(?![\d,.])|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:\.\d{3})+,\d{2}(?!\d)|\d{1,3}(?:\.\d{3})+(?![\d.])|"
+_NUM = (r"\d{1,3}(?:[ \u00a0\u202f'\u2019]\d{3})+(?:[.,]\d{2})?(?!\d|[,.]\d)|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:\.\d{3})+,\d{2}(?!\d)|\d{1,3}(?:\.\d{3})+(?![\d.])|"
         r"\d+,\d{2}(?!\d)|\d+(?:\.\d+)?")
 # Currencies written as a code, and roughly how many of them make a dollar.
 MORE_MONEY = {"SEK": 10, "NOK": 11, "DKK": 7, "PLN": 4, "CZK": 23, "HUF": 360, "RON": 5, "ZAR": 18, "AED": 4, "SAR": 4, "QAR": 4, "ILS": 4, "TRY": 30,
               "BRL": 5, "MXN": 18, "PHP": 57, "MYR": 5, "THB": 35, "HKD": 8, "TWD": 32, "JPY": 150, "KRW": 1350, "KES": 130, "NGN": 1500, "PKR": 280}
 _CUR = r"(?:USD|CAD|AUD|NZD)\s?\$|US\s?\$|CA\s?\$|CDN\s?\$|CAD\s?\$|C\$|AU\s?\$|A\$|NZ\s?\$|\$|\u00a3|\u20ac|\u20b9|USD|CAD|CDN|AUD|NZD|EUR|GBP|CHF|INR|SGD|" + "|".join(MORE_MONEY)
-_TO = r"\s*(?:-|\u2013|\u2014|to|and|through|rising to|up to)\s*"
+_TO = r"\s*(?:-|\u2013|\u2014|(?i:to|and|through|rising to|up to))\s*"
 _UNIT = r"(?:p\.?a\b|p\.?h\b|p\.?d\b|p\.?w\b|pcm\b|/|per\b)"      # may touch the number: 30,000pa, 12.60ph
 
 
@@ -20,7 +20,7 @@ def _amount(n):
             rf"(?P<d{n}>(?:{_CUR})(?![a-zA-Z\d]))?")
 
 
-_PER = r"(?:\s*(?:/|per|an?)\s*(?:hour|hr|year|yr|annum|month|week|day)\b)?"   # "$50/hr to $60/hr"
+_PER = r"(?i:\s*(?:/|per|an?)\s*(?:hour|hr|year|yr|annum|month|week|day)\b)?"   # "$50/hr to $60/hr"
 _RANGE = re.compile(r"(?<![\w.,])" + _amount(1) + _PER + _TO + _amount(2))
 _SINGLE = re.compile(r"(?<![\w.,])" + _amount(1))
 _CODES = {"us$": "USD", "usd$": "USD", "aud$": "AUD", "nzd$": "NZD", "usd": "USD", "ca$": "CAD", "c$": "CAD", "cdn$": "CAD", "cad$": "CAD", "cad": "CAD",

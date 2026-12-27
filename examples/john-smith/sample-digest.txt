@@ -16,26 +16,24 @@ Link: https://northwind-clinics.example.com/jobs/4471
 2. Office Coordinator - Orchardline Distribution
 Where: Chicago, IL
 Posted: 2027-02-06  (source: linkedin)
-Pay: not posted
+Pay: not posted, so ask first
 Type: Full-time; level: Associate
 Matches: scheduling, insurance claims, excel, supplies, quickbooks
 Link: https://www.linkedin.com/jobs/view/0000000003/
-Flag: No pay posted: get the number first.
 
 3. Office Administrator - Bramble Point Staffing
 Where: Chicago, IL
 Posted: 2027-02-06  (source: linkedin)
-Pay: not posted
+Pay: not posted, so ask first
 Type: Contract; level: Associate
 Matches: scheduling, insurance claims, excel, supplies
 Link: https://www.linkedin.com/jobs/view/0000000001/
 Flag: Asks for 5 office days a week. Your limit is 4.
 Flag: Check first: on your flag list.
 Flag: A staffing agency: ask who the employer is and what it pays before you send a resume.
-Flag: No pay posted: get the number first.
 
 JUST MISSED (one of your settings kept these out. Want jobs like one of them? Say so, and the setting can change):
-- Administrative Assistant - Harborview Foods (Evanston, IL): the pay is under your floor: $46,000 to $49,500 a year
+- Administrative Assistant - Brightwater Foods (Evanston, IL): the pay is under your floor: $46,000 to $49,500 a year
   https://www.linkedin.com/jobs/view/0000000004/
 
 COULD NOT CHECK (not rejected: the posting would not open. The next scan tries again, or follow the link):

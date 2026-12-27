@@ -26,7 +26,7 @@ UTC = dt.timezone.utc
 NOW = dt.datetime(2027, 2, 10, 15, 0, tzinfo=UTC)
 BASE = {
     "keywords": ["line cook"], "linkedin": {"enabled": False}, "currency": "USD",
-    "stack_terms": ["grill", "pastry", "sauces", "c++", "baking"], "core_terms": ["grill"],
+    "check_updates": False, "stack_terms": ["grill", "pastry", "sauces", "c++", "baking"], "core_terms": ["grill"],
     "min_stack_hits": 2, "min_stack_hits_offtitle": 4,
     "location_words": ["chicago"], "allow_remote": True, "remote_country": "United States",
     "pay_floor": 100000, "pay_ceiling": 300000, "max_age_hours": 48, "max_picks": 2,

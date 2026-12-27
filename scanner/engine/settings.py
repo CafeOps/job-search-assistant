@@ -21,7 +21,7 @@ KNOWN = {
     "watch_for", "max_office_days", "years_experience", "location_words", "strict_places", "local_ai", "allow_remote", "remote_country",
     "currency", "pay_floor", "pay_ceiling", "require_pay", "pay_prefer_pattern", "pay_avoid_pattern", "contracts",
     "exclude_companies", "include_companies", "exclude_postings", "flag_companies", "agency_words", "email",
-    "accept_language", "workday_cap", "outbox_max_days", "log_days", "connections_file"}
+    "accept_language", "workday_cap", "outbox_max_days", "log_days", "connections_file", "check_updates"}
 # The names a user sees. The names from version 1 (on the right) keep working.
 PLAIN = {"wanted_titles": "lane_title_words", "skills": "stack_terms", "must_mention": "core_terms", "min_skills": "min_stack_hits",
          "min_skills_other_titles": "min_stack_hits_offtitle"}
@@ -29,7 +29,7 @@ _SHOWN = {old: new for new, old in PLAIN.items()}
 # These don't change which jobs pass, so changing them doesn't make the scan re-read old postings.
 _NOT_RULES = {"email", "linkedin", "job_alerts", "job_banks", "watchlist", "keywords", "max_detail_fetches", "max_minutes",
               "max_picks", "near_misses", "log_days", "catch_up_days", "first_scan_days", "max_age_hours", "outbox_max_days",
-              "exclude_postings", "flag_companies", "agency_words", "connections_file", "local_ai"}
+              "exclude_postings", "flag_companies", "agency_words", "connections_file", "local_ai", "check_updates"}
 _EXAMPLE = re.compile(r"\bexample ?co\b|you@example\.com|current employer inc|example employer", re.I)
 _COUNTRY = {"usa": "united states", "us": "united states", "u.s.": "united states", "uk": "united kingdom",
             "united states of america": "united states", "great britain": "united kingdom"}
@@ -127,6 +127,7 @@ class Settings:
         self.places_listed = bool(self._list("location_words"))
         self.places = words(self._list("location_words") or [town_of(x["location"]) for x in self._searches if not x["remote"]])
         self.strict_places = self._flag("strict_places", False)
+        self.check_updates = self._flag("check_updates", True)
         self.local_ai = self._dict("local_ai")
         self.local_ai_on = self._flag("enabled", False, self.local_ai, "local_ai.enabled")
         self.allow_remote = self._flag("allow_remote", True)

@@ -88,6 +88,8 @@ def look(rows, today):
         elif status(r) == "APPLIED" and began and working_days(began, today) >= WAIT_DAYS:
             quiet.append((began, f"{name}: {working_days(began, today)} working days without news. Follow up once if there is a named "
                                  "contact, else mark it NO REPLY."))
+        elif status(r).startswith("SUBMITTED"):
+            due.append((began or today, f"{name}: find out whether it really went out (docs/07). {step}".strip()))
         elif status(r) in ("READY", "PAY CHECK", "RATE-FIRST", "OUTREACH"):
             due.append((began or today, f"{name}: {step or 'decide the next step'}"))
     return tuple([line for _, line in sorted(x)] for x in (due, coming, quiet))
@@ -95,7 +97,7 @@ def look(rows, today):
 
 def numbers(rows):
     """-> (applications sent, answers, {source: (sent, answers)})."""
-    sent = [r for r in rows if status(r) in SENT]
+    sent = [r for r in rows if status(r) in SENT or (status(r) == "WITHDRAWN" and answered(r))]
     by, good = Counter(source(r) for r in sent), Counter(source(r) for r in sent if answered(r))
     return len(sent), sum(good.values()), {s: (n, good[s]) for s, n in by.most_common()}
 

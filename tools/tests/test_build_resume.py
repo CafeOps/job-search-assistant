@@ -112,11 +112,13 @@ class BuildResume(unittest.TestCase):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
         for line in ("Supported Microsoft 365, Windows 11 and AWS S3.", "Kept the kitchen to ISO 22000 standards.", "Gave Tier 2 support 24/7.", "Drove Class 1 vehicles."):
             self.assertEqual(build_resume.check_numbers([line], numbers), [], line)
-        for line in ("Managed 37 people.", "Cut Costs by 35%.", "Ran 8 sites."):
+        for line in ("Administered 401(k) plans.", "Checked 1099 forms.", "Passed the 2025 safety audit."):
+            self.assertEqual(build_resume.check_numbers([line], numbers), [], line)
+        for line in ("Managed 37 people.", "Cut Costs by 35%.", "Ran 8 sites.", "Packed 1099 orders."):
             self.assertEqual(len(build_resume.check_numbers([line], numbers)), 1, line)
 
     def test_dates(self):
-        for good in ("Expected May 2027", "March 2023 to Present", "Sep 2019 to Aug 2021", "2013 to 2016", "2020"):
+        for good in ("Mar 2023 to present", "Paused", "Expected May 2027", "March 2023 to Present", "Sep 2019 to Aug 2021", "2013 to 2016", "2020"):
             self.assertRegex(good, build_resume.DATE_RE)
         self.assertNotRegex("a while ago", build_resume.DATE_RE)
 
@@ -127,10 +129,17 @@ class BuildResume(unittest.TestCase):
         self.assertIn("14% in 'Saved", odd)
         self.assertNotIn("schedule for", odd)
 
+    def test_bold_words_in_front_of_a_bullet(self):
+        doc = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Stylist | 2013 to Present\n- **Colour:** Mixed Series 40 dyes\n- Cut hair\n")
+        prof = {**build_resume.read_profile(None), "per_role": (2, 0), "numbers": "| Figure | Meaning |\n|---|---|\n| N01: 5 | chairs |"}
+        rows = {name: (status, note) for name, status, note in build_resume.gate(doc, prof, {"pages": 1, "wraps": []}, None, 0.9, 1)}
+        self.assertEqual((rows["Bullets per role"][0], rows["Numbers in names"]), ("PASS", ("LOOK", rows["Numbers in names"][1])))
+        self.assertIn("Series 40", rows["Numbers in names"][1])      # shown, not swallowed: it could be a count
+
     def test_banned_words_without_quotes(self):
         with tempfile.TemporaryDirectory() as t:
-            (Path(t) / "VOICE.md").write_text('## Added by the user\n- rockstar\n- "ninja"\n', encoding="utf-8")
-            self.assertLessEqual({"rockstar", "ninja"}, set(build_resume.read_profile(Path(t))["banned"]))
+            (Path(t) / "VOICE.md").write_text('## Added by the user\n- rockstar, guru, AI\n- "ninja"\n', encoding="utf-8")
+            self.assertLessEqual({"rockstar", "guru", "ai", "ninja"}, set(build_resume.read_profile(Path(t))["banned"]))
 
     def test_help_exits_clean(self):
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_resume.py"), "--help"],

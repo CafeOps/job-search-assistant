@@ -208,6 +208,14 @@ class HarvestTests(unittest.TestCase):
             self.assertNotIn(work, [p for p, _ in harvest.discover_roots()])
             self.assertIn(work, [p for p, _ in harvest.discover_roots([str(work)])])
 
+    def test_private_papers_and_resumes_however_the_file_is_called(self):
+        private = lambda name: bool(harvest.PRIVATE_NAME.search(harvest.plain_name(name)))
+        for name in ("2025_W-2", "W2_Acme", "2025_T4", "Tax_Return_2025", "1099-2025", "PayStub_March", "Last_Will"):
+            self.assertTrue(private(name), name)
+        self.assertFalse(private("Will_Jones_2025"))
+        for name in ("JohnCV", "MyCV2024", "Resume_final", "cover_letter"):
+            self.assertTrue(harvest.NAME_HINT.search(harvest.plain_name(name)), name)
+
     def test_default_scan_ignores_evidence_only_files(self):
         (self.src / "PL-300 Certificate.png").write_bytes(b"x")
         (self.src / "Offer Letter.txt").write_text("hello")
