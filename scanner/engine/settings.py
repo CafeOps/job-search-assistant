@@ -128,8 +128,10 @@ class Settings:
         self.exclude_levels = {str(x).lower() for x in levels}
         # Internships and seasonal work are left out, unless the user searches for them.
         wanted = " ".join(str(k) for k in self.keywords).lower()
-        self.exclude_types = words(self._list("exclude_types") if "exclude_types" in cfg else
-                                   [t for t in _TYPES_BY_DEFAULT if t[:6] not in wanted])
+        types = self._list("exclude_types") if "exclude_types" in cfg else [t for t in _TYPES_BY_DEFAULT if t[:6] not in wanted]
+        if any(str(t).strip().lower() == "internship" for t in types):      # the title says "Network Analyst - Intern"
+            types = [*types, "intern"]
+        self.exclude_types = words(types)
 
         self.stack, self.core = groups(self._list("stack_terms")), groups(self._list("core_terms"))
         self.min_hits = self._number("min_stack_hits", 3)

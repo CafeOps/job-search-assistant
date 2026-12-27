@@ -221,6 +221,9 @@ class Levels(unittest.TestCase):
         want = lambda kind, **over: rules.judge(job(type=kind), settings(**over))
         self.assertEqual(want("Seasonal"), "job type you don't want")
         self.assertIsNone(want("Internship", keywords=["marketing intern"]))
+        titled = lambda title: rules.judge(job(title=title, type="Full-time", desc="Grill and Pastry."), settings(exclude_types=["internship"]))
+        self.assertEqual(titled("Line Cook - Intern"), "job type you don't want")
+        self.assertIsNone(titled("Line Cook, Internal Kitchen"))
         self.assertIsNone(want("Seasonal", exclude_types=[]))
         self.assertEqual(want("Bank", exclude_types=["bank", "part-time"]), "job type you don't want")
         self.assertIsNone(want("Full-time, Part-time", exclude_types=["part-time"]))        # it can be had full-time
