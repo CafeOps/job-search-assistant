@@ -7,10 +7,9 @@ This file owns the stage order. The docs own each stage's detail.
 
 ## Right tool check (do this first)
 
-If you are a normal ChatGPT or Claude chat window and can't run commands, say this before anything else:
-"For this kit, please use Codex if you have ChatGPT, or Claude Code if you have Claude (the Code tab in the
-Claude desktop app). Open it, start a new session and paste the same message there. I can't run the setup
-from this chat window." Continue only if the user says they can't switch (see "If you can't run commands"). With none of these, `scanner/start.py` finds jobs without any AI (README).
+If you are a plain chat window (ChatGPT, Claude, Gemini) and can't run commands: coaching, writing and interview practice work here
+(see "If you can't run commands"). For the rest say: "Please use Codex if you have ChatGPT, or Claude Code if you have Claude (the Code tab in the
+Claude desktop app), and paste the same message there. I can't run the setup from this window." Without any AI, `scanner/start.py` finds jobs (README).
 
 ## Bootstrap (only if you are not inside the kit folder yet)
 
@@ -31,7 +30,7 @@ Run `<python> tools/setup_check.py`. It prints the data folder and a "Next:" lin
 
 ## New user: four choices
 
-After stage 0, ask: "What would help most right now?
+Only one part wanted ("just my cover letter")? Go straight there. Otherwise ask after stage 0: "What would help most right now?
 1. Find jobs for me. 2. Improve my resume and LinkedIn. 3. Help me with one application. 4. All of it."
 
 - **1. Find jobs** is the quick start below.
@@ -75,7 +74,8 @@ application, the resume must be `approved` (stage 5) or `existing, claims confir
 
 **Resume and LinkedIn.** Resume, LinkedIn, cover letters or interviews. Say once: "Please pick the strongest model on your plan, with High effort (click
 the model's name). A full resume and profile takes an hour or two, like with a career coach: I ask tough questions, you bring the real facts." Only
-LinkedIn wanted? After step 1 go straight to step 5, and record `intake: skipped (LinkedIn only)`, `rules: deferred` and the `resume:` line:
+LinkedIn, a letter or interview practice wanted? After step 1 open only guide 6, 5 or 7 in `docs/persona/`, and record `intake: skipped (one part)`,
+`rules: deferred` and the `resume:` line:
 1. Stages 0 and 1, resume tools only. Record `harvest: skipped (resume only)`, `scan: not wanted`, `email: not wanted` and `browser: not wanted`.
 2. Offer two depths. **Quick:** read their resume and name the three changes that matter most. **Deep:** the persona build. A no to it is not raised again.
 3. Ask about the work, not about pay or notice: intake phase 1 items 1 to 4 and 6, phase 3 item 1, and for Quick also phase 2 and step 1 of the resume pass in `docs/03-resume-rules.md`. The
@@ -178,6 +178,5 @@ Decide from abilities (`<data>/SETUP.md`), not the tool's name, and use the fall
 
 ## If you can't run commands
 
-Work from files the user uploads or pastes. For each command in the docs, give the exact command, what it does
-and what they should see, then wait for the pasted result. Ask for old resumes instead of running the harvest.
-Give profile files as text to save into their data folder.
+Work from files the user uploads or pastes, and read the guides on GitHub. Ask for old resumes instead of running the harvest. A command
+is needed? Give it exactly, say what they should see, and wait for the pasted result. Give profile files as text to save.

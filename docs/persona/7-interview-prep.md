@@ -1,5 +1,8 @@
 # Persona 7. Interview prep
 
+**Only interview practice wanted?** Start with the posting and the resume they have (claim check: `../03-resume-rules.md`). Collect six stories by
+asking the questions under "The story map" one at a time, and save them in STORIES.md. The pitch is who they are, one proof, and why this job.
+
 Goal: spoken answers that match the resume and the profile. Use only confirmed facts from STORIES, NUMBERS,
 SKILLS, PERSONA, REFERENCES and SCREEN. Never invent a story, a number or a claim for an interview.
 

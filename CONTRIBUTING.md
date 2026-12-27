@@ -28,7 +28,7 @@ and official feeds: no logins, one request at a time, and stop when the site say
 
 ## Before you send a change
 
-- Python 3.9 and its standard library only. Nobody should have to install more.
+- The job search uses Python 3.9 and its standard library only. Nobody should have to install more for it.
 - Run `python -m unittest discover -s scanner/tests` and `python -m unittest discover -s tools/tests`. They need no internet.
 - For a bug, first the test that fails, then the fix. For a new file, `git add` it, then `git ls-files > tools/kit_files.txt`.
 - Made-up people and employers only, in tests and examples too.

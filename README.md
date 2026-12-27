@@ -1,20 +1,14 @@
 <p><a href="https://github.com/CafeOps/job-search-assistant"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg"><img src="docs/assets/banner-light.svg" width="520" alt="Job Search Assistant. Find jobs and write your resume, for any trade."></picture></a></p>
-<p><a href="https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/CafeOps/job-search-assistant/tests.yml?branch=main&label=tests&style=flat-square&labelColor=24292f" alt="Tests"></a>
-<a href="docs/architecture.md"><img src="https://img.shields.io/badge/python-3.9%2B%2C_no_dependencies-57606a?style=flat-square&labelColor=24292f" alt="Python 3.9 or newer, no dependencies"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-57606a?style=flat-square&labelColor=24292f" alt="MIT license"></a>
-<a href="#option-1-just-find-me-jobs"><img src="https://img.shields.io/badge/runs_on-Windows_%7C_macOS_%7C_Linux-57606a?style=flat-square&labelColor=24292f" alt="Runs on Windows, macOS and Linux"></a></p>
+<p><a href="https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/CafeOps/job-search-assistant/tests.yml?branch=main&label=tests&style=flat-square&labelColor=24292f" alt="Tests"></a> <a href="docs/architecture.md"><img src="https://img.shields.io/badge/job_search-Python_3.9%2B%2C_no_dependencies-57606a?style=flat-square&labelColor=24292f" alt="The job search needs Python 3.9 or newer and nothing else"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-57606a?style=flat-square&labelColor=24292f" alt="MIT license"></a> <a href="#option-1-just-find-me-jobs"><img src="https://img.shields.io/badge/runs_on-Windows_%7C_macOS_%7C_Linux-57606a?style=flat-square&labelColor=24292f" alt="Runs on Windows, macOS and Linux"></a></p>
 
 - **Just want jobs?** [Option 1](#option-1-just-find-me-jobs) finds ones that fit you and opens them in your browser. Free, no AI, no account.
-- **Want help with the whole search?** In [option 2](#option-2-point-an-ai-at-this-for-the-whole-job-hunt) the ChatGPT or Claude app works through it with you: resume, LinkedIn, applications, interviews. You need an account there, and that company sees what you tell it.
+- **Want help with the rest too?** In [option 2](#option-2-point-an-ai-at-this-for-the-whole-job-hunt) an AI app like ChatGPT or Claude works through it with you: resume, LinkedIn, applications, interviews. You need an account there, and that company sees what you tell it.
 
-Both need a computer, a phone is not enough.
+You need a computer for both.
 
 **Example:** the job list and the resume of a made-up office administrator, made with this kit ([whole page](examples/john-smith/preview/page-1.png)). More pages: [first job](examples/benchmarks/first-job/preview/page-1.png), [factory engineer](examples/benchmarks/hands-on/preview/page-1.png), [new field](examples/benchmarks/new-field/preview/page-1.png).
 
-<p>
-<a href="examples/john-smith/sample-digest.txt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/jobs-dark.png"><img src="docs/assets/jobs-light.png" width="400" alt="The job list in a browser: titles to click, with place, pay and what matches"></picture></a>
-<a href="examples/john-smith/preview/page-1.png"><img src="docs/assets/resume.png" width="400" alt="The upper half of a finished one-page resume"></a>
-</p>
+<p><a href="examples/john-smith/sample-digest.txt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/jobs-dark.png"><img src="docs/assets/jobs-light.png" width="400" alt="The job list in a browser: titles to click, with place, pay and what matches"></picture></a> <a href="examples/john-smith/preview/page-1.png"><img src="docs/assets/resume.png" width="400" alt="The upper half of a finished one-page resume"></a></p>
 
 ## Option 1: Just find me jobs
 Works without an AI. A free AI chat or a local AI can give you a second opinion on each job.
@@ -32,6 +26,8 @@ Answer a few questions. A few minutes later your jobs open in your browser, with
 
 ## Option 2: Point an AI at this for the whole job hunt
 The AI asks you questions and does the work with you. It applies and writes to nobody without your OK. Plan an hour or two for a full resume and profile, like with a career coach: it asks tough questions, you bring the facts.
+
+**Go from start to finish, or take just one part and skip the rest:** only jobs, the resume, LinkedIn, cover letters or interview practice.
 - **Work out what you want:** jobs, city, remote or hybrid, travel, lowest pay, deal-breakers
 - **Collect what you did** in past jobs. It asks for the facts and makes nothing up
 - **Write a one-page resume** for the work you want, and a letter for each job, both compared with [example pages](examples/benchmarks)
@@ -39,6 +35,7 @@ The AI asks you questions and does the work with you. It applies and writes to n
 - **Look for new jobs every day,** and check each ad before you spend an evening on it
 - **Prepare the rest with you:** applications, replies to recruiters, offers, interview practice
 
+**Bring your own AI.** One that can work with your files does all of it: ChatGPT Codex and Claude Code (both tested), Gemini CLI, Cursor and others. For coaching, writing and interview practice, a plain browser chat (ChatGPT, Claude, Gemini) is enough: give it the link to this page. With the ChatGPT or Claude app, it goes like this:
 1. Install the [ChatGPT](https://chatgpt.com/download/) or [Claude](https://claude.com/download) app on your computer and sign in.
 2. On the left, click **Codex** (ChatGPT, limited on the free plan) or **Code** (Claude, paid plans only).
 3. Click the model's name near the message box. Pick the strongest model your plan has, with effort **High**. The fast ones tend to skip steps.
@@ -59,7 +56,7 @@ The AI asks you questions and does the work with you. It applies and writes to n
 
 ## Good to know
 - Free to use, change and share ([MIT license](LICENSE)). No telemetry. [What it reads, keeps and never does](SECURITY.md)
-- More than 350 automatic tests run on Windows, macOS and Linux with every change ([results](https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml), [how it is built](docs/architecture.md))
+- More than 350 automatic tests run on Windows, macOS and Linux with every change ([results](https://github.com/CafeOps/job-search-assistant/actions), [how it is built](docs/architecture.md))
 - Option 1 needs no passwords and keeps your answers on your computer
 - Limits: job ads in English, and only while your computer is on. What it could not read is listed, not hidden
 
@@ -178,7 +175,7 @@ nothing personal in it. Send it in at [Issues](https://github.com/CafeOps/job-se
 <details>
 <summary><b>For developers</b></summary>
 
-Python 3.9 or newer, standard library only. [`docs/architecture.md`](docs/architecture.md) explains the modules, the tests (none needs the internet) and how
+The job search needs Python 3.9 or newer and nothing else. The resume builder also uses python-docx, pypdf, pypdfium2 and Pillow. [`docs/architecture.md`](docs/architecture.md) explains the modules, the tests (none needs the internet) and how
 to add a job site in one file. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to add a trade in one line.
 [`AGENTS.md`](AGENTS.md) is where an AI starts, and [`CHANGELOG.md`](CHANGELOG.md) says what changed. [MIT license](LICENSE).
 

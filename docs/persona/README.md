@@ -35,7 +35,7 @@ Start by copying `templates/persona/*` into `<data>/`. Skip any file that alread
 | 7. Interview prep | `7-interview-prep.md` | `<data>/interviews/<company>/` | none. One folder per interview |
 
 Steps 1 to 4 run in order. Steps 5, 6 and 7 run any time after step 4, once the
-resume and the title layers exist. Step 6 also works on its own: its first lines say how. Keep one `persona:` line and move it
+resume and the title layers exist. Each of them also works on its own, for somebody who wants only that: its first lines say how. Keep one `persona:` line and move it
 forward, so any tool can pick up from the file alone.
 
 How it fits the stages: the sweep completes stage 2 (record the `harvest:` line too). The deep interview

@@ -1,5 +1,8 @@
 # Persona 5. Cover letters and short answers
 
+**Only a letter wanted?** Take the facts from the claim check of the resume they have (`../03-resume-rules.md`), and ask two things: what they
+do in one sentence, and which two moments show it best. That replaces PERSONA.md and the stories below.
+
 ## When to write one
 
 Only when the posting asks for a letter, the form has a required letter box, the letter goes to a named
