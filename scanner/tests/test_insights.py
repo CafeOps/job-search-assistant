@@ -13,13 +13,13 @@ FIELDS = {name: b.fields for name, b in BOARDS.items()}
 
 class Log(Case):
     def test_what_a_scan_writes_down(self):
-        self.scan([job(found_by="analyst | Chicago"), job(jid="2", title="Clerk", desc="SQL", found_by="analyst | Chicago")])
+        self.scan([job(found_by="cook | Chicago"), job(jid="2", title="Clerk", desc="Grill", found_by="cook | Chicago")])
         run, = self.log("run")
         self.assertEqual((run["listings"], run["picks"], run["rejected"]), (2, 1, {"title not on your list": 1}))
         picked, rejected = sorted(self.log("job"), key=lambda x: x["result"])
         self.assertEqual((picked["number"], picked["result"]), (1, "picked"))
-        self.assertEqual((rejected["why"], rejected["skills"]), ("title not on your list", ["sql"]))
-        self.assertNotIn("SQL and Python", str(self.log()))         # never the posting's text
+        self.assertEqual((rejected["why"], rejected["skills"]), ("title not on your list", ["grill"]))
+        self.assertNotIn("Grill and Pastry", str(self.log()))         # never the posting's text
 
     def test_a_changed_rule_is_written_down(self):
         self.scan([])
@@ -50,7 +50,7 @@ class Answers(Case):
         self.scan([], now=NOW + dt.timedelta(minutes=1), exclude_companies=["Acme", "Bolt"])
         lines, said = insights.answer_lines([(2, "applied", ""), (9, "no", "")], insights.numbered_picks(self.log()))
         self.assertEqual((lines[0]["company"], lines[0]["answer"]), ("Bolt", "applied"))
-        self.assertIn('"Bolt | Data Analyst | https://jobs.example.com/greenhouse/2"', said[1])
+        self.assertIn('"Bolt | Line Cook | https://jobs.example.com/greenhouse/2"', said[1])
         self.assertIn("no pick number 9", said[2])
 
     def test_answers_to_an_older_email(self):
@@ -70,49 +70,49 @@ class Trying(Case):
         self.assertEqual(raw["words"], ["x", "Manager"])        # the real settings are never touched
         with self.assertRaises(ValueError):
             insights.change(raw, ["make it better"])
-        self.assertEqual(insights.change({"stack_terms": [["sql", "postgres"], "excel"]}, ["stack_terms-=SQL"]), {"stack_terms": ["excel"]})
+        self.assertEqual(insights.change({"stack_terms": [["grill", "postgres"], "baking"]}, ["stack_terms-=Grill"]), {"stack_terms": ["baking"]})
         self.assertIn("Did you mean 'min_stack_hits'?", insights.show_try([], [], BASE, ["min_stack_hit=2"]))
         self.assertIn("this changes nothing", insights.show_try([], [], BASE, ["skills-=cobol"]))
         self.assertIn("only a new search can show that", insights.show_try([], [], BASE, ["keywords+=nurse"]))
         self.assertEqual(insights.change({"min_stack_hits": 3}, ["min_skills=2"]), {"min_stack_hits": 2})      # both names work
 
     def test_on_postings_that_were_opened(self):
-        self.scan([job(title="Data Analyst A", desc="SQL only"), job(jid="2", title="Data Analyst B")])
+        self.scan([job(title="Line Cook A", desc="Grill only"), job(jid="2", title="Line Cook B")])
         saved = [{**p} for p in self.store.saved_postings(4000)]
         self.assertEqual(len(saved), 2)
         gained, lost = insights.compare(saved, BASE, {**BASE, "min_stack_hits": 1})
-        self.assertEqual(([p["title"] for p, _ in gained], lost), (["Data Analyst A"], []))
+        self.assertEqual(([p["title"] for p, _ in gained], lost), (["Line Cook A"], []))
         gained, lost = insights.compare(saved, BASE, {**BASE, "min_stack_hits": 4})
-        self.assertEqual((gained, [p["title"] for p, _ in lost]), ([], ["Data Analyst B"]))
+        self.assertEqual((gained, [p["title"] for p, _ in lost]), ([], ["Line Cook B"]))
         text = insights.show_try(saved, self.log(), BASE, ["min_stack_hits=1"])
         self.assertIn("1 more would have been picked", text)
         self.assertIn("Nothing was changed", text)
 
     def test_a_title_rule_shows_what_would_be_opened(self):
         raw = {**BASE, "title_exclude_seniority": ["senior"]}
-        self.scan([job(title="Senior Data Analyst")], title_exclude_seniority=["senior"])
-        self.assertIn("? Senior Data Analyst - Acme", insights.show_try([], self.log(), raw, ["title_exclude_seniority-=senior"]))
+        self.scan([job(title="Senior Line Cook")], title_exclude_seniority=["senior"])
+        self.assertIn("? Senior Line Cook - Acme", insights.show_try([], self.log(), raw, ["title_exclude_seniority-=senior"]))
 
     def test_a_place_rule_does_too(self):
         self.scan([job(location="Evanston, IL")])
-        self.assertIn("? Data Analyst - Acme (Evanston, IL)", insights.show_try([], self.log(), BASE, ["location_words+=evanston"]))
+        self.assertIn("? Line Cook - Acme (Evanston, IL)", insights.show_try([], self.log(), BASE, ["location_words+=evanston"]))
 
 
 class Report(Case):
     def test_answers_the_questions(self):
         for day in range(6):
             now = NOW + dt.timedelta(days=day)
-            self.scan([job(jid=str(day), company=f"Co {day}", found_by="analyst | Chicago", published=now.isoformat()),
-                       job(jid=f"x{day}", company=f"Thin {day}", desc="SQL", found_by="clerk | Chicago", published=now.isoformat())], now=now)
+            self.scan([job(jid=str(day), company=f"Co {day}", found_by="cook | Chicago", published=now.isoformat()),
+                       job(jid=f"x{day}", company=f"Thin {day}", desc="Grill", found_by="clerk | Chicago", published=now.isoformat())], now=now)
             self.store.mark_sent(max(self.store.outbox()["batches"]), now)
         end = NOW + dt.timedelta(days=7)
         log = RunLog(self.store.log)
         log.add([{"kind": "search", "search": name, "found": n, "picks": p, "status": 200} for name, n, p in
-                 (("analyst | Chicago", 9, 1), ("clerk | Chicago", 40, 0)) for _ in range(5)], end)
+                 (("cook | Chicago", 9, 1), ("clerk | Chicago", 40, 0)) for _ in range(5)], end)
         log.add([{"kind": "answer", "id": str(n), "company": "Meh Staffing", "answer": "no", "reason": "agency", "found_by": ""} for n in range(2)], end)
         text = insights.report(log.lines(30, end), self.store.saved_postings(4000), BASE, 30)
         self.assertIn("6 scans on 6 days", text)
-        self.assertIn("analyst | Chicago: 5 picks from 45 listings", text)
+        self.assertIn("cook | Chicago: 5 picks from 45 listings", text)
         self.assertIn("change or drop these first: clerk | Chicago (200 listings)", text)
         self.assertIn("min_skills alone kept out 6 with a title from your list. Too strict?", text)
         self.assertIn("0 yes, 2 no. Why not: agency (2)", text)
@@ -124,7 +124,7 @@ class Report(Case):
 
     def test_a_job_hidden_every_day_counts_once(self):
         for minutes in range(4):
-            self.scan([job(title="Senior Data Analyst")], now=NOW + dt.timedelta(minutes=minutes), title_exclude_seniority=["senior"])
+            self.scan([job(title="Senior Line Cook")], now=NOW + dt.timedelta(minutes=minutes), title_exclude_seniority=["senior"])
         self.assertEqual(insights.summary(self.log())["hidden"], {"title too senior": 1})
 
     def test_bug_report_holds_nothing_personal(self):
@@ -145,7 +145,7 @@ class Advice(Case):
 
     def setUp(self):
         super().setUp()
-        self.s, self.lines = settings(keywords=["data analyst"]), []
+        self.s, self.lines = settings(keywords=["line cook"]), []
 
     def add(self, kind, day, **fields):
         self.lines.append({"at": (NOW - dt.timedelta(days=30 - day)).isoformat(), "kind": kind, **fields})
@@ -165,30 +165,30 @@ class Advice(Case):
 
     def test_a_search_that_adds_nothing(self):
         for day in range(12):
-            self.add("search", day, search="sql | Chicago", found=30, picks=0, only=0, status=200)
+            self.add("search", day, search="grill | Chicago", found=30, picks=0, only=0, status=200)
             self.add("search", day, search="reports | Chicago", found=30, picks=1, only=0, status=200)       # finds what another search finds too
             self.add("search", day, search="watchlist: City of Leeds", found=2, picks=0, only=0, status=200)
-            self.add("search", day, search="data analyst | Chicago", found=10, picks=1, only=1, status=200)
+            self.add("search", day, search="line cook | Chicago", found=10, picks=1, only=1, status=200)
             self.add("search", day, search="refused | Chicago", found=0, picks=0, only=0, status=429)
-        self.assertIn("The search 'sql | Chicago' went through 360 listings in 12 scans", self.say())
-        self.assertNotIn("'data analyst | Chicago'", self.say())
+        self.assertIn("The search 'grill | Chicago' went through 360 listings in 12 scans", self.say())
+        self.assertNotIn("'line cook | Chicago'", self.say())
         for fine in ("refused", "reports", "City of Leeds"):    # never had a chance, has picks, was picked by hand
             self.assertNotIn(fine, self.say())
 
     def test_a_setting_that_hides_wanted_titles_alone(self):
         for n in range(4):
-            self.add("job", n, id=str(n), title="Data Analyst", company=f"Co {n}", result="rejected", why="too few of your skills")
-            self.add("job", n, id=f"b{n}", title="Data Analyst", company="Two reasons", result="rejected", why="under pay floor", also=["short contract"])
+            self.add("job", n, id=str(n), title="Line Cook", company=f"Co {n}", result="rejected", why="too few of your skills")
+            self.add("job", n, id=f"b{n}", title="Line Cook", company="Two reasons", result="rejected", why="under pay floor", also=["short contract"])
             self.add("job", n, id=f"c{n}", title="Truck Driver", company="Not wanted", result="rejected", why="title not on your list")
         for n in range(9):              # what the user ruled out on purpose stays ruled out
-            self.add("job", n, id=f"d{n}", title="Data Analyst", company="Vet", result="rejected", why="title you don't want")
+            self.add("job", n, id=f"d{n}", title="Line Cook", company="Vet", result="rejected", why="title you don't want")
         self.assertIn("One setting alone (min_skills) kept out 4 jobs", self.say())
         self.assertNotIn("title_exclude_words", self.say())
         self.assertNotIn("Two reasons", self.say())
         self.assertNotIn("Not wanted", self.say())
 
     def test_a_word_the_user_keeps_refusing(self):
-        for n, title in enumerate(["Field Data Analyst", "Field Analyst, Data", "Data Analyst (Field)", "Data Analyst"]):
+        for n, title in enumerate(["Field Line Cook", "Field Cook, Data", "Line Cook (Field)", "Line Cook"]):
             self.add("answer", n, id=str(n), title=title, answer="no" if "Field" in title else "yes", reason="", found_by="")
         self.assertIn("You said no to 3 jobs with 'field' in the title and yes to none", self.say())
         self.assertNotIn("'data'", self.say())      # a word from their own search is never the culprit
@@ -213,13 +213,13 @@ class Advice(Case):
         self.assertNotIn("120000", self.say())          # this text is emailed
 
     def test_listed_before(self):
-        self.add("job", 10, id="linkedin:1", title="Data Analyst", company="Acme Inc.", location="Chicago, IL", result="picked")
+        self.add("job", 10, id="linkedin:1", title="Line Cook", company="Acme Inc.", location="Chicago, IL", result="picked")
         self.assertEqual(insights.listed_before(job(src="linkedin", jid="2"), self.lines, NOW), "2027-01-21")
         self.assertIsNone(insights.listed_before(job(src="linkedin", jid="1"), self.lines, NOW))
         self.assertIsNone(insights.listed_before(job(src="linkedin", jid="2", location="Boston, MA"), self.lines, NOW))
 
     def test_once_a_week_in_the_digest(self):
-        thin = lambda day: [job(jid=f"{day}-{n}", company=f"Co {day} {n}", desc="SQL", published=day.isoformat()) for n in range(2)]
+        thin = lambda day: [job(jid=f"{day}-{n}", company=f"Co {day} {n}", desc="Grill", published=day.isoformat()) for n in range(2)]
         texts = []
         for n in range(16):
             day = NOW + dt.timedelta(days=n)
@@ -248,7 +248,7 @@ class Checking(unittest.TestCase):
                             ({"job_alerts": {"enabled": "perhaps"}}, "'job_alerts.enabled' should be true or false"),
                             ({"linkedin": {"searches": [{"location": "Chicago"}], "pace_seconds": "five"}}, "'linkedin.pace_seconds' should be a number"),
                             ({"contracts": {"allowed": True}}, "'contracts.hourly_floor' is not set"),
-                            ({"exclude_postings": ["Acme Data Analyst"]}, "without a | is ignored")):
+                            ({"exclude_postings": ["Acme Line Cook"]}, "without a | is ignored")):
             with self.subTest(words):
                 self.assertIn(words, self.problems(**over))
 

@@ -6,7 +6,8 @@ import re
 
 from . import contracts, signals
 from .jobs import job_key, norm_company, norm_title, old_key, same_place, text_mark, title_key
-from .pay import PER_YEAR, find_pay, pay_label
+from .occupations import roles
+from .pay import PER_YEAR, find_pay, pay_label, week_hours
 from .places import eligible, place_unknown, same_region
 
 KEY_DAYS = 60            # a job sent once isn't sent again under a new id for this many days
@@ -159,12 +160,21 @@ def named_in_text(j, s):
     return bool(s.lane.search(said)) and not any(rx and rx.search(s.own_titles.sub(" ", said) if s.own_titles else said) for rx in (s.title_seniority, s.title_words))
 
 
+def related(j, s):
+    """Much the same kind of work, at an employer that the user named."""
+    return bool(j.get("chosen") and s.kin & roles(j["title"]))
+
+
 def _skills(j, s):
     body = f"{j['title']}\n{j.get('desc', '')}"
     j["stack_hits"] = hits = [label for label, rx in s.stack if rx.search(body)]
-    if s.lane and not s.lane.search(j["title"]) and len(hits) < s.min_hits_off_title and not named_in_text(j, s):
-        return _near(j, "title not on your list", s.min_hits_off_title - len(hits),
-                     f"the title is outside your list, and then it needs {s.min_hits_off_title} of your skills (has {len(hits)})")
+    if s.lane and not s.lane.search(j["title"]) and not named_in_text(j, s):
+        need = min(s.min_hits_off_title, 1 if s.stack else 0) if related(j, s) else s.min_hits_off_title
+        if len(hits) < need:
+            return _near(j, "title not on your list", need - len(hits),
+                         f"the title is outside your list, and then it needs {need} of your skills (has {len(hits)})")
+        if related(j, s):
+            j["flags"].append("Another title than yours, but much the same kind of work at an employer you named.")
     if s.core and not any(rx.search(body) for _, rx in s.core):
         return _near(j, "a must-have word is missing", 1 if hits and len(hits) >= s.min_hits else 9,
                      f"it never mentions {' or '.join(label for label, _ in s.core[:3])}, which you said it must")
@@ -223,6 +233,8 @@ def _pay(j, s):
     by_rate = p["high"] * PER_YEAR["hour"] if p["period"] == "hour" else 0
     hourly = bool(s.hourly_floor and (contracts.is_contract(j) or not s.pay_floor or by_rate / PER_YEAR["hour"] >= s.hourly_floor))
     low, high = ((p["low"] * PER_YEAR["hour"], by_rate) if hourly and by_rate else (p["annual_low"], p["annual_high"]))
+    if hourly and not by_rate:      # a yearly salary: what an hour of it pays depends on the hours, and 37.5 is common when nothing is said
+        low, high = (x * 40 / (week_hours(j) or 37.5) for x in (low, high))
     label = pay_label(p, s.currency)
     j.update(pay=label, pay_annual_high=high, pay_comparable=p["comparable"], pay_hourly_basis=hourly, pay_open_top=p["open_top"])
     if not p["comparable"]:

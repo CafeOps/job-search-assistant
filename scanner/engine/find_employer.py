@@ -81,7 +81,7 @@ def by_name(name, rows, most=8):
         theirs = norm_company(r["name"])
         if not re.search(r"(?<!\w)" + r"(?!\w).*(?<!\w)".join(map(re.escape, wanted.split())) + r"(?!\w)", theirs):
             continue
-        fields = dict(recognise(r["url"])).get(r["ats"]) or ({"host": r["slug"]} if BOARDS[r["ats"]].fields == ("host",) else None)
+        fields = dict(recognise(r["url"])).get(r["ats"]) or ({"host": r["slug"]} if BOARDS[r["ats"]].fields == ("host",) and "." in r["slug"] else None)
         if fields:
             close.append(((theirs != wanted, not theirs.startswith(wanted), len(theirs)), {"company": r["name"], "ats": r["ats"], **fields}))
     return [entry for _, entry in sorted(close, key=lambda x: x[0])[:most]]

@@ -23,7 +23,7 @@ class Pages(unittest.TestCase):
 
     def test_posting(self):
         d = lj.parse_posting(posting(pay="$90,000 - $110,000"))
-        self.assertEqual(d["description"], "SQL and Python\n\n- Tableau")
+        self.assertEqual(d["description"], "Grill and Pastry\n\n- Sauces")
         self.assertEqual((d["level"], d["type"], d["pay"], d["closed"]), ("Associate", "Full-time", "$90,000 - $110,000", False))
         self.assertTrue(lj.parse_posting(posting(extra="No longer accepting applications"))["closed"])
 
@@ -147,7 +147,7 @@ class CommandLine(unittest.TestCase):
         code, out = self.run_it(web_with([card(1), card(2, "Nurse")]), "analyst", "--location", "Chicago", "--read", "2", "--format", "json")
         result = json.loads(out)
         self.assertEqual((code, len(result["jobs"]), result["jobs"][0]["read"]), (0, 2, "ok"))
-        self.assertIn("SQL and Python", result["jobs"][0]["description"])
+        self.assertIn("Grill and Pastry", result["jobs"][0]["description"])
 
     def test_remote_keeps_only_postings_that_say_so(self):
         web = web_with([card(1), card(2)]).add("jobPosting/2", posting("<p>Fully remote role in the US.</p>", extra='<figcaption class="num-applicants__caption"> Over 200 applicants </figcaption>'))
@@ -158,7 +158,7 @@ class CommandLine(unittest.TestCase):
 
     def test_must(self):
         web = web_with([card(1), card(2)]).add("jobPosting/2", posting("<p>Only Excel</p>"))
-        _, out = self.run_it(web, "analyst", "--location", "Chicago", "--read", "5", "--must", "sql")
+        _, out = self.run_it(web, "analyst", "--location", "Chicago", "--read", "5", "--must", "grill")
         self.assertIn("/view/1/", out)
         self.assertNotIn("/view/2/", out)
 

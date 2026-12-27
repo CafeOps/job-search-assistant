@@ -9,14 +9,14 @@ Punctuation: no em dashes. Avoid semicolons in bullets.
 
 ## Added by the user
 - Avoid "rockstar", "ninja", "guru" and "wear many hats".
-- Do not describe routine report maintenance as a company transformation.
+- Do not describe an ordinary office task as a transformation of the clinic.
 - Do not turn an estimated result into a measured claim.
 
 ## Allowed (don't re-flag)
-- Built, checked, documented, automated, reconciled, rewrote, SQL, DAX and Power Query.
-- "Estimated" beside an estimated result and "identified" beside an unrealized opportunity.
+- Booked, checked, wrote, trained, ordered, rebuilt, Excel, Dentrix and QuickBooks.
+- "Estimated" beside an estimated result and "identified" beside an unrealized one.
 
 ## How they write (from their own samples)
-- "The depot totals disagree because the reports use different cutoff dates. I checked the SQL and wrote down which date each report uses."
-- "I can own the reporting work. I would want the finance team to confirm the accounting treatment."
-- Short sentences. Explain the practical change. Share credit with the people who approved or implemented it.
+- "The two clinics ordered the same gloves twice because each had its own list. I made one list and wrote down who orders."
+- "I can check the claims. I would want the billing company to confirm the codes."
+- Short sentences. Explain the practical change. Share credit with the people who approved it or helped.

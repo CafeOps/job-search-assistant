@@ -5,7 +5,7 @@ including a local model. It reads the same pages anyone sees while signed out.
 
 On Windows type py instead of python. On a Mac type python3.
 
-  python linkedin_jobs.py "data analyst" --location "Chicago, Illinois, United States"
+  python linkedin_jobs.py "office administrator" --location "Chicago, Illinois, United States"
   python linkedin_jobs.py bookkeeper "payroll clerk" --location "United States" --remote --read 10
   python linkedin_jobs.py nurse --location "Leeds, England" --read 5 --out jobs.txt
   python linkedin_jobs.py --company "Mayo Clinic" --company "Cleveland Clinic" --location "United States"

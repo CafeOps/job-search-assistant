@@ -95,6 +95,19 @@ def same_region(j, s):
     return False
 
 
+def mark_near(jobs, s, memory):
+    """LinkedIn and NHS Jobs check the distance, the employers' own sites don't. So a town where those two found work within the
+    user's distance counts as near for every other site too. memory keeps the towns between scans."""
+    area = "; ".join(f"{x['location']} {x['distance'] or ''}" for x in s.searches() if not x["remote"])
+    old = memory.get("towns", []) if memory.get("area") == area else []
+    towns = {*old, *(town_of(j["location"]).lower() for j in jobs if j.get("in_range") and j["source"] in ("linkedin", "nhs-jobs"))}
+    memory.update(area=area, towns=sorted(t for t in towns if t and not countries_in(t)))       # "Ontario, Canada" is not a town
+    no_region = all(x["location"].count(",") < 2 for x in s.searches())
+    for j in jobs:
+        if not j.get("in_range") and town_of(j["location"]).lower() in memory["towns"] and (no_region or "," not in j["location"] or same_region(j, s)):
+            j["in_range"] = True
+
+
 def town_of(location):
     """'Leeds, England' -> 'Leeds'. LinkedIn also has areas: 'Greater Toronto Area, Canada', 'New York City Metropolitan Area'."""
     first = location.split(",")[0].strip()

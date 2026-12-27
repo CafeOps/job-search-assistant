@@ -2,112 +2,112 @@
 
 Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and resume use settled 2027-01-20.
 
-## Depot reporting
-- When / where: Lakeshore Logistics, Feb 2024.
-- Situation: Operations assembled the depot report from separate exports, which took time from checking exceptions.
-- Their part: "I wrote the SQL, built the Power BI report and compared it with the existing workbook. I timed my preparation work before and after."
-- Result: Saved 6.5 preparation hours per week (N01, measured) across 14 depots (N02, measured scope).
-- Proof: Preparation log, depot roster, report sign-off.
-- Who else was involved: Operations reporting manager (approved definitions), depot coordinators (checked sample totals).
-- Lanes: SQL analysis / reporting automation / operations
-- Use on resume: yes. Approved wording: "Built a SQL and Power BI depot report that saved 6.5 preparation hours per week across 14 depots."
+## Weekly schedule
+- When / where: Lakeshore Dental Group, Feb 2024.
+- Situation: The staff schedule was drawn on paper each week, and every change meant starting over.
+- Their part: "I built an Excel workbook with everybody's fixed days and filled in the rest from there. I wrote down my planning time before and after."
+- Result: Saved 6.5 planning hours per week (N01, measured) on the schedule of 14 staff (N02, measured scope).
+- Proof: Planning log, staff list, the workbook itself.
+- Who else was involved: Office manager (approved the new schedule), clinic leads (sent in the fixed days).
+- Lanes: scheduling / Excel / office organization
+- Use on resume: yes. Approved wording: "Moved the weekly schedule of 14 staff from paper to Excel, which saves 6.5 planning hours per week."
 
-## Clearer scorecards
-- When / where: Lakeshore Logistics, Oct 2024, with a follow-up review in Nov 2024.
-- Situation: Similar labels described different delivery measures, so staff kept asking which to use.
-- Their part: "I reviewed the questions, traced each measure to its SQL definition and rewrote the labels and notes."
-- Result: 31% drop in repeated dashboard questions (N03, estimated).
-- Proof: Scorecard change record, support-thread comparison.
-- Who else was involved: Operations reporting manager (approved the definitions and wording), depot supervisors (tested the new labels).
-- Lanes: metric definitions / stakeholder communication / dashboard design
-- Use on resume: yes, with "estimated" kept. Approved wording: "Rewrote scorecard labels and definitions, with an estimated 31% drop in repeated dashboard questions."
+## Appointment reminders
+- When / where: Lakeshore Dental Group, Oct 2024, with a second look in Nov 2024.
+- Situation: Many patients missed their appointment and said the reminder was unclear about the address.
+- Their part: "I read the missed appointments of September, rewrote the texts with the address and how to cancel, and compared November."
+- Result: 31% drop in missed appointments (N03, estimated).
+- Proof: Appointment book of both months, old and new texts.
+- Who else was involved: Office manager (approved the wording), front-desk staff (told John what patients asked).
+- Lanes: patient contact / writing / scheduling
+- Use on resume: yes, with "estimated" kept. Approved wording: "Rewrote the reminder texts for patients, with an estimated 31% drop in missed appointments."
 
-## Dashboard ownership
-- When / where: Lakeshore Logistics, May 2025.
-- Situation: Report users had no reliable place to find dashboard owners or refresh checks.
-- Their part: "I built the register, wrote the metric definitions and checked the owner and refresh details with each report owner."
-- Result: Owners, refresh checks and definitions documented for 11 dashboards (N04, measured scope). No incident or adoption claim.
-- Proof: Dashboard register, manager approval.
-- Who else was involved: Report owners (verified their entries), analytics manager (approved the register).
-- Lanes: reporting governance / documentation / Power BI
-- Use on resume: yes. Approved wording: "Documented owners, refresh checks and metric definitions for 11 Power BI dashboards used by operations."
+## Front-desk procedures
+- When / where: Lakeshore Dental Group, May 2025.
+- Situation: Temporary staff had to ask how everything worked, from the alarm to a broken card terminal.
+- Their part: "I wrote each step down while I did it, and a new colleague tried it without my help."
+- Result: 11 procedures written and in use (N04, measured scope). No claim about time saved.
+- Proof: Procedure binder, manager's approval.
+- Who else was involved: Clinic leads (checked the steps for their clinic), a new colleague (tried them out).
+- Lanes: written procedures / training / front desk
+- Use on resume: yes. Approved wording: "Wrote 11 front-desk procedures that new and temporary staff follow, from opening to closing time."
 
-## Remittance reconciliation
-- When / where: Westbrook Health Partners, Nov 2022.
-- Situation: Finance needed a repeatable way to compare remittance records with ledger entries and isolate unmatched ones.
-- Their part: "I wrote the SQL checks and exception output, then checked the validation batch against the ledger."
-- Result: 94.2% of records matched in the validation batch (N05, measured). The rest went to finance for review.
-- Proof: Validation summary, approved mapping notes.
-- Who else was involved: Finance analyst (owned the accounting mappings, supplied and approved the rules), reporting manager (reviewed the SQL).
-- Lanes: SQL validation / reconciliation / finance reporting
-- Use on resume: yes. Approved wording: "Built SQL reconciliation checks with a 94.2% match rate between remittance records and the finance ledger."
+## Claims before sending
+- When / where: Westbrook Physical Therapy, Nov 2022.
+- Situation: Claims came back from insurers because a code or signature was missing.
+- Their part: "I made a checklist and went through every claim before it was sent."
+- Result: 94.2% of claims were accepted the first time in the yearly review (N05, measured). There is no figure from before.
+- Proof: Insurer's summary, the checklist.
+- Who else was involved: Therapists (added missing notes), the billing company (explained the codes).
+- Lanes: insurance claims / accuracy / billing
+- Use on resume: yes. Approved wording: "Checked insurance claims before sending, with 94.2% accepted the first time in the yearly review."
 
-## Weekly report distribution
-- When / where: Westbrook Health Partners, Jan 2023.
-- Situation: Weekly finance reports needed manual workbook assembly and separate distribution steps.
-- Their part: "I built the Power Query refresh steps, standardized the output tabs and configured distribution through the reporting portal."
-- Result: Saved 4 analyst hours per week (N06, estimated).
-- Proof: Reporting checklist, John's account.
-- Who else was involved: Finance recipients (checked the outputs), portal administrator (approved the distribution schedule).
-- Lanes: Excel / reporting automation / report delivery
-- Use on resume: yes, with "estimated" kept. Approved wording: "Automated weekly report assembly and distribution in Excel, saving an estimated 4 hours per week."
+## Recall letters
+- When / where: Westbrook Physical Therapy, Jan 2023.
+- Situation: Letters to patients who were due for a visit were typed one by one.
+- Their part: "I set up a mail merge from the patient list and printed the letters once a week."
+- Result: Saved 4 hours per week (N06, estimated).
+- Proof: The letter template, John's account.
+- Who else was involved: Clinic owner (approved the letter).
+- Lanes: Word / patient contact / office organization
+- Use on resume: yes, with "estimated" kept. Approved wording: "Set up a mail merge for the recall letters to patients, saving an estimated 4 hours per week."
 
-## Shipment record checks
-- When / where: Lakeshore Logistics, Jun 2024.
-- Situation: Missing shipment records from one depot made the morning scorecard look worse than it was, and nobody saw it until managers asked.
-- Their part: "I wrote SQL checks that run before the refresh and list depots with no records that day, so I can chase them before the scorecard goes out."
+## Evening claims check
+- When / where: Lakeshore Dental Group, since Jun 2024.
+- Situation: The six clinics send claims every evening, and small gaps were only found weeks later.
+- Their part: "I look through the list before closing time and call the clinic when a code or signature is missing."
 - Result: Scope only. No count of prevented errors is claimed.
-- Proof: SQL check script, refresh runbook.
-- Who else was involved: Depot coordinators resend missing files when the check flags them.
-- Lanes: data quality / SQL / operations
-- Use on resume: yes. Approved wording: "Built SQL checks that flag missing depot shipment records before the morning scorecard refresh."
+- Proof: The list with John's notes, the clinics' emails.
+- Who else was involved: Clinic leads fix what John finds. The billing company sends the claims.
+- Lanes: insurance claims / accuracy / work across clinics
+- Use on resume: yes. Approved wording: "Check insurance claims every evening for missing codes and signatures before they are sent."
 
-## Scorecard training
-- When / where: Lakeshore Logistics, Nov 2024.
-- Situation: After the labels changed, supervisors still sent questions to five different people.
-- Their part: "I ran short sessions on reading the scorecard and set up one shared channel for metric questions."
-- Result: Trained 9 operations supervisors (N08, measured).
-- Proof: Session sign-in sheet.
-- Who else was involved: Operations reporting manager (booked the sessions).
-- Lanes: stakeholder communication / training
-- Use on resume: yes. Approved wording: "Trained 9 operations supervisors to read the scorecard and send metric questions to one shared channel."
+## Training new staff
+- When / where: Lakeshore Dental Group, Nov 2024.
+- Situation: New front-desk staff learned by watching, and each clinic did it differently.
+- Their part: "I gave the same three short lessons to everybody and wrote a one-page guide for each."
+- Result: Trained 9 new staff (N08, measured).
+- Proof: Training sheet with names and dates.
+- Who else was involved: Office manager (freed the hours).
+- Lanes: training / front desk
+- Use on resume: yes. Approved wording: "Trained 9 new staff on booking, check-in and phones, with a one-page guide for each of the three."
 
-## Depot cutoff-date review
-- When / where: Lakeshore Logistics, Mar 2025.
-- Situation: Finance and operations reported different depot totals for the same week.
-- Their part: "I compared the SQL behind 6 reports, found they used different cutoff dates and wrote one shared definition."
-- Result: 6 reports moved to one cutoff definition (N10, measured).
-- Proof: Definition note, finance approval.
-- Who else was involved: Finance manager (approved the definition), report owners (made their own changes).
-- Lanes: metric definitions / root cause / cross-team work
-- Use on resume: yes, in Projects. Approved wording: "Cutoff-date review: Found why 6 depot reports disagreed and set one shared cutoff definition."
+## One supply list
+- When / where: Lakeshore Dental Group, Mar 2025.
+- Situation: Each clinic kept its own list, so the same gloves were ordered twice and other things ran out.
+- Their part: "I put the lists side by side, made one, and wrote down who orders what and when."
+- Result: 6 clinics order from one list (N10, measured).
+- Proof: The list, the manager's approval.
+- Who else was involved: Clinic leads (counted their stock), office manager (approved the list).
+- Lanes: supplies / work across clinics / organization
+- Use on resume: yes, in Projects. Approved wording: "One supply list: Moved 6 clinics to one shared supply list, so nobody orders the same item twice."
 
 ## Month-end summary rebuild
-- When / where: Westbrook Health Partners, Sep 2022.
-- Situation: The month-end remittance summary was assembled by hand from several workbooks.
-- Their part: "I rebuilt it in Power Query so the sources load in one refresh. I counted the manual steps before and after."
+- When / where: Westbrook Physical Therapy, Sep 2022.
+- Situation: The month-end billing summary was typed over from several lists.
+- Their part: "I rebuilt it in Excel so the totals fill in by themselves. I counted the manual steps before and after."
 - Result: Manual copy-and-paste steps cut from 12 to 3 (N09, measured).
 - Proof: Before-and-after procedure notes.
-- Who else was involved: Finance supervisor (reviewed the first two month-ends).
-- Lanes: reporting automation / Power Query / finance
-- Use on resume: yes. Approved wording: "Rebuilt the month-end remittance summary in Power Query, cutting manual steps from 12 to 3."
+- Who else was involved: Clinic owner (checked the first two months).
+- Lanes: Excel / billing / accuracy
+- Use on resume: yes. Approved wording: "Rebuilt the month-end billing summary in Excel, cutting manual copy-and-paste steps from 12 to 3."
 
-## Weekly export check
-- When / where: Lakeshore Logistics, Sep 2025.
-- Situation: Depot exports sometimes arrived with missing or doubled rows, found only after a report looked wrong.
-- Their part: "I wrote a small pandas script that I run on each export before I load it."
-- Result: Missing and duplicated rows are flagged before loading. No time or error figure was measured.
-- Proof: The script and its change notes.
-- Who else was involved: Nobody. A local check John runs himself, not a production pipeline.
-- Lanes: data validation / scripting (basic)
-- Use on resume: yes, under Projects. Approved wording: "A pandas script that flags missing or duplicated rows in each depot export."
+## Shift swap form
+- When / where: Lakeshore Dental Group, Sep 2025.
+- Situation: People traded shifts by text message, and now and then nobody showed up.
+- Their part: "I made a one-page form that both people sign, and I change the schedule from that."
+- Result: Every swap is on paper. No count of missed shifts was kept, before or after.
+- Proof: The form and a folder with filled-in ones.
+- Who else was involved: Office manager (made the form the rule).
+- Lanes: scheduling / organization
+- Use on resume: yes, under Projects. Approved wording: "A one-page form that shows who works which shift when two people trade days."
 
-## Duplicate-charge review
-- When / where: Lakeshore Logistics, Aug 2026.
-- Situation: A reconciliation check found possible repeated freight charges. Finance and vendor review had to decide whether they were duplicates.
-- Their part: "I wrote the exception query, removed obvious false matches and prepared an annualized exposure estimate. I handed the cases to finance."
-- Result: Identified $84,000 CAD in possible annual duplicate charges (N07, identified, not realized). No refund, recovery or booked saving is confirmed.
-- Proof: Exception workbook, finance-review note.
-- Who else was involved: Accounts payable (owns validation and vendor follow-up). John did not negotiate refunds or make accounting entries.
-- Lanes: exception analysis / financial controls / judgment
-- Use on resume: interview only. The finding is unresolved and sensitive. Discuss the method without naming vendors or sharing records. Never describe the amount as money saved.
+## Double supplier charges
+- When / where: Lakeshore Dental Group, Aug 2026.
+- Situation: While filing invoices John saw what looked like the same delivery billed twice.
+- Their part: "I put the invoices of a year next to the deliveries, marked the ones that looked double and gave the list to the bookkeeper."
+- Result: Identified $8,400 a year in possible double charges (N07, identified, not realized). No refund is confirmed.
+- Proof: List of invoices, the bookkeeper's note.
+- Who else was involved: The bookkeeper (owns the check and the contact with the supplier). John did not ask for refunds or change the books.
+- Lanes: accuracy / supplies / judgment
+- Use on resume: interview only. The finding is unresolved and sensitive. Discuss the method without naming the supplier. Never describe the amount as money saved.

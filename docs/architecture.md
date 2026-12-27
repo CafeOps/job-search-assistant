@@ -20,6 +20,7 @@ scanner/
     jobs.py           the job record, its dates, and "is this the same job?"
     rules.py          the user's filters. Takes a job and the settings, returns a reason or None
     pay.py  contracts.py  places.py  signals.py      what a posting says about each of these
+    occupations.py    other names for common jobs ("registered nurse" is also RN). Add your own trade here
     network.py        who the user knows at an employer
     opinion.py        asks the user's local AI about each pick
     digest.py         the email's text

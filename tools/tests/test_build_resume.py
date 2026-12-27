@@ -58,11 +58,11 @@ class BuildResume(unittest.TestCase):
 
     def test_numbers_have_to_be_the_locked_ones(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
-        good = ["Saved 6.5 preparation hours per week across 14 depots.", "Labels, with an estimated 31% drop in questions.",
+        good = ["Saved 6.5 planning hours per week on the schedule of 14 staff.", "Reminders, with an estimated 31% drop in missed appointments.",
                 "Cut manual steps from 12 to 3."]
         self.assertEqual(build_resume.check_numbers(good, numbers), [])
-        for line, words in (("Built a report for 2027 depots.", "2027 in"), ("Saved $84,000 in freight.", "interviews only"),
-                            ("Labels, with a 31% drop in questions.", "is an estimate"), ("Led 20 teams.", "20 in")):
+        for line, words in (("Planned shifts for 2027 staff.", "2027 in"), ("Saved $8,400 on supplies.", "interviews only"),
+                            ("Reminders, with a 31% drop in missed appointments.", "is an estimate"), ("Led 20 teams.", "20 in")):
             with self.subTest(line):
                 self.assertIn(words, "; ".join(build_resume.check_numbers([line], numbers)))
         unconfirmed = numbers.replace("| 2027-01-17 | 2027-01-20 |", "| no | |", 1)
@@ -73,7 +73,7 @@ class BuildResume(unittest.TestCase):
         doc = build_resume.parse(SAMPLE.read_text(encoding="utf-8"))
         everything = " ".join([doc["contact"], doc["headline"], *(f"{a} {b}" for s in doc["sections"] for _, a, b in s["items"])])
         self.assertEqual(build_resume.missing_text(doc, everything), [])
-        self.assertEqual(len(build_resume.missing_text(doc, everything.replace("Trained 9 operations supervisors", ""))), 1)
+        self.assertEqual(len(build_resume.missing_text(doc, everything.replace("Trained 9 new staff on booking", ""))), 1)
         phone = doc["contact"].split("|")[1].strip()
         self.assertEqual(build_resume.missing_text(doc, everything.replace(phone, "")), [phone])
 
@@ -122,10 +122,10 @@ class BuildResume(unittest.TestCase):
 
     def test_a_number_used_for_something_else(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
-        odd = "; ".join(build_resume.number_meanings(["Managed 14 employees.", "Saved 14% on transport.", "Reports for 14 depots."], numbers))
-        self.assertIn("14 in 'Managed 14 employees", odd)
+        odd = "; ".join(build_resume.number_meanings(["Managed 14 clinics.", "Saved 14% on supplies.", "A weekly schedule for 14 staff."], numbers))
+        self.assertIn("14 in 'Managed 14 clinics", odd)
         self.assertIn("14% in 'Saved", odd)
-        self.assertNotIn("Reports for", odd)
+        self.assertNotIn("schedule for", odd)
 
     def test_banned_words_without_quotes(self):
         with tempfile.TemporaryDirectory() as t:

@@ -2,14 +2,14 @@
 
 Set by John on 2027-01-13. Commute, remote and relocation: 2027-01-15.
 
-- Titles wanted: Data Analyst, Data Analyst II, Business Intelligence Analyst, BI Analyst, and Reporting Analyst when the role owns SQL analysis and reporting.
-- Titles refused (and why): Senior, Lead, Principal, Staff, Architect, Manager and Director. John wants broader experience before higher accountability or people management. Also Data Entry Analyst and report-queue roles without analytical ownership.
-- Industries / company types wanted: Established logistics, distribution, manufacturing, insurance, utilities and retail businesses with an internal analytics team and a permanent opening.
-- Industries / companies avoided: Gambling, political campaigns, commission-based sales analytics and employers selling identifiable patient data. Agencies must name the client and rate before a resume is shared.
-- Company size: Bigger. At least 1,000 employees, with an analytics manager and colleagues who review SQL and dashboard changes.
-- Honest level and stretch appetite: About four years as a Data Analyst: 3 years 11 months in the title and 5 years 8 months with earlier reporting, as of Feb 2027 (refreshed 2027-02-07). Stretch into deeper SQL and data modeling, not Senior titles.
-- Locations and commute radius: Toronto or nearby offices within 45 minutes each way by transit from the east end, normally within 25 km. Commute time decides when the two differ.
-- Remote / hybrid / on-site: Canada remote or hybrid, at most 2 office days a week. No fully on-site roles.
+- Titles wanted: Office Administrator, Office Coordinator, Administrative Coordinator, and Administrative Assistant when the role owns scheduling or billing.
+- Titles refused (and why): Senior, Lead, Manager, Supervisor, Director and Executive Assistant. John wants a broader office role before managing people, and no single boss with evening calls. Also Medical Assistant and Dental Assistant, because those are clinical jobs.
+- Industries / company types wanted: Hospitals and clinics, universities, insurance, utilities, manufacturers and retail head offices with an office team and a permanent opening.
+- Industries / companies avoided: Gambling, political campaigns, sales desks paid by commission and employers that sell patient data. Agencies must name the client and rate before a resume is shared.
+- Company size: Bigger. At least 500 employees, with an office manager to learn from.
+- Honest level and stretch appetite: About four years as an Office Administrator: 3 years 11 months in the title and 5 years 8 months with the front desk, as of Feb 2027 (refreshed 2027-02-07). Stretch into budgets and vendor contracts, not into managing people.
+- Locations and commute radius: Chicago or nearby offices within 45 minutes each way by train or bus from Logan Square, normally within 15 miles. Commute time decides when the two differ.
+- Remote / hybrid / on-site: Hybrid or remote, at most 4 office days a week. No five-day office roles.
 - Relocation: No.
-- 3 to 5 year direction: Own a trusted reporting area at a larger employer, improve dimensional modeling and production SQL, then reassess Senior individual contributor work.
-- Never send to (employers): Lakeshore Logistics, Westbrook Health Partners or any unnamed agency client. No current-employer references before a written offer and separate permission.
+- 3 to 5 year direction: Run the office side of one department at a larger employer, learn budgets, then look at office manager roles again.
+- Never send to (employers): Lakeshore Dental Group, Westbrook Physical Therapy or any unnamed agency client. No current-employer references before a written offer and separate permission.

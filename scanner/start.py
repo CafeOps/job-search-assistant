@@ -29,7 +29,7 @@ from engine.pay import number  # noqa: E402
 from engine.places import countries_in  # noqa: E402
 from engine.runlog import RunLog  # noqa: E402
 from engine.scan import Scan  # noqa: E402
-from engine.settings import Settings, load_config  # noqa: E402
+from engine.settings import Settings, load_config, shown  # noqa: E402
 from engine.sources import BOARDS, SourceError  # noqa: E402
 from engine.store import Busy, Store, write_text  # noqa: E402
 from linkedin_jobs import LinkedIn, PoliteClient  # noqa: E402
@@ -47,13 +47,13 @@ KNOWN_AMOUNTS = {"USD", "CAD", "GBP", "EUR", "AUD", "NZD", "CHF", "SGD"}      # 
 QUESTIONS = (
     ("titles", "Which jobs are you looking for?", "Put a comma between them, like: registered nurse, care assistant", False),
     ("place", "Where?", "Town, region, country, like: Leeds, England, United Kingdom", False),
-    ("miles", "How many miles would you travel?", "", True),
+    ("miles", "How far would you travel?", "Miles, or kilometres like: 30 km", True),
     ("remote", "Remote jobs in the whole country too? (yes or no)", "", True),
     ("hours", "Full-time, part-time, or both?", "", True),
     ("temporary", "Temporary and contract jobs too? (yes or no)", "", True),
-    ("pay", "What is the least you would work for?", "A year like 38000, a month like 2600, or an hour like 21.50. Jobs that don't say their pay are "
-                                                     "still shown", True),
-    ("employers", "Any employers you would love to work for?", "Hospitals, school boards, a city, a shop, like: Cleveland Clinic, IKEA", True),
+    ("pay", "What is the least you would work for?", "Like: 38000 a year, 2600 a month, 550 a week or 21.50 an hour. Jobs that don't say their "
+                                                     "pay are still shown", True),
+    ("employers", "Any employers you would love to work for?", "Hospitals, school boards, a city, a shop, like: Cleveland Clinic, Home Depot", True),
     ("skip_employers", "Any employers to leave out?", "", True),
     ("skip_titles", "Words in a job title you don't want?", "Like: senior, manager, night", True),
     ("skills", "Skills or licences a good job would mention?", "Jobs that mention them come first. Like: phlebotomy, forklift, payroll", True),
@@ -61,31 +61,61 @@ QUESTIONS = (
 USUAL = {"miles": "25", "remote": "no", "hours": "both", "temporary": "yes"}
 
 
+NOTHING = {"no", "none", "nope", "nothing", "n/a", "na", "any", "anything", "nobody", "not really", "no thanks", "not sure", "i don't know"}
+# What people type about pay, and how often it is paid in a year.
+PAID = (("two weeks|2 weeks|bi-?weekly|fortnight", 26), (r"hour|\bhr|/\s*h\b|p/?h\b", 2080), (r"\bday|daily", 260), (r"week|\bwk|p/?w\b", 52),
+        (r"month|pcm", 12), (r"year|\byr|annum|annual|p/?a\b", 1))
+
+
 def several(answer):
-    return [x.strip() for x in re.split(r"[,;\n]", answer or "") if x.strip()]
+    """'registered nurse, care assistant' -> a list. "No" to a question that may be skipped is no answer, not a word to look for."""
+    return [x.strip() for x in re.split(r"[,;\n]", answer or "") if x.strip() and x.strip(" .!").lower() not in NOTHING]
 
 
 def yes(answer):
     return str(answer or "").strip().lower().startswith("y")
 
 
+def in_miles(answer):
+    n = number(answer) or 25
+    return max(1, round(n / 1.609)) if re.search(r"\bk|km|kilo", str(answer), re.I) else int(n)
+
+
+def answers_from(cfg):
+    """Settings that an AI or the user wrote by hand -> the same as answers, so the questions start from them."""
+    places = [x for x in (cfg.get("linkedin") or {}).get("searches") or [] if isinstance(x, dict)]
+    here = next((x for x in places if not x.get("remote")), {})
+    commas = lambda key: ", ".join(str(x[0] if isinstance(x, list) else x) for x in cfg.get(key) or [])
+    block = cfg.get("contracts") or {}
+    return {"titles": commas("keywords"), "title_words": commas("wanted_titles"), "place": here.get("location", ""), "miles": str(here.get("distance") or ""),
+            "remote": "yes" if len(places) > 1 or cfg.get("allow_remote") else "no", "temporary": "no" if block.get("allowed") is False else "yes",
+            "pay": str(cfg.get("pay_floor") or block.get("hourly_floor") or ""), "skip_employers": commas("exclude_companies"),
+            "employers": ", ".join((cfg.get("linkedin") or {}).get("employers") or []), "skip_titles": commas("title_exclude_words"),
+            "skills": commas("skills"), "warn": commas("watch_for"), "country": str(cfg.get("remote_country") or "")}
+
+
 def least_pay(answer):
-    """'38000', '38k', '2600 a month' or '21.50' -> (a year, an hour). The one that was not given is worked out for full-time."""
+    """'38000', '38k', '2600 a month', '550 a week' or '21.50' -> (a year, an hour). The one that was not given is worked out for full-time."""
     answer = str(answer or "")
     m = re.search(r"\d[\d,.]*\s*k\b", answer, re.I)
     n = (number(m.group(0)) or 0) * 1000 if m else number(answer) or 0
-    unit = re.search(r"(hour|hr\b|/h\b)|(month)|(year|annum|annual)", answer, re.I)
-    if (unit and unit.group(1)) or (not unit and n < 1000):
+    times = next((times for rx, times in PAID if re.search(rx, answer, re.I)), 2080 if n < 1000 else 12 if n < 10000 else 1)    # nobody works for 2,600 a year
+    if times == 2080:
         return 0, n                             # Part-time work is fine then, so there is no yearly floor
-    if (unit and unit.group(2)) or (not unit and n < 10000):        # nobody works for 2,600 a year
-        n *= 12
-    return int(n), round(n / 2080, 2)
+    return int(n * times), round(n * times / 2080, 2)
+
+
+def pay_unclear(answer, country):
+    """38000, 2600 and 21.50 speak for themselves. 480 could be a day or a week, and a number in yen could be anything."""
+    n = number(answer)
+    return bool(n and not any(re.search(rx, answer, re.I) for rx, _ in PAID)
+                and (100 <= n < 1000 and not re.search(r"\dk\b", answer, re.I) or CURRENCY.get(country.lower(), "USD") not in KNOWN_AMOUNTS))
 
 
 def from_answers(a):
     """The settings that the answers decide on."""
     titles, country = several(a["titles"]), a.get("country") or a["place"].split(",")[-1].strip()
-    searches = [{"location": a["place"], "distance": int(number(a.get("miles")) or 25)}]
+    searches = [{"location": a["place"], "distance": in_miles(a.get("miles"))}]
     if yes(a.get("remote")):
         searches.append({"location": country, "remote": True})
     (pay_year, pay_hour), hours = least_pay(a.get("pay")), str(a.get("hours") or "").lower()
@@ -139,6 +169,8 @@ class Talk:
         a = {}
         for key, question, help_text, empty_ok in QUESTIONS:
             a[key] = self.one(question, help_text, old.get(key) or USUAL.get(key, ""), empty_ok)
+            while key == "titles" and not several(a[key]):
+                a[key] = self.one("Name at least one job. You can add more later.", "Like: cashier, warehouse worker", empty_ok=False)
             if key == "titles":
                 usual = old.get("title_words") if a[key] == old.get(key) else ", ".join(title_words(several(a[key])))
                 a["title_words"] = self.one(f"Job titles with one of these words will count: {usual}", "Enter if that is fine, or type your own list") or usual
@@ -146,8 +178,8 @@ class Talk:
                 a[key] = self.place(a[key])
                 known = countries_in(a[key])        # LinkedIn also has areas: "New York City Metropolitan Area"
                 a["country"] = known.pop().title() if len(known) == 1 else self.one("Which country is that?", usual=a[key].split(",")[-1].strip())
-            if key == "pay" and a[key] and CURRENCY.get(a["country"].lower(), "USD") not in KNOWN_AMOUNTS and not re.search(r"hour|month|year", a[key], re.I):
-                a[key] += " a " + self.one("Is that an hour, a month or a year?", usual="month")
+            if key == "pay" and pay_unclear(a[key], a["country"]):
+                a[key] += " a " + self.one("Is that an hour, a day, a week, a month or a year?", usual="week" if number(a[key]) < 1000 else "month")
         return a
 
     def place(self, typed):
@@ -171,12 +203,15 @@ class Talk:
             rows = []
             self.say(f"  {e}")
         for name in names:
-            best, openings = self.which(name, find_employer.by_name(name, rows, 5)), None
-            if best:
+            openings = {}
+            for n, entry in enumerate(self.which(name, find_employer.by_name(name, rows, 6))):
                 with contextlib.suppress(SourceError):
-                    openings = len(BOARDS[best["ats"]].find_at(best, ctx))
-            if openings is not None:        # no openings today is fine: there may be some tomorrow
-                watch.append(best)
+                    openings[n, json.dumps(entry)] = len(BOARDS[entry["ats"]].find_at(entry, ctx))
+            if openings:        # the list can have an employer twice. No openings today is fine: there may be some tomorrow
+                (_, entry), openings = max(openings.items(), key=lambda x: (x[1], -x[0][0]))
+                watch.append(json.loads(entry))
+            else:
+                openings = None
             hit = LinkedIn(self.client).company(name)
             if hit:
                 on_linkedin.append(hit["name"])
@@ -190,13 +225,13 @@ class Talk:
         return cfg
 
     def which(self, name, found):
-        """The employer that is meant. Many share a name, so ask when it isn't clear."""
+        """-> the entries for the employer that is meant. Many have similar names, so ask when it isn't clear."""
         same = [e for e in found if norm_company(re.sub(r"^the ", "", e["company"], flags=re.I)) == norm_company(re.sub(r"^the ", "", name, flags=re.I))]
-        if len(same) == 1 or not found:
-            return same[0] if same else None
-        choices = "   ".join(f"{n} {e['company']}" for n, e in enumerate(found, 1))
-        answer = self.one(f"Which {name} is it?", f"{choices}   (Enter for none of these)")
-        return found[int(answer) - 1] if answer.isdigit() and 0 < int(answer) <= len(found) else None
+        if same or not found:
+            return same
+        names = list(dict.fromkeys(e["company"] for e in found))
+        answer = self.one(f"Which {name} is it?", "   ".join(f"{n} {x}" for n, x in enumerate(names, 1)) + "   (Enter for none of these)")
+        return [e for e in found if answer.isdigit() and 0 < int(answer) <= len(names) and e["company"] == names[int(answer) - 1]]
 
     def local_ai(self, a, cfg):
         """When Ollama, LM Studio or the like runs on this computer, it can read each pick. What it knows about the user is in about.txt."""
@@ -210,9 +245,11 @@ class Talk:
             cfg["local_ai"], about = {"enabled": True, "about": "about.txt"}, self.store.folder.parent / "about.txt"
             if not about.exists():
                 a["experience"] = self.one("In a few words: what is your experience?", "Like: 6 years as a line cook, food safety certificate")
-                labels = (("Jobs I want", "titles"), ("My experience", "experience"), ("Where", "place"), ("Least pay", "pay"), ("Hours", "hours"), ("My skills and licences", "skills"),
-                          ("I don't want", "skip_titles"), ("I would rather not have", "warn"))
-                write_text(about, "\n".join(f"{label}: {a[key]}" for label, key in labels if a.get(key)) + "\n")
+                facts = {**a, "place": f"{a['place']}. Anywhere within {in_miles(a.get('miles'))} miles of it is fine"
+                                       + (", and remote work" if yes(a.get("remote")) else "")}
+                labels = (("Jobs I want", "titles"), ("My experience", "experience"), ("Where", "place"), ("Least pay", "pay"), ("Hours", "hours"),
+                          ("My skills and licences", "skills"), ("I don't want", "skip_titles"), ("I would rather not have", "warn"))
+                write_text(about, "\n".join(f"{label}: {facts[key]}" for label, key in labels if facts.get(key)) + "\n")
             self.say(f"  It knows you from {about}. Add a few lines about your experience there: the more it knows, the better it sorts.")
         else:
             cfg["local_ai"] = {"enabled": False}
@@ -221,8 +258,9 @@ class Talk:
     # ---------- the menu ----------
 
     def setup(self, file, old=None):
-        a = self.answers((old or {}).get("_answers"))
-        cfg = make_settings(a, old)
+        before = (old or {}).get("_answers") or (answers_from(old) if old else {})
+        a = self.answers(before)
+        cfg = make_settings(a, {**old, "_answers": before} if old else None)
         self.say("")
         cfg = self.local_ai(a, self.employers(several(a.get("employers")), cfg))
         write_text(file, json.dumps(cfg, indent=1, ensure_ascii=False))
@@ -231,7 +269,7 @@ class Talk:
 
     def search(self, cfg, first=False):
         s = Settings({**cfg, "max_detail_fetches": 24} if first else cfg)
-        self.say(f"\nLooking. This takes {'about 5' if first else '3 to 10'} minutes, because LinkedIn turns fast readers away.\n")
+        self.say(f"\nLooking. This takes {'3 to 8' if first else '3 to 12'} minutes, because LinkedIn turns fast readers away.\n")
         with self.store.lock(), self.client.at_most(s.max_minutes * 60):
             body, _, path = Scan(s, self.store, self.client, progress=jobscan.progress_printer()).run()
         self.show(body, path, cfg)
@@ -295,7 +333,7 @@ class Talk:
 
     def menu(self, file):
         self.file = file
-        cfg = load_config(file) if file.exists() else None
+        cfg = {shown(k): v for k, v in load_config(file).items()} if file.exists() else None
         if cfg is None:
             self.say("Hello! Let's find you some jobs.")
             cfg = self.setup(file)
@@ -306,8 +344,9 @@ class Talk:
             if choice == "1":
                 self.search(cfg)
             elif choice == "2":
-                lists = sorted(self.store.out.glob("2*.txt"))
-                self.show(lists[-1].read_text(encoding="utf-8"), lists[-1], cfg) if lists else self.say("  There is no list yet.")
+                lists = [(f.read_text(encoding="utf-8"), f) for f in sorted(self.store.out.glob("2*.txt"), key=lambda f: f.stat().st_mtime)]
+                lists = [x for x in lists if "Link: " in x[0]] or lists         # the last one that had jobs
+                self.show(*lists[-1], cfg) if lists else self.say("  There is no list yet.")
             elif choice == "3":
                 cfg = self.setup(file, cfg)
             elif choice == "4":

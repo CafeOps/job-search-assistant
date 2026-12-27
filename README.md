@@ -39,7 +39,7 @@ Flag: Mentions: weekends.
 3. **Windows:** double-click `start.bat`. If Windows warns you: More info, Run anyway.
    **Mac and Linux:** open Terminal, type `python3 ` with a space after it, drag the file `start.py` from the `scanner` folder into the window, press Enter.
 
-It asks what you do, where, and what you'd never take. The first list comes about five minutes later. Next time you get a small menu: new jobs, the
+It asks what you do, where, and what you'd never take. The first list comes three to eight minutes later. Next time you get a small menu: new jobs, the
 last list, change an answer, how is my search doing, look every day by itself.
 
 ### A local AI
@@ -50,9 +50,12 @@ AI and asks whether it may read each job. What it knows about you is in `about.t
 Want your AI to search LinkedIn by itself? Apps with MCP support can use the search as a tool: `py scanner/linkedin_jobs.py --mcp-config` prints what
 to paste into the app's MCP settings.
 
+Want the whole assistant (resume, applications) without a paid plan? `ollama launch claude` or `ollama launch codex` starts one on your own model. This is
+experimental: it takes a big model, and small ones skip steps.
+
 ### Codex or Claude Code
 
-Use your own computer, not your employer's. Open Codex or Claude Code (the **Code** tab in the Claude desktop app), start a new session and paste this:
+Open Codex or Claude Code (the **Code** tab in the Claude desktop app), start a new session and paste this:
 
 > Download https://github.com/CafeOps/job-search-assistant and set it up for me. Read its AGENTS.md first.
 > Do the computer setup yourself. Ask me only for personal answers, sign-ins and approvals.
@@ -87,7 +90,7 @@ says is really in the posting.
 
 - **Says why:** what each job pays and asks for, what to check first, and which jobs just missed because of one setting
 - **Learns:** say "1 yes, 2 no, too junior". A log shows which searches work, and you can try a change on last month's jobs before you make it
-- **Every day by itself, if you want:** new jobs open on your screen, or come by email
+- **Every day by itself, if you want:** new jobs open on your screen (Windows and Mac), or come by email
 - **With Codex or Claude Code also:** rebuilds your resume from an interview with only true claims, says APPLY or SKIP on any posting, fills in applications
   (you approve every submit), and keeps track of what's due and who you know at a company
 
@@ -106,4 +109,5 @@ Ready-made settings for twelve kinds of work, from nurse and electrician to ware
 ## For developers
 
 Python 3.9+ and nothing else, with tests on Windows, Mac and Linux. [`docs/architecture.md`](docs/architecture.md) shows how to add a job site in one file.
+Know a trade well? One line in [`occupations.py`](scanner/engine/occupations.py) helps everyone who does that work.
 [`AGENTS.md`](AGENTS.md) is where an AI starts, and [`CHANGELOG.md`](CHANGELOG.md) says what changed. [MIT license](LICENSE).

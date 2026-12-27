@@ -16,7 +16,7 @@ from engine.sources import BOARDS
 JOHN = HERE.parent.parent / "examples" / "john-smith"
 MORNING = dt.datetime(2027, 2, 7, 12, 15, tzinfo=dt.timezone.utc)
 SCREENED = (JOHN / "sample-screen.md").read_text(encoding="utf-8").split("\n\n")[1]       # the posting John pasted
-SKILLS = "SQL, Power BI, Excel and dashboards."
+SKILLS = "Scheduling, insurance claims, Excel and supplies."
 
 
 def morning():
@@ -25,23 +25,23 @@ def morning():
         return make_job(source, "" if source == "linkedin" else "x", number, title, company, place, day,
                         more.pop("link", f"https://www.linkedin.com/jobs/view/{number}/"), desc, **more)
     return [
-        j("greenhouse", "4471", "Data Analyst", "Northwind Analytics", "Toronto, ON (Hybrid)", SCREENED + " Dashboards.", type="Full-time",
-          link="https://northwind-analytics.example.com/jobs/4471"),
-        j("linkedin", "0000000001", "Data Analyst", "Bramble Point Staffing", "Toronto, ON (Hybrid)", SKILLS + " 12 month contract. 3 days a week in the office.",
+        j("greenhouse", "4471", "Office Administrator", "Northwind Clinics", "Chicago, IL (Hybrid)", SCREENED, type="Full-time",
+          link="https://northwind-clinics.example.com/jobs/4471"),
+        j("linkedin", "0000000001", "Office Administrator", "Bramble Point Staffing", "Chicago, IL", SKILLS + " 12 month contract. 5 days a week in the office.",
           type="Contract", seniority="Associate"),
-        j("linkedin", "0000000003", "BI Analyst", "Orchardline Distribution", "Toronto, ON", SKILLS + " Power Query.", type="Full-time", seniority="Associate"),
-        j("linkedin", "0000000004", "Reporting Analyst", "Harbourview Foods", "Mississauga, ON", "Excel and Power BI reports. SQL is a plus. $78,000 to $84,000 a year."),
-        j("linkedin", "0000000005", "Senior Data Analyst", "Quillstone Retail", "Toronto, ON", SKILLS),
-        j("linkedin", "0000000006", "Data Analyst", "Meridian Vale Financial", "Toronto, ON", SKILLS),      # John applied on Feb 3
-        j("linkedin", "0000000007", "Data Entry Analyst", "Fernwood Clinics", "Toronto, ON", "Excel."),
-        j("linkedin", "0000000008", "Data Analyst", "Saltmarsh Energy", "Halifax, Nova Scotia", SKILLS),
+        j("linkedin", "0000000003", "Office Coordinator", "Orchardline Distribution", "Chicago, IL", SKILLS + " QuickBooks.", type="Full-time", seniority="Associate"),
+        j("linkedin", "0000000004", "Administrative Assistant", "Harborview Foods", "Evanston, IL", "Scheduling, Excel and front desk. $46,000 to $49,500 a year."),
+        j("linkedin", "0000000005", "Senior Office Administrator", "Quillstone Retail", "Chicago, IL", SKILLS),
+        j("linkedin", "0000000006", "Office Administrator", "Meridian Vale Financial", "Chicago, IL", SKILLS),      # John applied on Feb 3
+        j("linkedin", "0000000007", "Dental Assistant", "Fernwood Dental", "Chicago, IL", "Help the dentist."),
+        j("linkedin", "0000000008", "Office Administrator", "Saltmarsh Energy", "Boston, MA", SKILLS),
     ]
 
 
 class Example(Case):
     def digest(self):
         config = json.loads((JOHN / "scanner-config.json").read_text(encoding="utf-8"))
-        self.unread = make_job("linkedin", "", "0000000002", "Data Analyst II", "Lakeview Freight", "Toronto, ON", "2027-02-06",
+        self.unread = make_job("linkedin", "", "0000000002", "Administrative Coordinator", "Lakeview Freight", "Chicago, IL", "2027-02-06",
                                "https://www.linkedin.com/jobs/view/0000000002/", "")
         from engine import scan
         source = type(scan.source_for("linkedin"))
@@ -57,8 +57,8 @@ class Example(Case):
 
     def test_the_posting_with_the_apply_verdict_is_a_pick(self):
         body = self.digest()
-        self.assertIn("1. Data Analyst - Northwind Analytics", body)
-        self.assertIn("Pay: $90,000 to $110,000 a year", body)      # it says "2 office days a week", which is not weekly pay
+        self.assertIn("1. Office Administrator - Northwind Clinics", body)
+        self.assertIn("Pay: $56,000 to $64,000 a year", body)       # it says "4 office days a week", which is not weekly pay
 
     def test_settings_follow_his_own_files(self):
         config = json.loads((JOHN / "scanner-config.json").read_text(encoding="utf-8"))
@@ -72,7 +72,7 @@ class Example(Case):
             company, role = (c.strip() for c in row.split("|")[2:4])
             self.assertIn(f"{company} | {role.split(' / ')[0]}", config["exclude_postings"])
         address = re.search(r"linkedin\.com/in/[\w-]+", (JOHN / "resume.md").read_text(encoding="utf-8")).group()
-        for name in ("PROFILE.md", "applications/northwind-analytics-4471.md"):
+        for name in ("PROFILE.md", "applications/northwind-clinics-4471.md"):
             self.assertIn(address, (JOHN / name).read_text(encoding="utf-8"))
 
 

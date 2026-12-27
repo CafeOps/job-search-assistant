@@ -1,40 +1,42 @@
 # John Smith
-Toronto, ON | 416-555-0146 | john.smith.jobs@example.com | linkedin.com/in/john-smith-example
-Headline: Data Analyst | SQL, Power BI and Reporting Automation
+Chicago, IL | 312-555-0146 | john.smith.jobs@example.com | linkedin.com/in/john-smith-example
+Headline: Office Administrator | Scheduling, Insurance Claims and Front Desk
 
 ## Summary
-Data analyst with 5+ years in logistics and healthcare finance reporting. Builds SQL reports and Power BI dashboards that operations and finance teams trust, with clear metric definitions and checks.
+Office administrator with 5+ years in dental and physical therapy clinics. Runs schedules, claim checks and supplies, and writes down procedures that the whole front desk can follow.
 
 ## Skills
-- **Reporting and BI:** Power BI, DAX, Power Query, Excel, dashboard documentation
-- **Data:** SQL, SQL Server, data validation, reconciliation, metric definitions
-- **Scripting:** Python (basic), pandas
+- **Office:** staff and patient scheduling, front desk, records, supplies, written procedures
+- **Billing:** insurance claims, month-end summaries, QuickBooks (entering and checking)
+- **Software:** Excel, Word, Outlook, Dentrix, mail merge
 
 ## Experience
-### Data Analyst | Mar 2023 to Present
-**Lakeshore Logistics** | Toronto, ON
-- Built a SQL and Power BI depot report that saved 6.5 preparation hours per week across 14 depots.
-- Rewrote scorecard labels and definitions, with an estimated 31% drop in repeated dashboard questions.
-- Documented owners, refresh checks and metric definitions for 11 Power BI dashboards used by operations.
-- Built SQL checks that flag missing depot shipment records before the morning scorecard refresh.
-- Trained 9 operations supervisors to read the scorecard and send metric questions to one shared channel.
-- Maintain operations scorecards and depot reports in SQL Server, Power Query and DAX, with SQL checks.
+### Office Administrator | Mar 2023 to Present
+**Lakeshore Dental Group** | Chicago, IL
+- Moved the weekly schedule of 14 staff from paper to Excel, which saves 6.5 planning hours per week.
+- Rewrote the reminder texts for patients, with an estimated 31% drop in missed appointments.
+- Wrote 11 front-desk procedures that new and temporary staff follow, from opening to closing time.
+- Check insurance claims every evening for missing codes and signatures before they are sent.
+- Trained 9 new staff on booking, check-in and phones, with a one-page guide for each of the three.
+- Order supplies for all clinics and answer billing questions, using Dentrix, Excel and QuickBooks.
 
-### Reporting Analyst | Jun 2021 to Feb 2023
-**Westbrook Health Partners** | Toronto, ON
-- Built SQL reconciliation checks with a 94.2% match rate between remittance records and the finance ledger.
-- Rebuilt the month-end remittance summary in Power Query, cutting manual steps from 12 to 3.
-- Automated weekly report assembly and distribution in Excel, saving an estimated 4 hours per week.
-- Produced weekly finance reports from SQL Server and Power Query and ran scheduled portal distribution.
+### Front Desk Coordinator | Jun 2021 to Feb 2023
+**Westbrook Physical Therapy** | Chicago, IL
+- Checked insurance claims before sending, with 94.2% accepted the first time in the yearly review.
+- Rebuilt the month-end billing summary in Excel, cutting manual copy-and-paste steps from 12 to 3.
+- Set up a mail merge for the recall letters to patients, saving an estimated 4 hours per week.
+- Booked patients, greeted visitors and kept the paper and digital records of the clinic in order.
 
 ## Projects
-- **Cutoff-date review:** Found why 6 depot reports disagreed and set one shared cutoff definition.
-- **Weekly export check:** A pandas script that flags missing or duplicated rows in each depot export.
+- **One supply list:** Moved 6 clinics to one shared supply list, so nobody orders the same item twice.
+- **Shift swap form:** A one-page form that shows who works which shift when two people trade days.
 
 ## Education
-### Bachelor of Arts, Economics | 2021
-**Toronto Metropolitan University** | Toronto, ON
+### Associate in Arts | 2021
+**Harold Washington College** | Chicago, IL
 
 ## Certifications
-### Microsoft Certified: Power BI Data Analyst Associate (PL-300) | 2024
+### Microsoft Office Specialist: Excel Associate | 2024
 **Microsoft**
+### Adult First Aid/CPR/AED | 2025
+**American Red Cross**

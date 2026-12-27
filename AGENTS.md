@@ -15,11 +15,9 @@ jobs without any AI: `scanner/start.py` asks a few questions (README).
 
 ## Bootstrap (only if you are not inside the kit folder yet)
 
-1. Ask: "Is this your own computer, not one from your employer?" On an employer's computer stop here: no download, no
-   folder, no file search, no scheduled task.
-2. Download https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip (no git needed).
+1. Download https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip (no git needed).
    Windows: `Invoke-WebRequest -Uri <url> -OutFile "$env:TEMP\jsa.zip"`. Mac/Linux: `curl -L -o /tmp/jsa.zip <url>`.
-3. Unzip to `Documents\job-search-assistant` (Windows: `Expand-Archive`) or `~/job-search-assistant` (Mac:
+2. Unzip to `Documents\job-search-assistant` (Windows: `Expand-Archive`) or `~/job-search-assistant` (Mac:
    `unzip`). The zip holds one folder, `job-search-assistant-main`: use it as the kit folder, or move its
    contents up. Work from there from now on.
 
@@ -50,7 +48,7 @@ After stage 0, ask: "What would help most right now?
 
 | Stage | What to do | Done when (status line in PROGRESS.md) |
 |---|---|---|
-| 0. Python and data folder | Own computer (Bootstrap, step 1). Find a working Python (below) and ask where to keep their job-hunt files. Suggest a folder in their home folder: `C:\Users\<name>\Job Hunt` or `~/Job Hunt`. On many Windows PCs `Documents` is inside OneDrive: warn if they pick a synced folder. Run `<python> tools/setup_check.py --data-dir "<folder>"`, then copy `templates/profile/*` into it. Say: "Next time, open the folder `<kit folder>` in this app and say continue." | folder exists, `setup:` line written |
+| 0. Python and data folder | Find a working Python (below) and ask where to keep their job-hunt files. Suggest a folder in their home folder: `C:\Users\<name>\Job Hunt` or `~/Job Hunt`. On many Windows PCs `Documents` is inside OneDrive: warn if they pick a synced folder. Run `<python> tools/setup_check.py --data-dir "<folder>"`, then copy `templates/profile/*` into it. Say: "Next time, open the folder `<kit folder>` in this app and say continue." | folder exists, `setup:` line written |
 | 1. Computer check | Run `<python> tools/setup_check.py`. It records what this computer and your tool can do in `<data>/SETUP.md` (`--check` only prints the report). Fix what the chosen route needs, asking before each install. | `setup: done` |
 | 2. Harvest | `docs/02-document-harvest.md` | `harvest: done (N files)` or `harvest: skipped` |
 | 3. Intake | `docs/01-intake-interview.md` | `intake: confirmed` |

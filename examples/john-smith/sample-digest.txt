@@ -5,41 +5,41 @@ Job scan 2027-02-07: 3 picks.
 
 Each pick is a first match on your settings. Read the full posting before you act.
 
-1. Data Analyst - Northwind Analytics
-Where: Toronto, ON (Hybrid)
+1. Office Administrator - Northwind Clinics
+Where: Chicago, IL (Hybrid)
 Posted: 2027-02-06  (source: greenhouse)
-Pay: $90,000 to $110,000 a year
+Pay: $56,000 to $64,000 a year
 Type: Full-time
-Matches: sql, power bi, excel, python, dashboards
-Link: https://northwind-analytics.example.com/jobs/4471
+Matches: scheduling, insurance claims, excel, front desk, supplies, quickbooks
+Link: https://northwind-clinics.example.com/jobs/4471
 
-2. BI Analyst - Orchardline Distribution
-Where: Toronto, ON
+2. Office Coordinator - Orchardline Distribution
+Where: Chicago, IL
 Posted: 2027-02-06  (source: linkedin)
 Pay: not posted
 Type: Full-time; level: Associate
-Matches: sql, power bi, power query, excel, dashboards
+Matches: scheduling, insurance claims, excel, supplies, quickbooks
 Link: https://www.linkedin.com/jobs/view/0000000003/
 Flag: No pay posted: get the number first.
 
-3. Data Analyst - Bramble Point Staffing
-Where: Toronto, ON (Hybrid)
+3. Office Administrator - Bramble Point Staffing
+Where: Chicago, IL
 Posted: 2027-02-06  (source: linkedin)
 Pay: not posted
 Type: Contract; level: Associate
-Matches: sql, power bi, excel, dashboards
+Matches: scheduling, insurance claims, excel, supplies
 Link: https://www.linkedin.com/jobs/view/0000000001/
-Flag: Asks for 3 office days a week. Your limit is 2.
+Flag: Asks for 5 office days a week. Your limit is 4.
 Flag: Check first: on your flag list.
 Flag: A staffing agency: ask who the employer is and what it pays before you send a resume.
 Flag: No pay posted: get the number first.
 
 JUST MISSED (one of your settings kept these out. Want jobs like one of them? Say so, and the setting can change):
-- Reporting Analyst - Harbourview Foods (Mississauga, ON): the pay is under your floor: $78,000 to $84,000 a year
+- Administrative Assistant - Harborview Foods (Evanston, IL): the pay is under your floor: $46,000 to $49,500 a year
   https://www.linkedin.com/jobs/view/0000000004/
 
 COULD NOT CHECK (not rejected: the posting would not open. The next scan tries again, or follow the link):
-- Data Analyst II - Lakeview Freight (Toronto, ON): https://www.linkedin.com/jobs/view/0000000002/  [the full posting could not be opened]
+- Administrative Coordinator - Lakeview Freight (Chicago, IL): https://www.linkedin.com/jobs/view/0000000002/  [the full posting could not be opened]
 
 What do you think? For example: "1 yes, 2 no, too junior". Tell your assistant, or the start script when it asks. Your answers make the next lists better.
 

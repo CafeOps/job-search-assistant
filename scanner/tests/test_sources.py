@@ -11,8 +11,8 @@ from engine.sources.job_alerts import parse_linkedin
 
 LINE = "-" * 57
 ALERT = f"""Hi Sam,
-Acme is hiring for a Data Analyst role. This is based on your alert for "analyst".
-Data Analyst
+Acme is hiring for a Line Cook role. This is based on your alert for "cook".
+Line Cook
 Acme
 Chicago, IL
 
@@ -50,7 +50,7 @@ def alert_email(body=ALERT, sender="jobalerts-noreply@linkedin.com", when=NOW):
 class Alerts(Case):
     def test_reading_one_email(self):
         self.assertEqual(parse_linkedin(ALERT), [
-            ("4000000001", "Data Analyst", "Acme", "Chicago, IL"),
+            ("4000000001", "Line Cook", "Acme", "Chicago, IL"),
             ("4000000002", "Connections Coordinator, North (Remote)", "Bolt, backed by Acme", "Canada")])
         self.assertEqual(parse_linkedin("Your invoice is ready"), [])
 
@@ -124,9 +124,9 @@ class Boards(unittest.TestCase):
 
     def test_greenhouse_uses_the_posting_date_not_the_edit_date(self):
         jobs, _ = self.find({"ats": "greenhouse", "slug": "acme"}, Web().add("/boards/acme/jobs", {"jobs": [
-            {"id": 1, "title": "Data Analyst", "location": {"name": "Chicago"}, "first_published": "2027-02-09", "updated_at": "2027-02-10",
-             "absolute_url": "https://a/1", "content": "&lt;p&gt;SQL&lt;/p&gt;"}]}))
-        self.assertEqual((jobs[0]["published_at"], jobs[0]["desc"], jobs[0]["company"]), ("2027-02-09", "SQL", "Acme"))
+            {"id": 1, "title": "Line Cook", "location": {"name": "Chicago"}, "first_published": "2027-02-09", "updated_at": "2027-02-10",
+             "absolute_url": "https://a/1", "content": "&lt;p&gt;Grill&lt;/p&gt;"}]}))
+        self.assertEqual((jobs[0]["published_at"], jobs[0]["desc"], jobs[0]["company"]), ("2027-02-09", "Grill", "Acme"))
 
     def test_one_bad_record_never_costs_the_rest(self):
         jobs, ctx = self.find({"ats": "greenhouse", "slug": "acme"}, Web().add("/boards/acme/jobs", {"jobs": [
@@ -137,36 +137,36 @@ class Boards(unittest.TestCase):
 
     def test_lever(self):
         jobs, _ = self.find({"ats": "lever", "slug": "acme"}, Web().add("/postings/acme", [
-            {"id": "x", "text": "Analyst", "createdAt": 1770700000000, "hostedUrl": "https://l/x", "country": "CA", "workplaceType": "remote",
-             "categories": {"location": "Remote", "commitment": "Full-time"}, "descriptionPlain": "SQL", "salaryRange": {"min": 1, "max": 2}}]))
+            {"id": "x", "text": "Cook", "createdAt": 1770700000000, "hostedUrl": "https://l/x", "country": "CA", "workplaceType": "remote",
+             "categories": {"location": "Remote", "commitment": "Full-time"}, "descriptionPlain": "Grill", "salaryRange": {"min": 1, "max": 2}}]))
         self.assertEqual((jobs[0]["country_hint"], jobs[0]["remote_search"], jobs[0]["published_at"][:4]), ("CA", True, "2026"))
 
     def test_ashby(self):
         jobs, _ = self.find({"ats": "ashby", "slug": "acme"}, Web().add("job-board/acme", {"jobs": [
-            {"id": "x", "title": "Analyst", "location": "Remote", "jobUrl": "https://s/x", "isRemote": True, "descriptionPlain": "SQL",
+            {"id": "x", "title": "Cook", "location": "Remote", "jobUrl": "https://s/x", "isRemote": True, "descriptionPlain": "Grill",
              "address": {"postalAddress": {"addressCountry": "Canada"}}, "compensation": {"compensationTierSummary": "$100K - $120K"},
              "secondaryLocations": [{"location": "Toronto"}]}]}))
         self.assertEqual((jobs[0]["salary_box"], jobs[0]["extra_loc"]), ("$100K - $120K", ["Toronto"]))
 
     def test_workday_stops_at_old_pages_and_reads_details(self):
-        page = lambda age: {"total": 60, "jobPostings": [{"title": "Data Analyst", "externalPath": f"/job/{age}", "locationsText": "2 Locations",
+        page = lambda age: {"total": 60, "jobPostings": [{"title": "Line Cook", "externalPath": f"/job/{age}", "locationsText": "2 Locations",
                                                           "postedOn": f"Posted {age} Days Ago"}]}
-        web = Web().add("/jobs", page(5)).add("/job/5", {"jobPostingInfo": {"jobDescription": "<p>SQL</p>", "location": "Boston",
+        web = Web().add("/jobs", page(5)).add("/job/5", {"jobPostingInfo": {"jobDescription": "<p>Grill</p>", "location": "Boston",
                                                                            "additionalLocations": ["Chicago"]}})
         jobs, ctx = self.find({"ats": "workday", "slug": "acme/careers", "host": "acme.wd5.myworkdayjobs.com"}, web)
         self.assertEqual(len(web.asked), 1)      # 5 days is well past the 2 days asked for
         self.assertTrue(any("estimated from 'Posted 5 Days Ago'" in f for f in jobs[0]["flags"]))
         self.assertEqual(BOARDS["workday"].read(jobs[0], ctx), "ok")
-        self.assertEqual((jobs[0]["desc"], jobs[0]["extra_loc"]), ("SQL", ["Chicago"]))
+        self.assertEqual((jobs[0]["desc"], jobs[0]["extra_loc"]), ("Grill", ["Chicago"]))
 
     def test_smartrecruiters(self):
-        web = Web().add("/companies/Acme/postings?", {"content": [{"id": "9", "name": "Analyst", "releasedDate": "2027-02-10T01:00:00Z",
+        web = Web().add("/companies/Acme/postings?", {"content": [{"id": "9", "name": "Cook", "releasedDate": "2027-02-10T01:00:00Z",
                                                                  "location": {"city": "Chicago", "country": "us", "fullLocation": "Chicago, IL, United States"}}]})
-        web.add("/postings/9", {"jobAd": {"sections": {"jobDescription": {"text": "<p>SQL</p>"}, "qualifications": {"text": "Python"}}}})
+        web.add("/postings/9", {"jobAd": {"sections": {"jobDescription": {"text": "<p>Grill</p>"}, "qualifications": {"text": "Pastry"}}}})
         jobs, ctx = self.find({"ats": "smartrecruiters", "slug": "Acme"}, web)
         self.assertEqual(jobs[0]["link"], "https://jobs.smartrecruiters.com/Acme/9")
         self.assertEqual(BOARDS["smartrecruiters"].read(jobs[0], ctx), "ok")
-        self.assertEqual(jobs[0]["desc"], "SQL\nPython")
+        self.assertEqual(jobs[0]["desc"], "Grill\nPastry")
 
     def test_a_page_that_describes_its_job_for_search_engines(self):
         page = """<html><script type="application/ld+json">{"@graph": [{"@type": "JobPosting", "description": "&lt;p&gt;Cook for 80 guests.&lt;/p&gt;%s",
@@ -177,7 +177,7 @@ class Boards(unittest.TestCase):
         self.assertEqual((j["type"], j["salary_struct"]["min"]), ("part-time", 19))
 
     def test_what_came_before_a_failure_is_kept(self):
-        full = [{"id": str(n), "name": f"Analyst {n}", "releasedDate": "2027-02-10T01:00:00Z", "location": {"city": "Chicago"}} for n in range(100)]
+        full = [{"id": str(n), "name": f"Cook {n}", "releasedDate": "2027-02-10T01:00:00Z", "location": {"city": "Chicago"}} for n in range(100)]
         web = Web().add("/companies/Acme/postings?limit=100&offset=0", {"content": full}).add("offset=100", "", 503)
         jobs, ctx = self.find({"ats": "smartrecruiters", "slug": "Acme"}, web)
         self.assertEqual(len(jobs), 100)
@@ -186,18 +186,18 @@ class Boards(unittest.TestCase):
 
     def test_workable_recruitee_teamtailor(self):
         jobs, _ = self.find({"ats": "workable", "slug": "acme"}, Web().add("accounts/acme", {"jobs": [
-            {"shortcode": "A1", "title": "Analyst", "url": "https://w/A1", "city": "Chicago", "state": "Illinois", "country": "United States",
-             "published_on": "2027-02-09", "description": "<p>SQL</p>"}]}))
+            {"shortcode": "A1", "title": "Cook", "url": "https://w/A1", "city": "Chicago", "state": "Illinois", "country": "United States",
+             "published_on": "2027-02-09", "description": "<p>Grill</p>"}]}))
         self.assertEqual(jobs[0]["location"], "Chicago, Illinois, United States")
         jobs, _ = self.find({"ats": "recruitee", "slug": "acme"}, Web().add("acme.recruitee.com", {"offers": [
-            {"id": 5, "title": "Analyst", "careers_url": "https://r/5", "location": "Chicago", "created_at": "2027-02-09 10:00:00 UTC",
-             "description": "SQL", "requirements": "Python", "salary": {"min": None}}]}))
-        self.assertEqual((jobs[0]["desc"].split(), jobs[0]["published_at"]), (["SQL", "Python"], "2027-02-09 10:00:00+00:00"))
-        rss = """<rss xmlns:tt="https://teamtailor.com/locations"><channel><item><title>Analyst</title><description>&lt;p&gt;SQL&lt;/p&gt;</description>
+            {"id": 5, "title": "Cook", "careers_url": "https://r/5", "location": "Chicago", "created_at": "2027-02-09 10:00:00 UTC",
+             "description": "Grill", "requirements": "Pastry", "salary": {"min": None}}]}))
+        self.assertEqual((jobs[0]["desc"].split(), jobs[0]["published_at"]), (["Grill", "Pastry"], "2027-02-09 10:00:00+00:00"))
+        rss = """<rss xmlns:tt="https://teamtailor.com/locations"><channel><item><title>Cook</title><description>&lt;p&gt;Grill&lt;/p&gt;</description>
           <pubDate>Tue, 09 Feb 2027 10:00:00 +0100</pubDate><link>https://t/1</link><guid>g1</guid><remoteStatus>fully</remoteStatus>
           <tt:locations><tt:location><tt:city>Chicago</tt:city><tt:country>United States</tt:country></tt:location></tt:locations></item></channel></rss>"""
         jobs, _ = self.find({"ats": "teamtailor", "host": "acme.teamtailor.com"}, Web().add("/jobs.rss", rss))
-        self.assertEqual((jobs[0]["location"], jobs[0]["remote_search"], jobs[0]["desc"]), ("Chicago, United States", True, "SQL"))
+        self.assertEqual((jobs[0]["location"], jobs[0]["remote_search"], jobs[0]["desc"]), ("Chicago, United States", True, "Grill"))
 
     def test_a_broken_employer_is_reported(self):
         jobs, ctx = self.find({"ats": "lever", "slug": "gone"}, Web())
@@ -304,13 +304,13 @@ class LinkedInSource(unittest.TestCase):
         return Web().add("typeaheadType=GEO", self.PLACE).add("typeaheadType=COMPANY", [{"id": "7", "displayName": "Lakeside University"}]).add("/jobs/search?", card(1)).add("seeMoreJobPostings", "")
 
     def settings(self, **li):
-        return settings(keywords=["analyst", "sql"], linkedin={"searches": [{"location": "Chicago"}, {"location": "Chicago", "remote": True}],
+        return settings(keywords=["cook", "grill"], linkedin={"searches": [{"location": "Chicago"}, {"location": "Chicago", "remote": True}],
                                                              "pages": 1, **li})
 
     def test_plan(self):
         plan = [tag for tag, _ in SOURCES["linkedin"].plan(self.settings(employers=["Lakeside University"]))]
-        self.assertEqual(plan, ["employers 1 to 1 | Chicago", "analyst | Chicago", "sql | Chicago", "employers 1 to 1 | Chicago (remote)",
-                                "analyst | Chicago (remote)", "sql | Chicago (remote)"])
+        self.assertEqual(plan, ["employers 1 to 1 | Chicago", "cook | Chicago", "grill | Chicago", "employers 1 to 1 | Chicago (remote)",
+                                "cook | Chicago (remote)", "grill | Chicago (remote)"])
 
     def test_a_cut_short_run_starts_the_next_one_there(self):
         web = self.web()
@@ -318,7 +318,7 @@ class LinkedInSource(unittest.TestCase):
         original = web.__class__.__call__
 
         def third_time_no(self_, request, timeout=None):
-            if "keywords=sql&" in request.full_url:
+            if "keywords=grill&" in request.full_url:
                 self_.refusing = 1
             return original(self_, request, timeout)
         web.__class__.__call__ = third_time_no
@@ -326,23 +326,23 @@ class LinkedInSource(unittest.TestCase):
             SOURCES["linkedin"].find(ctx)
         finally:
             web.__class__.__call__ = original
-        self.assertEqual(ctx.lookups["resume"], "sql | Chicago")
+        self.assertEqual(ctx.lookups["resume"], "grill | Chicago")
         self.assertIn("1 of 4 searches were cut short", ctx.report.problems[0])
         again = context(self.web(), self.settings())
         again.lookups = dict(ctx.lookups)
         SOURCES["linkedin"].find(again)
-        self.assertEqual(again.report.searches[0]["search"], "sql | Chicago")
+        self.assertEqual(again.report.searches[0]["search"], "grill | Chicago")
         self.assertNotIn("resume", again.lookups)
 
     def test_every_search_that_found_a_job_gets_the_credit(self):
         j, = SOURCES["linkedin"].find(context(self.web(), self.settings()))
-        self.assertEqual(j["found_by"], "analyst | Chicago + sql | Chicago + analyst | Chicago (remote) + sql | Chicago (remote)")
+        self.assertEqual(j["found_by"], "cook | Chicago + grill | Chicago + cook | Chicago (remote) + grill | Chicago (remote)")
 
     def test_reading(self):
         ctx = context(self.web().add("jobPosting/1", posting(pay="$1 - $2")), self.settings())
         j = SOURCES["linkedin"].find(ctx)[0]
         self.assertEqual(SOURCES["linkedin"].read(j, ctx), "ok")
-        self.assertEqual((j["desc"], j["seniority"], j["type"]), ("SQL and Python\n\n- Tableau", "Associate", "Full-time"))
+        self.assertEqual((j["desc"], j["seniority"], j["type"]), ("Grill and Pastry\n\n- Sauces", "Associate", "Full-time"))
 
 
 if __name__ == "__main__":

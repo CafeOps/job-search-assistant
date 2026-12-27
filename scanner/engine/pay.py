@@ -32,11 +32,11 @@ SYMBOL = {"GBP": "\u00a3", "EUR": "\u20ac", "CHF": "CHF "}
 PER_YEAR = {"hour": 2080, "day": 260, "week": 52, "two weeks": 26, "month": 12, "year": 1}
 _PERIODS = [
     ("two weeks", r"bi-?weekly|fortnightly|(?:/|per|a) fortnight|every (?:two|2) weeks|(?:/|per )\s*pay period"),
-    ("hour", r"(?:/|per|an?)\s*(?:hr|hour)\b|hourly|p\.?h\b|/\s*h\b|pro stunde|/\s*std\b|par heure|de l'heure|por hora"),
+    ("hour", r"(?:/|per|an?)\s*(?:hr|hour)\b|hourly|p\.?h\b|/\s*h\b"),
     ("day", r"(?:/|per|a)\s*day\b|daily|p\.?d\b"),
     ("week", r"(?:/|per|a)\s*(?:wk|week)\b|weekly|p\.?w\b"),
-    ("month", r"(?:/|per|a)\s*(?:mo|mth|month)\b|monthly|pcm\b|(?:pro|/)\s*monat|par mois|al mes|por m[e\u00ea]s"),
-    ("year", r"(?:/|per|a)\s*(?:yr|year|annum)\b|annual(?:ly)?|annuali[sz]ed|yearly|p\.?\s?a\b\.?|(?:pro|/|im)\s*jahr|par an\b|al a\u00f1o|por ano"),
+    ("month", r"(?:/|per|a)\s*(?:mo|mth|month)\b|monthly|pcm\b"),
+    ("year", r"(?:/|per|a)\s*(?:yr|year|annum)\b|annual(?:ly)?|annuali[sz]ed|yearly|p\.?\s?a\b\.?"),
 ]
 # A period only counts when it touches the amount, apart from words like "CAD" or "gross".
 _FILLER = r"^(?:[\s,(+*]|CAD|USD|CDN|AUD|GBP|EUR|gross|base|salary|pay|DOE|total)*"

@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from .jobs import norm_company, norm_title
+from .occupations import kin_of
 from .places import town_of
 
 # Every setting the scanner knows. A key that isn't here is probably a typing mistake.
@@ -53,9 +54,15 @@ def words(terms):
     """One pattern for a list of words or phrases that must not touch other letters. Works for c++, c# and .net.
     'sql' does not match NoSQL. 'excel' does not match excellent."""
     terms = sorted({str(t).strip() for t in (terms or []) if t and str(t).strip()}, key=len, reverse=True)
-    # Japanese, Chinese and Thai put no spaces between words, so there a term may touch other letters.
-    whole = lambda t: re.escape(t) if re.match(r"[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff]", t) else r"(?<!\w)" + re.escape(t) + r"(?!\w)"
-    return re.compile("|".join(map(whole, terms)), re.I) if terms else None
+    return re.compile(r"(?<!\w)(?:" + "|".join(re.escape(t) for t in terms) + r")(?!\w)", re.I) if terms else None
+
+
+_SHORT = {"senior": "sr", "junior": "jr", "manager": "mgr", "supervisor": "supv", "assistant": "asst", "director": "dir", "vice president": "vp"}
+
+
+def with_short_forms(terms):
+    """Who doesn't want "senior" doesn't want "Sr. Analyst" either."""
+    return [*terms, *(_SHORT[t] for t in (str(x).strip().lower() for x in terms) if t in _SHORT)]
 
 
 def groups(terms):
@@ -90,10 +97,12 @@ class Settings:
                            "remote": self._flag("remote", False, x, "linkedin.searches: remote")}
                           for x in self.linkedin.get("searches") or [] if isinstance(x, dict) and str(x.get("location") or "").strip()]
 
-        self.title_seniority = words(self._list("title_exclude_seniority"))
-        self.title_words = words(self._list("title_exclude_words"))
+        self.title_seniority = words(with_short_forms(self._list("title_exclude_seniority")))
+        self.title_words = words(with_short_forms(self._list("title_exclude_words")))
         self.title_exceptions = words(self._list("title_exceptions"))
         self.lane = words(self._list("lane_title_words"))
+        self.kin = kin_of([*self.keywords, *self._list("lane_title_words")])
+        self.named = {norm_company(str(x)) for x in (*(self.linkedin.get("employers") or []), *(w.get("company") for w in self.watchlist)) if x}
         # A word inside a title the user asked for is never held against it: "staff" in "staff nurse".
         self.own_titles = words([t for t in (*self.keywords, *self._list("lane_title_words"), *self._list("title_exceptions"))
                                  if any(rx and rx.search(str(t)) for rx in (self.title_seniority, self.title_words))])

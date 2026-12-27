@@ -82,7 +82,7 @@ class Reading(unittest.TestCase):
 
 class Floor(unittest.TestCase):
     def judge(self, text, **over):
-        j = job(desc="SQL Python Tableau. " + text)
+        j = job(desc="Grill Pastry Sauces. " + text)
         return rules.judge(j, settings(**over)), j
 
     def test_under_floor(self):

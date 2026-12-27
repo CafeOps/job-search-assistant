@@ -16,4 +16,4 @@
 | 2027-01-30 | PrairieBeacon Manufacturing / PB920 | yes | yes | 2027-01-30 |
 | 2027-01-31 | CedarVale Energy / CV311 | yes | yes | 2027-01-31 |
 | 2027-02-03 | Meridian Vale Financial / MV588 | yes | yes | 2027-02-03 |
-| 2027-02-07 | Northwind Analytics / 4471 | yes | yes, for this one | not yet |
+| 2027-02-07 | Northwind Clinics / 4471 | yes | yes, for this one | not yet |

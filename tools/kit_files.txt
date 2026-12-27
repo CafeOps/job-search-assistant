@@ -47,7 +47,7 @@ examples/john-smith/SCREEN.md
 examples/john-smith/STORIES.md
 examples/john-smith/TARGETS.md
 examples/john-smith/VOICE.md
-examples/john-smith/applications/northwind-analytics-4471.md
+examples/john-smith/applications/northwind-clinics-4471.md
 examples/john-smith/preview/page-1.png
 examples/john-smith/resume.md
 examples/john-smith/sample-digest.txt

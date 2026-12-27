@@ -19,20 +19,20 @@ def ago(days):
 
 class Words(unittest.TestCase):
     def test_boundaries(self):
-        self.assertIsNone(words(["sql"]).search("We use NoSQL"))
-        self.assertIsNone(words(["excel"]).search("an excellent team"))
-        self.assertTrue(words(["c++"]).search("Skills: C++, Python"))
+        self.assertIsNone(words(["grill"]).search("We use NoSQL"))
+        self.assertIsNone(words(["baking"]).search("an excellent team"))
+        self.assertTrue(words(["c++"]).search("Skills: C++, Pastry"))
         self.assertTrue(words([".net"]).search("uses .NET today"))
 
     def test_one_skill_with_several_names_counts_once(self):
-        s = settings(stack_terms=[["sql", "postgresql", "t-sql"], "python"], core_terms=[["sql", "postgresql"]])
-        j = job(desc="PostgreSQL, T-SQL and SQL")
+        s = settings(stack_terms=[["grill", "postgresql", "t-grill"], "pastry"], core_terms=[["grill", "postgresql"]])
+        j = job(desc="PostgreSQL, T-Grill and Grill")
         self.assertEqual(rules.judge(j, s), "too few of your skills")
-        self.assertEqual(j["stack_hits"], ["sql"])
-        self.assertIsNone(rules.judge(job(desc="PostgreSQL and Python"), s))
+        self.assertEqual(j["stack_hits"], ["grill"])
+        self.assertIsNone(rules.judge(job(desc="PostgreSQL and Pastry"), s))
 
     def test_skill_in_the_title_counts(self):
-        self.assertIsNone(rules.judge(job(title="SQL Data Analyst", desc="Python daily"), settings()))
+        self.assertIsNone(rules.judge(job(title="Grill Line Cook", desc="Pastry daily"), settings()))
 
     def test_core_skill_is_needed_even_without_other_skills(self):
         s = settings(stack_terms=[], core_terms=["registered nurse"], lane_title_words=[])
@@ -48,19 +48,19 @@ class Contracts(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(contracts.contract_months(text), want)
 
-    def judge(self, title="Data Analyst", kind="Contract", text="", **c):
-        j = job(title=title, desc="SQL Python Tableau. " + text, type=kind)
+    def judge(self, title="Line Cook", kind="Contract", text="", **c):
+        j = job(title=title, desc="Grill Pastry Sauces. " + text, type=kind)
         return rules.judge(j, settings(contracts={"allowed": True, "min_months": 12, **c})), j["flags"]
 
     def test_length(self):
         self.assertEqual(self.judge(text="3 month contract.")[0], "short contract")
         self.assertEqual(self.judge(text="10 years experience. 3 month contract.")[0], "short contract")
-        self.assertEqual(self.judge(title="Data Analyst (3 month contract)", text="Contract role.")[0], "short contract")
+        self.assertEqual(self.judge(title="Line Cook (3 month contract)", text="Contract role.")[0], "short contract")
         self.assertIn("contract length unknown", self.judge(text="Contract role.")[1])
 
     def test_kind_is_read_from_the_text_when_the_type_only_says_full_time(self):
         self.assertEqual(self.judge(kind="Full time", text="This is a 3 month contract position.")[0], "short contract")
-        self.assertEqual(self.judge(title="Data Analyst (Contract)", kind="", text="3 month contract.")[0], "short contract")
+        self.assertEqual(self.judge(title="Line Cook (Contract)", kind="", text="3 month contract.")[0], "short contract")
 
     def test_short_contract_that_can_turn_permanent_is_kept_and_says_so(self):
         why, flags = self.judge(text="3 month contract-to-hire")
@@ -118,9 +118,9 @@ class SameJob(unittest.TestCase):
     def test_names(self):
         self.assertEqual(norm_company("Acme, Inc."), norm_company("ACME"))
         self.assertNotEqual(norm_company("Acme Health"), norm_company("Acme"))
-        self.assertEqual(norm_title("Analyst I"), norm_title("Analyst 1"))
-        self.assertNotEqual(norm_title("Analyst I"), norm_title("Analyst II"))
-        self.assertEqual(norm_title("Data Analyst (Hybrid)"), norm_title("Data Analyst"))
+        self.assertEqual(norm_title("Cook I"), norm_title("Cook 1"))
+        self.assertNotEqual(norm_title("Cook I"), norm_title("Cook II"))
+        self.assertEqual(norm_title("Line Cook (Hybrid)"), norm_title("Line Cook"))
         self.assertEqual(cities(job(location="Greater Chicago Area")), {"chicago"})
 
     def merge(self, *jobs):
@@ -162,11 +162,11 @@ class AlreadyKnown(unittest.TestCase):
         self.assertTrue(self.sent(j, old_key(j), ago(10)))
 
     def test_applied(self):
-        s = settings(exclude_postings=["Acme | Data Analyst (Term)", "Bolt | Clerk | https://jobs.example.com/linkedin/5", "no bar here"])
-        same = job(src="linkedin", company="Acme Inc.", title="Data Analyst - Term")
+        s = settings(exclude_postings=["Acme | Line Cook (Term)", "Bolt | Clerk | https://jobs.example.com/linkedin/5", "no bar here"])
+        same = job(src="linkedin", company="Acme Inc.", title="Line Cook - Term")
         self.assertEqual(rules.early(same, s, *NOTHING), "already applied")
-        self.assertIsNone(rules.early(job(company="Acme Health", title="Data Analyst (Term)"), s, *NOTHING))
-        self.assertIsNone(rules.early(job(title="Data Lead"), s, *NOTHING))
+        self.assertIsNone(rules.early(job(company="Acme Health", title="Line Cook (Term)"), s, *NOTHING))
+        self.assertIsNone(rules.early(job(title="Kitchen Lead"), s, *NOTHING))
         self.assertEqual(rules.early(job(src="linkedin", company="Bolt", title="Clerk", jid="5"), s, *NOTHING), "already applied")
         self.assertIsNone(rules.early(job(src="linkedin", company="Bolt", title="Clerk", jid="6"), s, *NOTHING))
 
@@ -183,18 +183,18 @@ class TemporaryWork(unittest.TestCase):
                             ("Clerk", "This is a temporary full-time position."), ("Cook", "Casual position, as needed."), ("Nurse", "Contract length: 6 months"),
                             ("Project Officer", "Fixed-term contract until March."), ("Aide", "Per diem position.")):
             with self.subTest(title + " " + text):
-                self.assertEqual(rules.judge(job(title=title, desc="SQL Python Tableau. " + text), settings(contracts={"allowed": False}, lane_title_words=[])), "contract")
+                self.assertEqual(rules.judge(job(title=title, desc="Grill Pastry Sauces. " + text), settings(contracts={"allowed": False}, lane_title_words=[])), "contract")
 
     def test_a_permanent_job_about_contracts_is_not_one(self):
         for title, text in (("Contract Administrator", ""), ("Buyer", "Negotiate contract terms with vendors."), ("Trainer", "Help people on temporary assignments settle in."),
                             ("Clerk", "Contract length: permanent"), ("Teller", "TD Bank is hiring. Bank holidays off."), ("Driver", "Per diem for travel.")):
             with self.subTest(title + " " + text):
-                self.assertIsNone(rules.judge(job(title=title, desc="SQL Python Tableau. " + text), settings(contracts={"allowed": False}, lane_title_words=[])))
+                self.assertIsNone(rules.judge(job(title=title, desc="Grill Pastry Sauces. " + text), settings(contracts={"allowed": False}, lane_title_words=[])))
 
 
 class Levels(unittest.TestCase):
     def test_someone_who_wants_director_roles_gets_them(self):
-        j = lambda: job(title="Director of Data", seniority="Director", desc="SQL Python Tableau Excel")
+        j = lambda: job(title="Director of Data", seniority="Director", desc="Grill Pastry Sauces Baking")
         self.assertEqual(rules.judge(j(), settings(title_exclude_seniority=["director"], title_exceptions=["director of data"])), "level too senior")
         self.assertIsNone(rules.judge(j(), settings(title_exclude_seniority=["junior"])))
 
@@ -224,14 +224,15 @@ class Levels(unittest.TestCase):
         self.assertIsNone(title("Account Manager"))
         self.assertEqual(title("Senior Staff Nurse"), "title too senior")
         self.assertEqual(title("Staff Engineer"), "title too senior")
+        self.assertEqual(title("Sr. Account Manager"), "title too senior")
 
     def test_jobs_nobody_outside_can_get(self):
-        self.assertEqual(rules.early(job(title="Data Analyst (Internal Applicants Only)"), settings(), *NOTHING), "internal applicants only")
-        self.assertEqual(rules.judge(job(desc="SQL Python Tableau. Open to current employees only."), settings()), "internal applicants only")
-        self.assertEqual(rules.judge(job(desc="SQL Python Tableau. This post is only open to existing Leeds Teaching Hospitals staff."), settings()),
+        self.assertEqual(rules.early(job(title="Line Cook (Internal Applicants Only)"), settings(), *NOTHING), "internal applicants only")
+        self.assertEqual(rules.judge(job(desc="Grill Pastry Sauces. Open to current employees only."), settings()), "internal applicants only")
+        self.assertEqual(rules.judge(job(desc="Grill Pastry Sauces. This post is only open to existing Leeds Teaching Hospitals staff."), settings()),
                          "internal applicants only")
-        self.assertIsNone(rules.judge(job(desc="SQL Python Tableau. Work with internal applicants and teams."), settings()))
-        self.assertIsNone(rules.judge(job(desc="SQL Python Tableau. This job is only open to current residents of Illinois."), settings()))
+        self.assertIsNone(rules.judge(job(desc="Grill Pastry Sauces. Work with internal applicants and teams."), settings()))
+        self.assertIsNone(rules.judge(job(desc="Grill Pastry Sauces. This job is only open to current residents of Illinois."), settings()))
 
     def test_internship_is_not_internal(self):
         self.assertEqual(rules.judge(job(type="Internship"), settings()), "job type you don't want")
@@ -260,7 +261,7 @@ class Signals(unittest.TestCase):
 
     def test_notes_never_reject(self):
         s = settings(max_office_days=2, years_experience=4, watch_for=["on-call", ["travel", "travelling"]])
-        j = job(desc="SQL Python Tableau. 4 days a week in the office. 8+ years of experience. On-call rotation, some travelling.")
+        j = job(desc="Grill Pastry Sauces. 4 days a week in the office. 8+ years of experience. On-call rotation, some travelling.")
         self.assertIsNone(rules.judge(j, s))
         self.assertEqual(j["concerns"], ["Asks for 4 office days a week. Your limit is 2.",
                                          "Asks for 8 years of experience. You have 4.", "Mentions: on-call, travel."])

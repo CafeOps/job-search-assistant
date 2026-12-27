@@ -17,13 +17,16 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
   80,000 of them. A careers link works too.
 - **Seventeen job systems** and RSS feeds instead of four, among them the ones that hospitals, hotels, cities, counties and school districts use.
 - **Official job services:** Job Bank (Canada), NHS Jobs, Teaching Vacancies (England).
+- **Employers you named go first:** what they have in your kind of work is opened before anything else, a related title with one of your skills is
+  enough there, and the list shows what else is close.
 - **LinkedIn by employer** (`linkedin.employers`), and from LinkedIn's own alert emails (`job_alerts`), read only, if you turn it on.
 - LinkedIn gives 60 jobs per request instead of 10. It is read every 5 seconds, with longer waits when it refuses. In our test 47 of 48 pages opened
   that way. At half that pace it began refusing after about 10.
 - The first scan looks two weeks back, a new employer a month. After that, each source continues from its own last good day.
 
 ### Stops losing good jobs
-- Every town inside your distance counts, not only the ones you listed.
+- Every town inside your distance counts, not only the ones you listed. On the employers' own sites a town counts once LinkedIn found work there
+  within your distance.
 - "Remote" is what the posting says. LinkedIn's own remote filter no longer does anything.
 - "2 days a week in the office" is no longer read as weekly pay. That turned a $90,000 salary into $4.7 million and hid the job.
 - Pay is read right for part-time hours, `30,000pa`, `59 500 $`, `15,50`, single figures, other currencies, and next to a bonus or a night premium.
@@ -51,7 +54,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - Every number in a bullet is compared with your confirmed list, and shown when it was confirmed for something else.
 - `tools/pipeline.py`: what is due today, and whether your applications get answers. `--who "Acme"`: people you know there.
 - The search for old documents never opens files named like pay slips, tax or medical papers, and stays out of work storage.
-- The setup asks whose computer it is first, starts with four plain choices, and reads one guide at a time.
+- The setup starts with four plain choices and reads one guide at a time. The example person is now an office administrator.
 
 ### Changed behaviour to know about
 - `sleep_seconds` under 5 is treated as 5. `linkedin.pages` still counts pages of 10, and one request now brings 6 of them.

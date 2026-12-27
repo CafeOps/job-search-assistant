@@ -74,6 +74,8 @@ A dry run writes `<data>/scan/out/preview-<date>.txt`, and keeps the postings it
 
 - **SCAN PROBLEMS** first. "No matches" means nothing until these are gone.
 - **Asks for** on each pick is the posting's own wording. When most picks ask for things the user doesn't have, change `keywords` and `wanted_titles`.
+- **MORE AT THE EMPLOYERS YOU NAMED** shows what else those have open under another title. At these employers a related title ("Program
+  Coordinator" for an office assistant) needs only one of the user's skills to be a pick. The groups are in `scanner/engine/occupations.py`.
 - **JUST MISSED** shows jobs that one setting kept out, with the reason. If the user would have wanted one, that setting is
   too strict. See the effect before you change it: `--try min_skills=2`.
 - One reason threw out most listings: the digest says whether the searches or a setting is to blame. Fix that, and don't patch the scanner

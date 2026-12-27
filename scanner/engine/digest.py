@@ -1,7 +1,9 @@
 """The daily email, as plain text."""
 from __future__ import annotations
 
-SHOWN_UNREAD, SHOWN_WAITING = 10, 20
+from .rules import related
+
+SHOWN_UNREAD, SHOWN_WAITING, SHOWN_NAMED = 10, 20, 8
 
 
 def _pick(n, j, s, today):
@@ -29,6 +31,13 @@ def _pick(n, j, s, today):
             *([f"Matches: {', '.join(j['stack_hits'][:8])}"] if j.get("stack_hits") else []),
             *([f"Asks for: {' | '.join(j['asks'])}"] if j.get("asks") else []),
             f"Link: {j['link']}", *known, *(f"Flag: {f}" for f in flags), ""]
+
+
+def _more_at_named(near, s):
+    """What else is open at the employers that the user named, the closest to their own titles first."""
+    rest = [j for j in near if j.get("chosen") and j["reject"] == "title not on your list" and (j["gap"] <= 1 or related(j, s))] if s.near_misses else []
+    rest.sort(key=lambda j: (not related(j, s), j["gap"], j["age_hours"]))
+    return [f"MORE AT THE EMPLOYERS YOU NAMED ({len(rest)}, with another title than yours):", *_some(rest, SHOWN_NAMED), ""] if rest else []
 
 
 def _close(near, picks, limit):
@@ -93,7 +102,8 @@ def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting
     for n, j in enumerate(picks, 1):
         lines += _pick(n, j, s, day)
     lines += _waiting(list(waiting), s)
-    lines += _close(near, picks, s.near_misses)
+    named = _more_at_named(near, s)
+    lines += named + _close([j for j in near if not (named and j.get("chosen") and j["reject"] == "title not on your list")], picks, s.near_misses)
     lines += _unread(unread, s)
     if picks:
         lines += ["What do you think? For example: \"1 yes, 2 no, too junior\". Tell your assistant, or the start script when it asks. Your answers "

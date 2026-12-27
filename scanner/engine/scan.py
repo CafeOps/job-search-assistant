@@ -8,8 +8,8 @@ from linkedin_jobs import says_remote
 
 from . import insights, network, opinion, rules
 from .digest import digest
-from .jobs import UTC, absorb, job_key, merge_duplicates, parse_when, resolve_dates, text_mark, title_key
-from .places import REMOTE_RE
+from .jobs import UTC, absorb, job_key, merge_duplicates, norm_company, parse_when, resolve_dates, text_mark, title_key
+from .places import REMOTE_RE, mark_near
 from .report import Report
 from .runlog import RunLog
 from .sources import SOURCES, Context, SourceError, rank, source_for
@@ -69,8 +69,8 @@ def find_jobs(ctx, hours_for=None):
 
 
 def reading_order(jobs, s, waited):
-    """The most promising first: a title from the user's list, then the rest, the newest first. Sources take turns, and so do new
-    jobs and the ones left from earlier scans, so nothing can use up the whole budget."""
+    """The most promising first: the employers that the user named, then a title from their list, then the rest, the newest first.
+    Sources take turns, and so do new jobs and the ones left from earlier scans, so nothing can use up the whole budget."""
     # LinkedIn's "remote" results are mostly not remote, so those wait until the jobs in the right place are opened.
     unproven = lambda j: bool(j.get("maybe_remote") and not j.get("in_range") and not (s.places and s.places.search(j["location"]))
                               and not REMOTE_RE.search(f"{j['title']} {j['location']}"))
@@ -81,9 +81,11 @@ def reading_order(jobs, s, waited):
             rows.setdefault((j["source"], j["id"] in waited), []).append(j)
         rows = list(rows.values())
         return [r[i] for i in range(max(map(len, rows), default=0)) for r in rows if i < len(r)]
-    good = [j for j in jobs if s.lane and s.lane.search(j["title"])]
-    names = {j["id"] for j in good}
-    return turns(good) + turns([j for j in jobs if j["id"] not in names])
+
+    def place(j):
+        wanted = bool(s.lane and s.lane.search(j["title"]))
+        return 0 if wanted and j.get("chosen") else 1 if rules.related(j, s) else 2 if wanted else 3
+    return [j for n in range(4) for j in turns([j for j in jobs if place(j) == n])]
 
 
 def one_reason_dominates(counts, total, picks, wanted=0):
@@ -254,6 +256,9 @@ class Scan:
         windows = {}
         ctx.window = lambda name: windows.setdefault(name, look_back(s, status, self.now, name))
         jobs = self.with_leftovers(find_jobs(ctx, ctx.window))
+        mark_near(jobs, s, lookups.setdefault("near", {}))
+        for j in jobs:
+            j["chosen"] = bool(j.get("chosen") or norm_company(j["company"]) in s.named)
         ours = [h for name, h in windows.items() if name != "watchlist"]
         self.hours, self.first = max(ours, default=s.max_age_hours), not status.get("last_scan")
         queued = {"ids": {j["id"] for j in carried}, "keys": {job_key(j): sent_note(j, self.day) for j in carried}}
@@ -276,6 +281,7 @@ class Scan:
         self.quiet = s.skip_empty and not (batch or near or self.report.problems or tips or self.first) and self.emailed_lately(status)
         name = f"preview-{self.day}" if self.dry else f"{self.day}"
         path = store.out / f"{name}.txt"
+        store.keep_earlier(name)
         write_text(path, body)
         write_json(store.out / f"{name}.json", [{k: v for k, v in j.items() if k != "desc"} for j in self.rows])
         write_json(store.lookups_file, lookups)

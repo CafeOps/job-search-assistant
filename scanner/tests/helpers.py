@@ -25,13 +25,13 @@ from linkedin_jobs import PoliteClient  # noqa: E402
 UTC = dt.timezone.utc
 NOW = dt.datetime(2027, 2, 10, 15, 0, tzinfo=UTC)
 BASE = {
-    "keywords": ["data analyst"], "linkedin": {"enabled": False}, "currency": "USD",
-    "stack_terms": ["sql", "python", "tableau", "c++", "excel"], "core_terms": ["sql"],
+    "keywords": ["line cook"], "linkedin": {"enabled": False}, "currency": "USD",
+    "stack_terms": ["grill", "pastry", "sauces", "c++", "baking"], "core_terms": ["grill"],
     "min_stack_hits": 2, "min_stack_hits_offtitle": 4,
     "location_words": ["chicago"], "allow_remote": True, "remote_country": "United States",
     "pay_floor": 100000, "pay_ceiling": 300000, "max_age_hours": 48, "max_picks": 2,
     "contracts": {"allowed": True, "min_months": 12, "hourly_floor": 0, "contract_to_perm_only": False},
-    "lane_title_words": ["analyst"],
+    "lane_title_words": ["cook"],
 }
 
 
@@ -39,7 +39,7 @@ def settings(**over):
     return Settings({**BASE, **over})
 
 
-def job(title="Data Analyst", company="Acme", location="Chicago, IL", desc="SQL and Python and Tableau",
+def job(title="Line Cook", company="Acme", location="Chicago, IL", desc="Grill and Pastry and Sauces",
         src="greenhouse", jid="1", published=None, **extra):
     published = NOW.isoformat() if published is None else published
     return make_job(src, "" if src == "linkedin" else "acme", jid, title, company, location, published,
@@ -99,7 +99,7 @@ def client(web=None, clock=None, **over):
     return PoliteClient(**{"pace": 1.0, "opener": web or Web(), "sleep": clock.sleep, "clock": clock, **over})
 
 
-def card(job_id, title="Data Analyst", company="Acme", location="Chicago, IL", day="2027-02-10"):
+def card(job_id, title="Line Cook", company="Acme", location="Chicago, IL", day="2027-02-10"):
     e = html.escape
     return f"""<li><div class="base-card" data-entity-urn="urn:li:jobPosting:{job_id}">
       <h3 class="base-search-card__title">\n {e(title)} \n</h3><h4 class="base-search-card__subtitle"><a href="#">{e(company)}</a></h4>
@@ -107,7 +107,7 @@ def card(job_id, title="Data Analyst", company="Acme", location="Chicago, IL", d
       <time class="job-search-card__listdate" datetime="{day}">1 day ago</time></div></li>"""
 
 
-def posting(description="<p>SQL and Python</p><ul><li>Tableau</li></ul>", level="Associate", kind="Full-time", pay="", extra=""):
+def posting(description="<p>Grill and Pastry</p><ul><li>Sauces</li></ul>", level="Associate", kind="Full-time", pay="", extra=""):
     return f"""{extra}<div class="salary compensation__salary">{pay}</div>
       <section class="show-more-less-html"><div class="description__text description__text--rich">{description}</div></section>
       <ul><li><h3 class="description__job-criteria-subheader">Seniority level</h3>

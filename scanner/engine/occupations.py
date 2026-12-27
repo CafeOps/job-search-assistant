@@ -3,6 +3,8 @@
 One line per job: what people type, then the other names. Add your own trade: it helps everyone who does that work."""
 from __future__ import annotations
 
+import re
+
 _TABLE = """
 registered nurse: nurse, rn, staff nurse
 staff nurse: nurse, rn, registered nurse
@@ -76,6 +78,23 @@ OTHER_NAMES = {name.strip(): [x.strip() for x in others.split(",")] for name, _,
 VAGUE = {"worker", "assistant", "manager", "officer", "operator", "associate", "specialist", "coordinator", "representative", "staff", "member",
          "helper", "agent", "lead", "supervisor", "technician", "administrator", "analyst", "consultant", "engineer", "aide", "clerk", "attendant"}
 SIBLINGS = ("assistant", "associate", "worker", "clerk", "coordinator", "administrator", "officer", "operator")
+# Much the same kind of work under another name. At an employer that the user named, a "Program Coordinator" is worth a look for an office assistant.
+_KIN = ({"assistant", "associate", "clerk", "coordinator", "administrator", "officer", "secretary", "receptionist"},
+        {"worker", "operator", "labourer", "laborer", "helper", "assembler", "packer", "attendant"})
+
+
+def roles(title):
+    """What somebody with this title is: "Graduate Administrator & Academic Advisor" -> administrator, advisor. An "Assistant Professor" is a professor."""
+    title = re.sub(r"\([^)]*\)", " ", title.lower())
+    title = re.sub(r"\w+,(?=[^-\u2013]*\bor\b)", " ", title)        # "Assistant, Associate or Full Professor": the last word counts
+    parts = re.split(r"\s[-\u2013|]\s|[,;:&]|\band\b", title)
+    return {word for part in parts if part.split() for word in part.split()[-1].split("/")}
+
+
+def kin_of(titles):
+    """The roles that are close to the user's own titles."""
+    mine = {role for t in titles for role in roles(str(t))}
+    return set().union(*(group for group in _KIN if group & mine))
 
 
 def title_words(titles):

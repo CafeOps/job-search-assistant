@@ -1,7 +1,8 @@
 """Everything the scan remembers between runs, in <data folder>/scan/. Every write goes to a temporary file first,
 so a crash never leaves half a file.
 
-  out/YYYY-MM-DD.txt     the digest that gets emailed (contains "Batch: <id>")
+  out/YYYY-MM-DD.txt     the digest that gets emailed (contains "Batch: <id>"). After a second scan that day the first one is in
+                         out/YYYY-MM-DD-HHMMSS.txt
   out/YYYY-MM-DD.json    every listing of that run with its reject reason
   out/preview-*.txt      what --dry and --try show. Never emailed
   outbox.json            picks not yet confirmed as sent, and the batch ids handed to the mail step
@@ -71,6 +72,12 @@ class Store:
         self.seen_file, self.outbox_file, self.status_file = f / "seen.json", f / "outbox.json", f / "status.json"
         self.firstseen_file, self.read_file, self.lookups_file = f / "firstseen.json", f / "read.json", f / "lookups.json"
         self.unread_file, self.lock_file = f / "unread.json", f / "run.lock"
+
+    def keep_earlier(self, name):
+        """A second scan on one day must not wipe the first list: its jobs count as shown, so they would never come back."""
+        for f in (self.out / f"{name}.txt", self.out / f"{name}.json"):
+            if f.exists():
+                os.replace(f, f.with_name(f"{name}-{dt.datetime.fromtimestamp(f.stat().st_mtime):%H%M%S}{f.suffix}"))
 
     @contextlib.contextmanager
     def lock(self):

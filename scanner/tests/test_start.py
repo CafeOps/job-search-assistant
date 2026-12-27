@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from unittest import mock
 
@@ -30,14 +31,22 @@ class Answers(unittest.TestCase):
 
     def test_the_least_pay_however_it_is_typed(self):
         for typed, want in {"38000": (38000, 18.27), "\u00a338,000 a year": (38000, 18.27), "40k": (40000, 19.23), "2600 a month": (31200, 15.0), "21.50": (0, 21.5),
-                            "$22/hr": (0, 22), "": (0, 0)}.items():
+                            "$22/hr": (0, 22), "550 a week": (28600, 13.75), "120 a day": (31200, 15.0), "1500 biweekly": (39000, 18.75), "": (0, 0)}.items():
             self.assertEqual(start.least_pay(typed), want, typed)
+        self.assertEqual([x for x in ("480", "38k", "21.50", "2600", "480 a week") if start.pay_unclear(x, "United Kingdom")], ["480"])     # then it asks
+        self.assertTrue(start.pay_unclear("250000", "Japan"))
+
+    def test_no_is_not_a_word_to_look_for(self):
+        cfg = start.make_settings({**NURSE, "skip_employers": "nope", "skip_titles": "None", "skills": "n/a", "warn": "No."})
+        self.assertEqual([cfg[k] for k in ("exclude_companies", "title_exclude_words", "skills", "watch_for")], [[], [], [], []])
 
     def test_part_time_and_salaried_jobs_against_an_hourly_wish(self):
         s = Settings(start.make_settings({**NURSE, "hours": "both", "pay": "17.50"}))
         judge = lambda text, **more: rules.rejudge(job(title="Nurse", desc="Ward. " + text, location="Leeds, England", **more), s)
         self.assertIsNone(judge("\u00a322 per hour, 20 hours per week"))
         self.assertEqual(judge("Salary: \u00a320,000 a year"), "under hourly floor")
+        self.assertIsNone(judge("Salary: \u00a334,500 a year. 37.5 hours per week."))         # 17.69 an hour
+        self.assertEqual(judge("Salary: \u00a334,500 a year. 40 hours per week."), "under hourly floor")
         yearly = Settings(start.make_settings({**NURSE, "hours": "both", "pay": "40k"}))
         self.assertIsNone(rules.rejudge(job(title="Nurse", desc="\u00a322 per hour, 20 hours per week", location="Leeds, England"), yearly))
 
@@ -57,6 +66,15 @@ class Answers(unittest.TestCase):
         new = start.make_settings({**NURSE, "pay": "21.50"}, old)
         self.assertEqual((new["min_skills"], new["contracts"], new["linkedin"]["enabled"], new["wanted_titles"]),
                          (1, {"allowed": False, "hourly_floor": 21.5, "min_months": 12}, False, ["nurse", "matron"]))
+
+    def test_settings_written_by_an_ai_become_the_first_answers(self):
+        cfg = {"keywords": ["cook"], "wanted_titles": ["cook", "chef"], "linkedin": {"searches": [{"location": "Cork, Ireland", "distance": 10}]}, "pay_floor": 30000,
+               "skills": [["haccp", "food safety"]], "min_skills": 1, "contracts": {"allowed": False}}
+        a = start.answers_from(cfg)
+        self.assertEqual((a["titles"], a["title_words"], a["place"], a["miles"], a["pay"], a["skills"], a["temporary"]),
+                         ("cook", "cook, chef", "Cork, Ireland", "10", "30000", "haccp", "no"))
+        new = start.make_settings({**a, "miles": "30 km"}, {**cfg, "_answers": a})
+        self.assertEqual((new["linkedin"]["searches"][0]["distance"], new["skills"], new["min_skills"]), (19, [["haccp", "food safety"]], 1))
 
     def test_what_was_set_by_hand_stays(self):
         old = {**start.make_settings(NURSE), "max_picks": 5, "email": {"mode": "smtp", "to": "sam@example.com"}}
@@ -142,9 +160,15 @@ class Conversation(Case):
     def test_a_name_that_several_employers_share(self):
         t = start.Talk(self.store, client(), ask=lambda prompt: "2", say=lambda line: None)
         found = [{"company": "Lakeside Health Ohio"}, {"company": "Lakeside Health Texas"}]
-        self.assertEqual(t.which("Lakeside Health", found), found[1])
-        self.assertEqual(t.which("Home Depot", [{"company": "The Home Depot"}, {"company": "Home Depot Canada"}]), {"company": "The Home Depot"})
-        self.assertIsNone(t.which("Nobody", []))
+        self.assertEqual(t.which("Lakeside Health", found), [found[1]])
+        self.assertEqual(t.which("Home Depot", [{"company": "The Home Depot"}, {"company": "Home Depot Canada"}]), [{"company": "The Home Depot"}])
+        self.assertEqual(t.which("Nobody", []), [])
+
+    def test_an_employer_that_is_in_the_list_twice(self):
+        web = self.web().add("companies.csv", "ats,name,slug,url,options\nlever,Acme,old,https://jobs.lever.co/old,\nlever,Acme,new,https://jobs.lever.co/new,\n")
+        web.add("postings/old", []).add("postings/new", [{"id": "1", "text": "Nurse", "hostedUrl": "https://l/1"}])
+        t = start.Talk(self.store, client(web), ask=lambda prompt: self.fail("nothing to ask"), say=lambda line: None)
+        self.assertEqual(t.employers(["Acme"], start.make_settings(NURSE))["watchlist"][0]["slug"], "new")
 
     def test_an_area_instead_of_a_town(self):
         web = self.web().add("typeaheadType=GEO", [{"id": "5", "displayName": "New York City Metropolitan Area"}])
@@ -174,6 +198,15 @@ class Conversation(Case):
         with mock.patch.object(start.paths, "is_chosen", lambda: False), mock.patch.object(start.paths, "data_dir", lambda: self.folder), \
                 mock.patch.object(start.paths, "set_data_dir", lambda p: p):
             self.assertEqual(start.data_folder(lambda prompt: folders.pop(0), lambda line: None).name, "mine")      # never inside the kit
+
+    def test_the_last_list_is_the_last_one_with_jobs(self):
+        out = self.folder / "scan" / "out"
+        out.mkdir(parents=True)
+        for age, (name, text) in enumerate((("2027-02-10-070000.txt", "1. Cook\nLink: x"), ("2027-02-10.txt", "Nothing new."))):
+            (out / name).write_text(text, encoding="utf-8")
+            os.utime(out / name, (age, age))
+        (self.folder / "scanner-config.json").write_text(json.dumps(start.make_settings(NURSE)), encoding="utf-8")
+        self.assertIn("1. Cook", self.talk(self.web(), "2", "7")[0])
 
     def test_the_second_time_it_is_a_menu(self):
         (self.folder / "scanner-config.json").write_text(json.dumps(start.make_settings(NURSE)), encoding="utf-8")

@@ -6,14 +6,11 @@ the titles, dates, names and numbers that memory loses. They also give you dated
 
 ## Before you look
 
-Ask these three, then wait for a yes.
+Ask these two, then wait for a yes.
 
-1. **Whose computer is this?** On an employer's computer: stop. No sweep, no job-hunt folder, no personal
-   sign-ins. Employers can monitor their machines and the files there aren't the user's to copy. Do the
-   build on a personal computer.
-2. **What is off limits?** Folders, drives or kinds of file they don't want listed. Search only the folders
+1. **What is off limits?** Folders, drives or kinds of file they don't want listed. Search only the folders
    they agree to (`--only`).
-3. **Can I read what you approve?** Say it plainly: "I list files by name first and you pick. I only copy,
+2. **Can I read what you approve?** Say it plainly: "I list files by name first and you pick. I only copy,
    never move or delete, and the copies go in your own job-hunt folder. I read the copies to pull out facts,
    and my provider processes what I read."
 

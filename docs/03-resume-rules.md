@@ -84,7 +84,7 @@ If it can't read the file, no person sees it.
 3. Standard section names: Summary, Skills, Experience, Projects, Education, Certifications.
 4. A plain font (Calibri, Arial, Cambria, Georgia) at 10 to 12 pt. Real bullets.
 5. Every job: title, employer, city, dates, with ONE date format ("Mar 2023 to Present").
-6. The posting's exact words for skills the user really has ("Power BI", not "PowerBI"). Never add one they lack.
+6. The posting's exact words for skills the user really has ("QuickBooks", not "Quick books"). Never add one they lack.
 7. Send the .docx when a form takes either, unless the posting asks for PDF. Both must be real text.
 8. One page under about 10 years of experience. Two at most after that.
 9. After an upload, read the autofilled fields and fix what the parser got wrong (docs/07).
