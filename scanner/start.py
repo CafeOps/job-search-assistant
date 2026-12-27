@@ -27,12 +27,12 @@ import paths  # noqa: E402
 import pipeline  # noqa: E402
 from engine import find_employer, insights, network  # noqa: E402
 from engine.jobs import norm_company  # noqa: E402
-from engine.occupations import search_words, title_words  # noqa: E402
+from engine.occupations import another_job, search_words, title_words  # noqa: E402
 from engine.pay import number  # noqa: E402
 from engine.places import countries_in, town_of  # noqa: E402
 from engine.runlog import RunLog  # noqa: E402
 from engine.scan import Scan  # noqa: E402
-from engine.settings import Settings, load_config, shown, with_short_forms, words  # noqa: E402
+from engine.settings import AGENCIES, Settings, load_config, shown, with_short_forms, words  # noqa: E402
 from engine.sources import BOARDS, SourceError  # noqa: E402
 from engine.store import Busy, Store, load, write_json, write_text  # noqa: E402
 from linkedin_jobs import LinkedIn, PoliteClient, job_link, job_number  # noqa: E402
@@ -49,7 +49,7 @@ KNOWN_AMOUNTS = {"USD", "CAD", "GBP", "EUR", "AUD", "NZD", "CHF", "SGD"}      # 
 # name, question, help, may be left empty
 QUESTIONS = (
     ("titles", "Which jobs are you looking for?", "Put a comma between them, like: registered nurse, care assistant", False),
-    ("place", "Where?", "Town, region, country, like: Leeds, England, United Kingdom", False),
+    ("place", "Where?", "Town and region, like: Leeds, England or Houston, TX", False),
     ("miles", "How far would you travel?", "Miles, or kilometres like: 30 km", True),
     ("remote", "Remote jobs in the whole country too? (yes, no, or only remote)", "", True),
     ("hours", "Full-time, part-time, or both?", "", True),
@@ -74,6 +74,17 @@ PAID = (("two weeks|2 weeks|bi-?weekly|fortnight", 26), (r"hour|\bhr|/\s*h\b|p/?
 def several(answer):
     """'registered nurse, care assistant' -> a list. A plain yes or no is no answer to these questions, and not a word to look for."""
     return [x.strip() for x in re.split(r"[,;\n]", answer or "") if x.strip() and x.strip(" .!").lower() not in NOTHING]
+
+
+def unwanted(answer):
+    """'no nights, manager' -> nights, night, manager. People write the "no" again, and an ad says "Night Shift"."""
+    bare = [re.sub(r"^(?:no|not|never|without)\s+", "", y, flags=re.I) for x in several(answer) for y in re.split(r"\s+n?or\s+", x)]
+    return list(dict.fromkeys(y for x in bare for y in ((x, x[:-1]) if re.search(r"[a-z]{3}[^s\W]s$", x, re.I) else (x,))))
+
+
+# Out goes "Reed Recruitment", but not Walter Reed hospital. The short names are still flagged as an agency.
+ALL_AGENCIES = [{"kelly": "kelly services", "hays": "hays recruitment", "reed": "reed recruitment"}.get(x, x) for x in AGENCIES]
+ANY_AGENCY = re.compile(r"(?:no |any |all )?(?:(?:staffing|temp|temporary|recruiting|recruitment|employment|job) )?(?:agenc(?:y|ies)|recruiters|staffing(?: compan(?:y|ies))?)", re.I)
 
 
 def yes(answer):
@@ -144,15 +155,15 @@ def from_answers(a):
     if country.lower() == "united kingdom" and re.search(r"teach|school|class|pupil|education|sencol?|learning", a["titles"], re.I):
         banks = [*banks, "teaching-vacancies"]
     # "office administrator" also brings "office manager". Not for somebody who doesn't want "manager".
-    skip, typed = words(with_short_forms(several(a.get("skip_titles")))), {t.lower() for t in titles}
+    skip, typed = words(with_short_forms(unwanted(a.get("skip_titles")))), {t.lower() for t in titles}
     wanted = [w for w in several(a.get("title_words")) or title_words(titles) if w.lower() in typed or not (skip and skip.search(w))]
     return {
-        "keywords": search_words(titles), "wanted_titles": wanted, "title_exclude_words": several(a.get("skip_titles")),
+        "keywords": search_words(titles), "wanted_titles": wanted, "title_exclude_words": [*unwanted(a.get("skip_titles")), *another_job(titles)],
         "linkedin": {"enabled": True, "searches": searches}, "job_banks": banks,
         "skills": several(a.get("skills")), "min_skills": 0, "min_skills_other_titles": 2, "watch_for": several(a.get("warn")), "exclude_types": types,
         "allow_remote": len(searches) > 1 or bool(searches[0].get("remote")), "remote_country": country, "currency": CURRENCY.get(country.lower(), "USD"),
         "pay_floor": pay_year, "contracts": {"allowed": yes(a.get("temporary") or "yes"), "hourly_floor": pay_hour},
-        "exclude_companies": several(a.get("skip_employers"))}
+        "exclude_companies": [w for x in several(a.get("skip_employers")) for w in (ALL_AGENCIES if ANY_AGENCY.fullmatch(x) else [x])]}
 
 
 def make_settings(a, old=None):
@@ -281,7 +292,9 @@ class Talk:
         for typed in names:
             for name, entries in self.meant(typed, rows, ctx, typed.lower() in towns):
                 self.named.append(typed if "/" in typed else name)
-                openings = {}
+                hit, openings = linkedin.company(name), {}
+                if hit and not entries:         # typed "ohio health", and it writes itself OhioHealth
+                    entries = [e for e in find_employer.by_name(hit["name"], rows) if norm_company(e["company"]) == norm_company(hit["name"])]
                 for n, entry in enumerate(entries):
                     with contextlib.suppress(SourceError):
                         openings[n, json.dumps(entry)] = len(BOARDS[entry["ats"]].find_at(entry, ctx))
@@ -290,7 +303,6 @@ class Talk:
                     watch.append(json.loads(entry))
                 else:
                     openings = None
-                hit = linkedin.company(name)
                 if hit:
                     on_linkedin.append(hit["name"])
                 self.say(f"  {name}: " + (f"{openings} openings on its own job site" if openings is not None else f"found on LinkedIn as {hit['name']}" if hit else
@@ -398,10 +410,11 @@ class Talk:
             x = picks.get(int(answer)) if answer.isdigit() else None
             if x is None:
                 return self.say("  That number is not in the list." if picks else "  There is no list with jobs yet.")
-            text = next((p["desc"] for p in self.store.saved_postings() if p["id"] == x["id"]), "")
+            ad = next((p for p in self.store.saved_postings() if p["id"] == x["id"]), {})
+            x, text = {**x, "salary_box": ad.get("salary_box")}, ad.get("desc", "")
         a = cfg.get("_answers") or answers_from(cfg)
         question = CHAT.format(about=self.about(a).read_text(encoding="utf-8").strip(), title=x["title"], company=x["company"], location=x["location"],
-                               pay=x.get("pay") or "none found in the ad", link=x["link"], text=text or "(open the link and paste the ad here)")
+                               pay=x.get("pay") or (f"the ad says {x['salary_box'][:80]}" if x.get("salary_box") else "none found in the ad"), link=x["link"], text=text or "(open the link and paste the ad here)")
         cfg["_answers"] = a         # with the experience, so it isn't asked again
         write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
         file = self.store.folder.parent / "ask-an-ai.txt"
@@ -438,6 +451,21 @@ class Talk:
         with self.store.lock(), self.client.at_most(s.max_minutes * 60):
             body, _, path = Scan(s, self.store, self.client, progress=jobscan.progress_printer(), people=network.read(connections) if connections else {}).run()
         self.show(body, path, cfg)
+
+    def widen(self, cfg):
+        """After a short list: titles that came up a lot but aren't on the user's list. -> True when some were added."""
+        often = self.store.status().get("near_titles") or []
+        text = often and self.one("Few jobs? These came up a lot in the same searches, but are not on your list. Would some suit you too?",
+                                  "   ".join(f"{n} {word} ({jobs} jobs)" for n, (word, jobs) in enumerate(often, 1)) + "\n  Like: 1 2, or Enter for none")
+        every = re.fullmatch(r"\W*(?:yes|y|yeah|sure|ok|all|both)\b[^\d]*", text or "", re.I) and not any(word in text.lower() for word, _ in often)
+        more = [word for n, (word, _) in enumerate(often, 1) if every or re.search(rf"\b(?:{n}|{re.escape(word)})\b", text or "", re.I)]
+        if not more:
+            return False
+        cfg["wanted_titles"] = [*cfg["wanted_titles"], *more]
+        cfg["_answers"] = {**(cfg.get("_answers") or answers_from(cfg)), "title_words": ", ".join(cfg["wanted_titles"])}
+        write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
+        self.say(f"  Added: {', '.join(more)}. Looking again, now for those too.")
+        return True
 
     def show(self, body, path, cfg=None):
         web = path.with_suffix(".html")
@@ -523,11 +551,15 @@ class Talk:
             self.say("Your answers are still here. The last step was not finished, so that comes first." if cfg else "Hello! Let's find you some jobs.")
             cfg = self.finish(file, cfg, cfg["_answers"]) if cfg else self.setup(file)
             self.search(cfg, first=True)
+            if self.widen(cfg):
+                self.search(cfg, first=True)
         while True:
             choice = self.one("What now?", "1 look for new jobs   2 show the last list   3 change my answers   4 how is my search doing?   "
                                            "5 look every day by itself   6 my applications   7 ask any AI about a job   8 stop", usual="8")
             if choice == "1":
                 self.search(cfg)
+                if self.widen(cfg):
+                    self.search(cfg)
             elif choice == "2":
                 lists = [(f.read_text(encoding="utf-8"), f) for f in sorted(self.store.out.glob("2*.txt"), key=lambda f: f.stat().st_mtime)]
                 lists = [x for x in lists if "Link: " in x[0]] or lists         # the last one that had jobs

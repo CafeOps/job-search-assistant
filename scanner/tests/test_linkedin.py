@@ -80,6 +80,36 @@ class Search(unittest.TestCase):
         self.assertEqual(r["jobs"], [])
         self.assertIn("doesn't know the place", r["warning"])
 
+    def test_a_town_is_not_its_metro_area(self):       # "within 30 miles" of the area brings jobs 80 miles away
+        hits = lambda *names: [{"id": str(n), "displayName": x} for n, x in enumerate(names)]
+        for typed, found, want in (("columbus", ("Columbus, Ohio Metropolitan Area", "Columbus, Ohio, United States", "Columbus, Georgia, United States"), 1),
+                                   ("san francisco", ("San Francisco Bay Area", "San Francisco, California, United States"), 1),
+                                   ("london", ("London Area, United Kingdom", "London, Canada Metropolitan Area", "London, Ontario, Canada"), 0),
+                                   ("bay area", ("San Francisco Bay Area", "Greater Tampa Bay Area"), 0)):
+            web = web_with([]).add("typeaheadType=GEO", hits(*found))
+            self.assertEqual(lj.LinkedIn(client(web)).place(typed)["name"], found[want])
+
+    def test_people_write_the_state_in_short(self):       # LinkedIn has nothing for "Houston, TX", and Nyack for "New York, NY"
+        hits = lambda *names: [{"id": str(n), "displayName": x} for n, x in enumerate(names)]
+        york = ("New York, United States", "New York, New York, United States", "New York City Metropolitan Area")
+        for typed, short, written, long, want in (
+                ("Houston, TX", (), "Houston%2C+Texas", ("Houston, Texas, United States", "South Houston, Texas, United States"), 0),
+                ("austin tx", (), "austin%2C+Texas", ("Austin, Texas Metropolitan Area", "Austin, Texas, United States"), 1),
+                ("New York, NY", ("Nyack, New York, United States",), "New+York%2C+New+York", york, 1),
+                ("St. Louis, MO", (), "St.+Louis%2C+Missouri", ("St. Louis County, Missouri, United States", "St Louis, Missouri, United States"), 1),
+                ("London UK", (), "London%2C+United+Kingdom", ("London Area, United Kingdom", "Greater London, England, United Kingdom"), 0),
+                ("Washington, DC, USA", ("Washington DC-Baltimore Area",), "Washington%2C+District+of+Columbia%2C+United+States", ("Washington, District of Columbia, United States",), 0)):
+            with self.subTest(typed):
+                web = web_with([], hits(*short)).add(f"query={written}&", hits(*long))
+                self.assertEqual(lj.LinkedIn(client(web)).place(typed)["name"], long[want])
+        self.assertEqual(lj.LinkedIn(client(web_with([], hits(*york)))).place("new york")["name"], york[1])          # the city, not the state
+        web = web_with([]).add("query=Chicago%2C+IL", hits("Chicago, Illinois, United States"))
+        self.assertEqual((lj.LinkedIn(client(web)).place("Chicago, IL")["name"], len(web.asked)), ("Chicago, Illinois, United States", 1))        # known as it is: asked once
+        self.assertIsNone(lj.LinkedIn(client(web_with([], []))).place("Amsterdam, NL"))          # not Newfoundland
+        self.assertFalse(lj.LinkedIn(client(web_with([], []).add("query=Houston%2C+Texas", "", 500))).place("Houston, TX"))
+        for name in ("Novi Sad", "Rio de Janeiro", "Leeds, England, United Kingdom", "Portland, Maine"):
+            self.assertEqual(lj.full_place(name), name)
+
     def test_wrong_place_is_noticed_when_the_lookup_is_down(self):
         web = web_with([card(n, location="Boston, MA") for n in range(6)]).add("typeaheadType=GEO", "", 500)
         self.assertIn("None of these jobs is in", lj.LinkedIn(client(web)).search("x", "Chicago, IL")["warning"])

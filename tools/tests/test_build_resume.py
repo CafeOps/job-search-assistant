@@ -1,3 +1,5 @@
+import datetime as dt
+import json
 import subprocess
 import sys
 import tempfile
@@ -8,6 +10,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import build_resume  # noqa: E402
+import compare  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "john-smith" / "resume.md"
 
@@ -21,7 +24,7 @@ class BuildResume(unittest.TestCase):
         self.assertEqual(titles[:3], ["Summary", "Skills", "Experience"])
         kinds = [k for k, _, _ in d["sections"][2]["items"]]
         self.assertEqual(kinds.count("role"), 2)
-        self.assertEqual(kinds.count("bullet"), 10)
+        self.assertEqual(kinds.count("bullet"), 11)
 
     def test_build_docx_named_and_archived(self):
         try:
@@ -58,16 +61,16 @@ class BuildResume(unittest.TestCase):
 
     def test_numbers_have_to_be_the_locked_ones(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
-        good = ["Saved 6.5 planning hours per week on the schedule of 14 staff.", "Reminders, with an estimated 31% drop in missed appointments.",
+        good = ["Cut the planning from 8 hours to 1.5 a week for 14 staff.", "Recall letters by mail merge, saving an estimated 4 hours a week.",
                 "Cut manual steps from 12 to 3."]
         self.assertEqual(build_resume.check_numbers(good, numbers), [])
         for line, words in (("Planned shifts for 2027 staff.", "2027 in"), ("Saved $8,400 on supplies.", "interviews only"),
-                            ("Reminders, with a 31% drop in missed appointments.", "is an estimate"), ("Led 20 teams.", "20 in")):
+                            ("Recall letters by mail merge, saving 4 hours a week.", "is an estimate"), ("Led 20 teams.", "20 in")):
             with self.subTest(line):
                 self.assertIn(words, "; ".join(build_resume.check_numbers([line], numbers)))
         unconfirmed = numbers.replace("| 2027-01-17 | 2027-01-20 |", "| no | |", 1)
-        self.assertIn("not confirmed", build_resume.check_numbers(good[:1], unconfirmed)[0])
-        self.assertIn("not confirmed", build_resume.check_numbers(good[:1], unconfirmed.replace("| no | |", "| pending | |"))[0])
+        for state in ("no", "pending"):
+            self.assertIn("not confirmed", build_resume.check_numbers(["Planning takes 1.5 hours a week."], unconfirmed.replace("| no | |", f"| {state} | |"))[0])
 
     def test_text_that_got_lost_in_the_pdf_is_noticed(self):
         doc = build_resume.parse(SAMPLE.read_text(encoding="utf-8"))
@@ -77,47 +80,117 @@ class BuildResume(unittest.TestCase):
         phone = doc["contact"].split("|")[1].strip()
         self.assertEqual(build_resume.missing_text(doc, everything.replace(phone, "")), [phone])
 
-    def test_the_live_resume_changes_only_when_the_user_approves(self):
+    def run_builder(self, folder, *more, pages=1, code=0):
+        """main() with a pretended Word: the built files hold "new". -> what it printed"""
         def pretend_pdf(docx_path, pdf_path):
             pdf_path.write_bytes(b"new")
             return dict(ok=True, pages=pages, how="test", wraps=[])
-        for pages in (2, 1):
-            with self.subTest(pages=pages), tempfile.TemporaryDirectory() as t:
-                live = Path(t) / "resume" / "live"
-                live.mkdir(parents=True)
-                (live / "John_Smith_Resume.pdf").write_bytes(b"approved")
-                fakes = dict(build_docx=lambda doc, path, *a: Path(path).write_bytes(b"new"), make_pdf=pretend_pdf, pdf_text=lambda p: (None, None),
-                             render_pages=lambda *a, **k: [])
-                with mock.patch.multiple(build_resume, **fakes), mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": t}), \
-                        mock.patch.object(sys, "argv", ["x", str(SAMPLE)]), self.assertRaises(SystemExit) as done:
-                    build_resume.main()
-                self.assertEqual(done.exception.code, int(pages == 2))
-                self.assertEqual((live / "John_Smith_Resume.pdf").read_bytes(), b"approved")
-                with mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": t}), mock.patch.object(sys, "argv", ["x", str(SAMPLE), "--publish"]):
-                    if pages == 2:
-                        with self.assertRaises(SystemExit):         # it failed the checks
-                            build_resume.main()
-                    else:
-                        build_resume.main()
-                self.assertEqual((live / "John_Smith_Resume.pdf").read_bytes(), b"approved" if pages == 2 else b"new")
-
-    def test_a_word_file_nobody_has_seen_as_a_page_is_not_published(self):
-        with tempfile.TemporaryDirectory() as t:
-            live, draft = Path(t) / "resume" / "live", Path(t) / "resume" / "draft"
-            live.mkdir(parents=True)
-            draft.mkdir()
-            (live / "John_Smith_Resume.pdf").write_bytes(b"approved")
-            (draft / "John_Smith_Resume.docx").write_bytes(b"unchecked")
-            with mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": t}), mock.patch.object(sys, "argv", ["x", str(SAMPLE), "--publish"]), self.assertRaises(SystemExit):
+        fakes = dict(build_docx=lambda doc, path, *a: Path(path).write_bytes(b"new"), make_pdf=pretend_pdf, pdf_text=lambda p: (None, None), render_pages=lambda *a, **k: [])
+        with mock.patch.multiple(build_resume, **fakes), mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": str(folder)}), \
+                mock.patch.object(sys, "argv", ["x", str(SAMPLE), *more]), mock.patch("builtins.print") as said:
+            try:
                 build_resume.main()
-            self.assertEqual([f.name for f in live.iterdir()], ["John_Smith_Resume.pdf"])
+                got = 0
+            except SystemExit as e:
+                got = e.code
+        text = " ".join(str(c.args[0]) for c in said.call_args_list if c.args)
+        self.assertEqual(got, code, text)
+        return text
 
-    def test_an_honest_short_resume_with_years_only_passes(self):
-        doc = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Stylist | 2013 to Present\n- Cut and colour\n### Junior | 2010 to 2013\n- Washed hair\n")
+    def compared(self, folder, **more):
+        (Path(folder) / "resume" / "comparison.json").write_text(json.dumps({"file": "John_Smith_Resume", "lines": compare.wording(SAMPLE), "passed": True, **more}), encoding="utf-8")
+
+    def test_the_live_resume_changes_only_when_the_user_approves(self):
+        with tempfile.TemporaryDirectory() as t:
+            live, draft = Path(t) / "resume" / "live" / "John_Smith_Resume.pdf", Path(t) / "resume" / "draft"
+            live.parent.mkdir(parents=True)
+            draft.mkdir()
+            live.write_bytes(b"approved")
+            (draft / "John_Smith_Resume.original.docx").write_bytes(b"the user's own")
+            self.run_builder(t, pages=2, code=1)
+            self.assertIn("does not pass the checks", self.run_builder(t, "--publish", code=1))
+            self.run_builder(t)
+            self.assertIn("not compared with an example", self.run_builder(t, "--publish", code=1))
+            (Path(t) / "DECISIONS.md").write_text(f'{dt.date.today()} | finished as it is, the user wants to stop: "ok enough" | revisit when: a new job', encoding="utf-8")
+            self.run_builder(t, "--publish", code=1)         # the user can end the questions, but not skip the critic
+            self.assertEqual(live.read_bytes(), b"approved")
+            self.compared(t, passed=False)
+            self.run_builder(t, "--publish")
+            self.assertEqual(live.read_bytes(), b"new")
+            self.assertEqual([f.name for f in draft.iterdir()], ["John_Smith_Resume.original.docx"])
+
+    def test_only_what_was_checked_is_published(self):
+        with tempfile.TemporaryDirectory() as t:
+            draft = Path(t) / "resume" / "draft"
+            self.run_builder(t)
+            self.compared(t)
+            (draft / "John_Smith_Resume.docx").write_bytes(b"changed by hand")
+            self.assertIn("changed after the last build", self.run_builder(t, "--publish", code=1))
+            self.run_builder(t)
+            now = build_resume.read_profile(SAMPLE.parent)
+            with mock.patch.object(build_resume, "read_profile", lambda folder: {**now, "banned": ["insurance"]}):        # a word that the user banned after the build
+                self.assertIn("Banned words: insurance", self.run_builder(t, "--publish", code=1))
+            (draft / "John_Smith_Resume.check").write_text("", encoding="utf-8")          # the computer stopped in the middle
+            self.assertIn("build again", self.run_builder(t, "--publish", code=1))
+            self.assertEqual([f.name for f in draft.iterdir() if f.suffix == ".new"], [])
+            self.run_builder(t, "--no-pdf")          # not a way around the checks
+            self.assertIn("needs a PDF", self.run_builder(t, "--publish", code=1))
+            (draft / "John_Smith_Resume.pdf").write_bytes(b"saved by hand")
+            with mock.patch.object(build_resume, "gate", lambda *a: [("Page count", "FAIL", "2")]):
+                self.assertIn("Page count: 2", self.run_builder(t, "--publish", code=1))
+            with mock.patch.object(build_resume, "gate", lambda *a: []):
+                self.run_builder(t, "--publish")
+            self.run_builder(t, "--out", str(Path(t) / "resume" / "live"), code=1)
+            self.run_builder(t, "--spacing", "wide", code=1)
+
+    def test_a_resume_that_is_open_in_word(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.run_builder(t)
+            kept = {f: f.read_bytes() for f in (Path(t) / "resume" / "draft").iterdir()}
+
+            def locked(file, mode="r", *a, **k):
+                if str(file).endswith(".pdf") and mode == "ab":
+                    raise PermissionError(13, "in use", str(file))
+                return open(file, mode, *a, **k)
+            with mock.patch.object(build_resume, "open", locked, create=True):
+                self.assertIn("John_Smith_Resume.pdf is open in another program", self.run_builder(t, code=1))
+            self.assertEqual({f: f.read_bytes() for f in kept}, kept)
+
+    def test_an_honest_short_resume_needs_the_users_word(self):
+        doc = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Stylist | 2013 to Present\n- Cut and colour\n- Swept the floor\n### Junior | 2010 to 2013\n- Washed hair\n")
         prof = build_resume.read_profile(None)
-        text = "Ana Lopez Bristol ana@example.com Ten years of experience. EXPERIENCE Stylist 2013 to Present Cut and colour Junior 2010 to 2013 Washed hair"
-        rows = {name: status for name, status, _ in build_resume.gate(doc, prof, {"pages": 1, "wraps": []}, text, 0.58, 1)}
-        self.assertEqual((rows["Page fill"], rows["One date format"], rows["ATS text order"]), ("LOOK", "PASS", "PASS"))
+        text = "Ana Lopez Bristol ana@example.com Ten years of experience. EXPERIENCE Stylist 2013 to Present Cut and colour Swept the floor Junior 2010 to 2013 Washed hair"
+        check = lambda fill, pages=1, **more: {name: status for name, status, _ in build_resume.gate(doc, prof, {"pages": pages, "wraps": []}, text, fill, 1, **more)}
+        rows = check(0.58)
+        self.assertEqual((rows["Page fill"], rows["Short bullets"], rows["One date format"], rows["ATS text order"]), ("FAIL", "FAIL", "PASS", "PASS"))
+        self.assertEqual([check(x)["Page fill"] for x in (0.84, 0.85, 0.94)], ["FAIL", "PASS", "PASS"])
+        rows = check(0.58, short_ok=True)
+        self.assertEqual((rows["Page fill"], rows["Short bullets"], rows["Page count"]), ("SHORT", "SHORT", "PASS"))
+        self.assertEqual(check(0.9, pages=2, short_ok=True)["Page count"], "FAIL")
+        with tempfile.TemporaryDirectory() as t:
+            agreed = lambda line, day=dt.date(2027, 2, 8): (Path(t) / "DECISIONS.md").write_text(line, encoding="utf-8") and build_resume.user_is_done([Path(t)], day)
+            self.assertTrue(agreed('2027-02-01 | finished as it is, nothing more to add after the tick list: "that is all I did" | revisit when: a new job'))
+            self.assertTrue(agreed('2027-02-01 | finished as it is, the user wants to stop: "ok enough" | revisit when: a new job'))
+            self.assertFalse(agreed('2027-02-01 | finished as it is, the user wants to stop: "ok enough" | revisit when: a new job', dt.date(2028, 2, 9)))       # a year later there is more
+            self.assertFalse(agreed('2027-02-01 | finished as it is: "no awards" | revisit when: a new job'))       # an answer to something else
+            self.assertFalse(agreed("2027-02-01 | finished as it is, nothing more to add after the tick list | revisit when: a new job"))       # not the user's words
+            self.assertTrue(agreed('| 2027-02-08 | finished as it is, the user said to save it like this: "looks good, save it" | a new job |'))         # a table row
+            for wrong in ('2027-02-10 | finished as it is, the user wants to stop: "ok" |', '2027-99-99 | finished as it is, the user wants to stop: "ok" |', build_resume.FINISHED.replace("YYYY-MM-DD", "2027-02-01")):
+                self.assertFalse(agreed(wrong), wrong)
+            (Path(t) / "DECISIONS.md").unlink()
+            (Path(t) / "resume.md").write_text(f"# Ana Lopez\nBristol\n\n## Experience\n### Stylist | {dt.date.today().year} to Present\n- Cut hair\n", encoding="utf-8")
+            with mock.patch.object(sys, "argv", ["x", str(Path(t) / "resume.md"), "--out", str(Path(t) / "o"), "--allow-short"]), mock.patch("builtins.print") as said, self.assertRaises(SystemExit):
+                build_resume.main()
+            self.assertIn("Ask the tick list first", str(said.call_args))
+
+    def test_a_long_line_and_a_lonely_word_fail(self):
+        one = "word"
+        while len(build_resume.broken(one, build_resume.line_room() + build_resume.INDENT)) == 1:
+            one += " word"
+        doc = build_resume.parse(f"# Ana Lopez\nBristol\n\n## Summary\n{one}\n\n## Experience\n### Stylist | 2013 to Present\n- " + "Cut and coloured hair for many people " * 4 + "\n")
+        rows = {name: note for name, status, note in build_resume.gate(doc, build_resume.read_profile(None), {"pages": 1, "wraps": None}, None, 0.9, 1) if status == "FAIL"}
+        self.assertEqual(set(rows), {"Wrapped bullets", "Lonely words"})
+        self.assertIn("too long", rows["Wrapped bullets"])
 
     def test_numbers_that_are_part_of_a_name(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
@@ -125,8 +198,58 @@ class BuildResume(unittest.TestCase):
             self.assertEqual(build_resume.check_numbers([line], numbers), [], line)
         for line in ("Administered 401(k) plans.", "Checked 1099 forms.", "Passed the 2025 safety audit."):
             self.assertEqual(build_resume.check_numbers([line], numbers), [], line)
-        for line in ("Managed 37 people.", "Cut Costs by 35%.", "Ran 8 sites.", "Packed 1099 orders."):
+        for line in ("Managed 37 people.", "Cut Costs by 35%.", "Ran 7 sites.", "Packed 1099 orders."):
             self.assertEqual(len(build_resume.check_numbers([line], numbers)), 1, line)
+
+    def test_the_example_is_strong_and_a_thin_resume_is_not(self):
+        strong = build_resume.parse(SAMPLE.read_text(encoding="utf-8"))
+        self.assertEqual((build_resume.weak_spots(strong), build_resume.short_lines(strong), build_resume.long_lines(strong), build_resume.lonely_words(strong)), ([], [], [], []))
+        self.assertTrue(any(pages == 1 and 0.85 <= fill <= 0.96 for pages, fill in (build_resume.estimate(strong, tier) for tier in build_resume.TIERS)))
+        thin = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Cashier | 2019 to Present\n**Corner Shop** | Bristol\n"
+                                  "- Helped customers\n- Cleaned the shop\n- Served about 300 customers a shift on the till and settled refunds and complaints without calling a manager\n")
+        found = dict(build_resume.weak_spots(thin))
+        self.assertEqual(set(found), {"Weak verbs", "Newest job", "Proof"})
+        self.assertEqual(build_resume.short_lines(thin), [])          # two short ones are fine, a third is not
+        thin["sections"][0]["items"].append(("bullet", "Locked up", ""))
+        self.assertEqual([x.split(" fills")[0] for x in build_resume.short_lines(thin)], ["'Helped customers'", "'Cleaned the shop'", "'Locked up'"])
+        self.assertLess(max(fill for pages, fill in (build_resume.estimate(thin, tier) for tier in build_resume.TIERS)), 0.85)      # no layout hides it
+
+    def test_one_long_line_does_not_shrink_the_page(self):
+        lines = "".join(f"- Served about {n}00 customers a shift on the till and settled refunds and complaints without a manager\n" for n in range(1, 6))
+        doc = build_resume.parse("# Ana Lopez\nBristol\n\n## Experience\n### Cashier | 2019 to Present\n" + lines + "- Served about 300 customers a shift on the till and settled every single refund and every complaint without the shop manager\n")
+        self.assertTrue(build_resume.long_lines(doc, "roomy") and not build_resume.long_lines(doc, "compact"))
+        best = max(build_resume.TIERS, key=lambda t: build_resume.worth(doc, *build_resume.estimate(doc, t), t))
+        self.assertIn(best, ("airy", "large", "relaxed"))
+
+    def test_the_width_of_a_line(self):         # measured with the real font: 6.272 inches at 11 pt
+        text = "Moved the weekly schedule of 14 staff from paper to Excel, which saves 6.5 planning hours per week."
+        self.assertAlmostEqual(build_resume.inches(text, 11), 6.272, delta=0.05)
+        self.assertEqual(build_resume.broken("one two three four", build_resume.inches("one two three")), ["one two three", "four"])
+
+    def test_a_letter_in_the_look_of_the_resume(self):
+        try:
+            import docx
+        except ImportError:
+            self.skipTest("python-docx not installed")
+        with tempfile.TemporaryDirectory() as t:
+            text, resume = Path(t) / "cover-letters" / "northwind.md", Path(t) / "resume" / "resume.md"
+            text.parent.mkdir()
+            resume.parent.mkdir()
+            resume.write_text(SAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+            text.write_text("Dear Hiring Manager,\n\nI plan the week for 14 people.\nI am passionate about [company].\n\nKind regards,\n\nJohn Smith\n", encoding="utf-8")
+            with mock.patch.object(build_resume, "make_pdf", lambda docx, pdf: {"ok": True, "pages": 1}), mock.patch.object(build_resume, "render_pages", lambda *a: []), \
+                    mock.patch("builtins.print") as said:
+                build_resume.letter(text)
+            page = [p.text for p in docx.Document(str(text.parent / "John_Smith_Cover_Letter_northwind.docx")).paragraphs]
+            self.assertEqual((page[0], page[2], page[-1]), ("John Smith", "Dear Hiring Manager,", "John Smith"))
+            self.assertIn("@", page[1])
+            self.assertIn("To take out: passionate, [company]", str(said.call_args_list))
+
+    def test_a_plain_year_is_not_a_figure(self):
+        numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
+        for line in ("Built a schedule for the clinics (2025).", "Safety course, 2023.", "Renewed March 2025.", "Led it in summer 2024.", "Led it from 2019 to 2022.", "Had no team before 2022."):
+            self.assertEqual(build_resume.check_numbers([line], numbers), [], line)
+        self.assertTrue(build_resume.check_numbers(["Served 2025 people."], numbers))
 
     def test_dates(self):
         for good in ("Mar 2023 to present", "Paused", "Expected May 2027", "March 2023 to Present", "Sep 2019 to Aug 2021", "2013 to 2016", "2020"):

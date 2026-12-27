@@ -18,7 +18,7 @@ An outreach note usually does more (`../08-outreach.md`).
 
 ## The shape
 
-250 to 350 words, one page.
+250 to 350 words, one page. Before you write, open the closest of the two letters in `../../examples/benchmarks/README.md`: that is the bar.
 
 1. **Opening**, two or three sentences: the job (title and req number), who they are (the one-liner), the
    one reason they fit. Never "I am writing to apply" or "I was excited to see".
@@ -48,12 +48,12 @@ whole letter against the posting each time anyway.
 
 - Text: `<data>/cover-letters/<company>-<req>.md`.
 - A form's text box: plain text, no formatting. Check the character limit, paste, then re-read the breaks.
-- An upload: the same font and contact line as the resume, one page, saved as
-  `First_Last_Cover_Letter_<Company>.pdf`. Use the font and size of the built resume (note them in
-  RESUME-RULES.md). The kit has no letter builder: write the .docx with python-docx from a short script kept
-  in `<data>/`, make the PDF and page check with `tools/check_render.ps1` or `tools/check_render.sh`, and
-  look at the page as you do for the resume. If that isn't possible on this computer, give the user the
-  text to paste into their word processor and check the PDF they export.
+- An upload: `<python> tools/build_resume.py --letter <data>/cover-letters/<company>-<req>.md` makes the Word file and the PDF in
+  the look of the resume, checks length and banned words, and renders the page. Look at it. No Python packages? Give the user the text
+  to paste into their word processor.
+- **Compare it before the user sees it as finished:** `<python> tools/compare.py --with office --letter <the same file>` (`new-field` when the letter
+  explains a change). A blind critic scores it next to a proven letter, as for the resume (`../03-resume-rules.md`, step 5), until it holds up or the
+  user says it is good. Never copy a sentence or a fact from the example.
 - The user approves the exact text. Record the letter in the application's handoff and in PIPELINE.md.
 
 ## Short answers on forms

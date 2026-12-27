@@ -2,16 +2,19 @@
 
 Usage:
   <python> tools/build_resume.py <data>/resume/resume.md
-  options: --pages 2 (allowed pages, default 1)   --spacing compact|normal|roomy|relaxed|airy (force a layout)
+  options: --pages 2 (allowed pages, default 1)   --spacing compact|normal|roomy|relaxed|airy|large|loose|open|wide (force a layout)
            --suffix Healthcare (variant name)       --profile <folder> (where RESUME-RULES, VOICE, NUMBERS live)
            --out <folder> (write elsewhere, for samples and tests)   --no-pdf (Word file only, no gate)
            --paper a4|letter (default: the "Paper:" line in RESUME-RULES.md, else letter, for the US and Canada)
-           --publish (the user has approved the draft: it becomes the live resume)
+           --publish (the user has approved the draft: it becomes the live resume. Refused while a check fails)
+           --allow-short (a thin page or short lines may pass, only after the user said there is nothing more to tell: docs/03)
+  <python> tools/build_resume.py --letter <data>/cover-letters/<company>.md     a one-page letter that matches the resume. The file holds
+           only the letter's text, with an empty line between paragraphs. Name and contact line come from resume.md.
 
 What it does:
   1. Builds First_Last_Resume.docx: one column, Calibri, real Title, Heading and bullet styles, contact details
      in the page body, no tables, text boxes, images, headers or footers. That is what ATS software reads best.
-  2. Makes the PDF (Word on Windows, LibreOffice on Mac/Linux) in five layouts, compact to airy, and keeps the
+  2. Makes the PDF (Word on Windows, LibreOffice on Mac/Linux) in the likeliest of six layouts and keeps the
      one that fills the page best without going past the allowed page count.
   3. Puts the result in <data>/resume/draft/ and runs the QUALITY GATE on it. <data>/resume/live/ is what the user approved, so it only
      changes with --publish. Then the previous files go to <data>/resume/history/NN_YYYY-MM-DD/. Nothing is deleted.
@@ -22,7 +25,12 @@ What it does:
 Needs python-docx. Better with pypdf (text check) and pypdfium2 + pillow (page images). pdftoppm also works.
 The resume.md format is shown in examples/john-smith/resume.md.
 """
+import contextlib
 import datetime as dt
+import hashlib
+import importlib.util
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -33,23 +41,96 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths  # noqa: E402
 
 FONT = "Calibri"
 ACCENT = (0x1F, 0x3A, 0x5F)
-TIERS = {  # tightest first. Sizes in pt, margins in inches.
-    "compact": dict(body=10.5, after=1, section=8, role=4, lr=0.6, tb=0.5, line=1.0),
-    "normal": dict(body=11, after=1.5, section=10, role=6, lr=0.7, tb=0.6, line=1.0),
-    "roomy": dict(body=11, after=3, section=14, role=9, lr=0.75, tb=0.7, line=1.07),
-    "relaxed": dict(body=11, after=4, section=16, role=10, lr=0.75, tb=0.7, line=1.12),
-    "airy": dict(body=11.5, after=4, section=17, role=11, lr=0.8, tb=0.75, line=1.12),
+TIERS = {  # tightest first. A solid page lands between 85 and 96% in one of them. A thin one doesn't, and that is on purpose.
+    "compact": dict(body=10, after=0.5, section=7, role=4, lr=0.6, tb=0.5, line=1.0),
+    "normal": dict(body=10.5, after=1.5, section=10, role=6, lr=0.6, tb=0.55, line=1.03),
+    "roomy": dict(body=10.5, after=2.5, section=14, role=8, lr=0.6, tb=0.65, line=1.08),
+    "relaxed": dict(body=10.5, after=3.5, section=17, role=10, lr=0.6, tb=0.75, line=1.13),
+    "airy": dict(body=10.5, after=4.5, section=20, role=12, lr=0.6, tb=0.8, line=1.17),
+    "large": dict(body=11, after=4, section=18, role=11, lr=0.6, tb=0.75, line=1.13),
 }
+OPEN = {  # only with --allow-short: every true fact is on the page, and it should still look finished
+    "loose": dict(body=10.5, after=5.8, section=23, role=14, lr=0.6, tb=0.85, line=1.23),
+    "open": dict(body=10.5, after=7, section=26, role=17, lr=0.6, tb=0.95, line=1.3),
+    "wide": dict(body=11.5, after=8, section=29, role=19, lr=0.6, tb=1, line=1.35),
+}
+LAYOUTS = {**TIERS, **OPEN}
+FULL, TOO_FULL, LINE = 0.85, 0.96, 0.75      # how much of the last page, and of each line, has to be used
+INDENT = 0.2
+# How wide each letter of the font is, in 1/2048 of its size. So a script can tell how much of a line a bullet fills, without Word.
+_WIDTHS = {452: "'", 463: " ", 470: "il", 490: "j", 511: ",\u2019", 516: "I", 517: ".", 548: ":;", 621: "()", 625: "f", 627: "-", 653: "J", 667: "!", 686: "t", 714: "r", 791: "/\\", 801: "s", 809: "z",
+           821: '"', 861: "L", 866: "c\u00e7", 887: "x", 925: "v", 927: "y", 931: "k", 941: "FS", 943: "|", 949: "?", 959: "Z", 964: "g", 981: "a\u00e4", 998: "TY", 1000: "E", 1019: "e\u00e8\u00e9",
+           1020: "#*+<=>~", 1038: "$0123456789\u00a3\u20ac", 1058: "P", 1063: "X", 1064: "K", 1076: "bdhnpqu\u00fc\u00f1", 1080: "o\u00f6", 1092: "C", 1112: "R", 1114: "B", 1162: "V", 1185: "A", 1260: "D",
+           1276: "H", 1292: "G", 1314: "U", 1322: "N", 1356: "O", 1378: "Q", 1397: "&", 1464: "%w", 1636: "m", 1751: "M", 1822: "W", 1831: "@"}
+WIDTH = {c: w for w, letters in _WIDTHS.items() for c in letters}
 DEFAULT_BANNED = ["leveraged", "spearheaded", "streamlined", "seamless", "seamlessly", "synergy", "orchestrated",
                   "passionate", "dynamic", "results-driven", "go-getter", "in order to", "it is worth noting",
-                  "responsible for", "helped to", "utilized", "cutting-edge", "best-in-class", "proven track record"]
+                  "responsible for", "helped to", "utilized", "cutting-edge", "best-in-class", "proven track record",
+                  # words that fill a line and say nothing
+                  "ensuring", "in a timely manner", "as needed", "on a daily basis", "a wide range of", "a variety of", "fast-paced", "successfully", "effectively",
+                  "efficiently", "high-quality", "detail-oriented", "hardworking", "hard-working", "team player"]
 MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
          r" \d{4}")
 DATE_RE = re.compile(rf"^(({MONTH}|\d{{4}}) to ({MONTH}|\d{{4}}|Present)|(?:Expected )?(?:{MONTH}|\d{{4}})|In progress|Paused)$", re.I)
 PAPER = {"letter": (8.5, 11), "a4": (8.27, 11.69)}       # inches
+
+
+def inches(text, size=10.5):
+    """The printed width of a text."""
+    return sum(WIDTH.get(c, 1040) for c in text) / 2048 * size / 72
+
+
+def broken(text, room, size=10.5):
+    """The text as the page breaks it into lines."""
+    lines = [""]
+    for word in text.split():
+        if lines[-1] and inches(f"{lines[-1]} {word}", size) > room:
+            lines.append("")
+        lines[-1] = f"{lines[-1]} {word}".strip()
+    return lines
+
+
+def line_room(paper="letter", tier="normal"):
+    return PAPER[paper][0] - 2 * LAYOUTS[tier]["lr"] - INDENT
+
+
+def skill_column(labels, size):
+    """Where the tools start, so that "Software:" and its tools line up. 0 when a label is too long for that."""
+    widest = max((inches(x, size) * 1.05 for x in labels), default=9)
+    return widest + 0.15 if widest < 1.9 else 0
+
+
+def one_line_job(title, where, dates, room, size):
+    return inches(f"{title}, {where}", size) * 1.03 + inches(dates, size) + 0.25 < room
+
+
+def estimate(doc, tier, paper="letter"):
+    """-> (pages, share of the last page that is used), worked out from the letter widths. Within about 3% of the real page."""
+    t = LAYOUTS[tier]
+    size, room, row, y = t["body"], PAPER[paper][0] - 2 * t["lr"], t["body"] * 1.2207 * t["line"], 22 * 1.2207
+    y += (1 + 11.5 * 1.2207 * t["line"] if doc["headline"] else 0) + (2 + 10 * 1.2207 * t["line"] if doc["contact"] else 0)
+    for s in doc["sections"]:
+        y += t["section"] + size * 1.2207 + 4
+        jobs, last, items = any(k == "role" for k, _, _ in s["items"]), "", list(s["items"])
+        column = skill_column([a for k, a, _ in items if k == "labelled"], size) if not jobs else 0
+        while items:
+            kind, a, b = items.pop(0)
+            if kind == "role":
+                _, firm, place = items.pop(0) if items and items[0][0] == "org" else ("", "", "")
+                where = ", ".join(x for x in (firm, place) if x)
+                y += (t["role"] if last and last != "role" else 0) + row * (2 if where and not one_line_job(a, where, b, room, size) else 1) + t["after"]
+            elif kind == "labelled" and not jobs:
+                y += row * len(broken(b, room - (column or INDENT), size)) + t["after"]
+            else:
+                y += row * len(broken(f"{a} {b}".strip(), room - (INDENT if kind in ("bullet", "labelled") else 0), size)) + t["after"]
+            last = kind
+    space, high = (PAPER[paper][1] - 2 * t["tb"]) * 72, PAPER[paper][1] * 72
+    pages = max(1, -(-int(y - t["after"]) // int(space)))
+    return pages, (y - t["after"] - (pages - 1) * space + t["tb"] * 72) / high
 
 
 def die(msg):
@@ -99,27 +180,29 @@ def parse(md):
 def build_docx(doc, path, tier="normal", created=None, paper="letter"):
     try:
         import docx
-        from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+        from docx.enum.text import WD_TAB_ALIGNMENT
         from docx.oxml import OxmlElement
         from docx.oxml.ns import qn
         from docx.shared import Inches, Pt, RGBColor
     except ImportError:
         die("python-docx is not installed. Ask the user, then run: <python> -m pip install python-docx")
-    t, navy = TIERS[tier], RGBColor(*ACCENT)
+    t, navy, gray = LAYOUTS[tier], RGBColor(*ACCENT), RGBColor(0x40, 0x40, 0x40)
     d = docx.Document()
     s = d.sections[0]
     s.page_width, s.page_height = (Inches(x) for x in PAPER[paper])
     s.left_margin = s.right_margin = Inches(t["lr"])
     s.top_margin = s.bottom_margin = Inches(t["tb"])
-    width = s.page_width - s.left_margin - s.right_margin
+    room = PAPER[paper][0] - 2 * t["lr"]
 
     for sname in ("Normal", "List Bullet"):
         st = d.styles[sname]
         st.font.name, st.font.size = FONT, Pt(t["body"])
         st.paragraph_format.space_before = st.paragraph_format.space_after = Pt(0)
         st.paragraph_format.line_spacing = t["line"]
+        for tight in st.element.get_or_add_pPr().findall(qn("w:contextualSpacing")):       # "no space between bullets", whatever the space is set to
+            tight.getparent().remove(tight)
     d.styles["Normal"].element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
-    for sname, size in (("Title", 20), ("Heading 1", t["body"] + 0.5)):  # real structure, plain look
+    for sname, size in (("Title", 22), ("Heading 1", t["body"])):  # real structure, plain look
         st = d.styles[sname]
         rpr, ppr = st.element.get_or_add_rPr(), st.element.get_or_add_pPr()
         for old in rpr.findall(qn("w:rFonts")) + ppr.findall(qn("w:pBdr")):
@@ -128,59 +211,81 @@ def build_docx(doc, path, tier="normal", created=None, paper="letter"):
         st.paragraph_format.space_before = st.paragraph_format.space_after = Pt(0)
         st.paragraph_format.line_spacing = 1.0
 
-    def para(before=0, after=0, align=None, style=None):
+    def para(before=0, after=0, style=None):
         p = d.add_paragraph(style=style)
         p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(before), Pt(after)
-        if align is not None:
-            p.alignment = align
         return p
 
-    def run(p, text, bold=False, italic=False, size=None, color=None):
+    def run(p, text, bold=False, size=None, color=None, spaced=0):
         r = p.add_run(text)
-        r.bold, r.italic = bold, italic
+        r.bold = bold
         if size:
             r.font.size = Pt(size)
-        if color:
+        if color is not None:
             r.font.color.rgb = color
+        if spaced:
+            gap = OxmlElement("w:spacing")
+            gap.set(qn("w:val"), str(spaced))
+            r._r.get_or_add_rPr().append(gap)
 
-    def two_sides(left, right, bold=False, italic=False, before=0):
-        p = para(before=before)
-        p.paragraph_format.tab_stops.add_tab_stop(width, WD_TAB_ALIGNMENT.RIGHT)
+    def job(title, dates, employer="", place="", before=0):
+        """Title, employer and place on the left, dates on the right. Two lines only when one is too short."""
+        where = ", ".join(x for x in (employer, place) if x)
+        one = one_line_job(title, where, dates, room, t["body"])
+        p = para(before=before, after=0 if where and not one else t["after"])
+        p.paragraph_format.tab_stops.add_tab_stop(Inches(room), WD_TAB_ALIGNMENT.RIGHT)
         p.paragraph_format.keep_with_next = True
-        run(p, left, bold=bold, italic=italic)
-        if right:
-            run(p, "\t" + right, italic=italic)
+        run(p, title, bold=True)
+        if where and one:
+            run(p, f", {where}")
+        if dates:
+            run(p, f"\t{dates}", color=gray)
+        if where and not one:
+            p = para(after=t["after"])
+            p.paragraph_format.keep_with_next = True
+            run(p, where, color=gray)
 
-    run(para(align=WD_ALIGN_PARAGRAPH.CENTER, style="Title"), doc["name"], bold=True, size=20, color=navy)
-    if doc["contact"]:
-        run(para(before=2, align=WD_ALIGN_PARAGRAPH.CENTER), doc["contact"], size=10)
+    run(para(style="Title"), doc["name"], bold=True, size=22, color=navy)
     if doc["headline"]:
-        run(para(before=4, align=WD_ALIGN_PARAGRAPH.CENTER), doc["headline"], bold=True, color=navy)
+        run(para(before=1), doc["headline"], bold=True, size=11.5, color=gray)
+    if doc["contact"]:
+        run(para(before=2), doc["contact"], size=10, color=gray)
     for sec in doc["sections"]:
         h = para(before=t["section"], after=3, style="Heading 1")
         h.paragraph_format.keep_with_next = True
-        run(h, sec["title"].upper(), bold=True, color=navy)
+        run(h, sec["title"].upper(), bold=True, color=navy, spaced=12)
         bdr, b = OxmlElement("w:pBdr"), OxmlElement("w:bottom")
-        for k, v in (("w:val", "single"), ("w:sz", "6"), ("w:space", "1"), ("w:color", "%02X%02X%02X" % ACCENT)):
+        for k, v in (("w:val", "single"), ("w:sz", "6"), ("w:space", "1"), ("w:color", "A9B4C2")):
             b.set(qn(k), v)
         bdr.append(b)
         h._p.get_or_add_pPr().append(bdr)
-        first_role = True
-        for kind, a, b in sec["items"]:
+        items, last, has_jobs = list(sec["items"]), "", any(k == "role" for k, _, _ in sec["items"])
+        column = skill_column([a for k, a, _ in items if k == "labelled"], t["body"]) if not has_jobs else 0
+        while items:
+            kind, a, b = items.pop(0)
             if kind == "role":
-                two_sides(a, b, bold=True, before=0 if first_role else t["role"])
-                first_role = False
+                _, employer, place = items.pop(0) if items and items[0][0] == "org" else ("", "", "")
+                job(a, b, employer, place, before=t["role"] if last and last != "role" else 0)      # certificates stay close together
             elif kind == "org":
-                two_sides(a, b, italic=True)
+                job(a, b)
+            elif kind == "labelled" and not has_jobs:
+                p = para(after=t["after"])
+                p.paragraph_format.left_indent, p.paragraph_format.first_line_indent = Inches(column or INDENT), Inches(-(column or INDENT))
+                if column:
+                    p.paragraph_format.tab_stops.add_tab_stop(Inches(column))
+                run(p, a, bold=True)
+                run(p, ("\t" if column else " ") + b)
             elif kind in ("bullet", "labelled"):
                 p = d.add_paragraph(style="List Bullet")
                 pf = p.paragraph_format
-                pf.space_after, pf.left_indent, pf.first_line_indent = Pt(t["after"]), Inches(0.22), Inches(-0.16)
+                pf.space_after, pf.left_indent, pf.first_line_indent = Pt(t["after"]), Inches(INDENT), Inches(-0.15)
+                pf.tab_stops.add_tab_stop(Inches(INDENT))
                 if kind == "labelled":
                     run(p, a + " ", bold=True)
                 run(p, b if kind == "labelled" else a)
             else:
-                run(para(after=2), a)
+                run(para(after=t["after"]), a)
+            last = kind
 
     cp = d.core_properties
     cp.title, cp.author, cp.last_modified_by = f"{doc['name']} Resume", doc["name"], doc["name"]
@@ -270,6 +375,10 @@ def render_pages(pdf_path, out_dir, dpi=110):
     return []
 
 
+def has_pillow():
+    return importlib.util.find_spec("PIL") is not None
+
+
 def page_fill(png):
     """Share of the page height that holds content, from the image (0 to 1). None without pillow."""
     try:
@@ -335,7 +444,8 @@ FIGURE = re.compile(r"(?<![\w./])\d[\d,]*(?:\.\d+)?(?![\d/]|[A-Za-z]{2})")      
 NAMED = re.compile(r"(?<=\s)[A-Z][\w+.-]*\s+\d[\d.]*(?![\d%]|,\d|\s*(?:percent|hours?|people|staff|employees|sites|days|weeks|months|years))")
 # Forms and plans that are called by a number, and a year that says when: "401(k) plans", "1099 forms", "the 2025 audit".
 KNOWN = re.compile(r"\b40[13]\s?\(?[kb]\b\)?|\b501\s?\(c\)(?:\s?\(\d+\))?|\b(?:1040|1099)s?\b(?=\s+(?:form|return|filing|contractor|statement)s?\b)|\bform\s+\d+\b|"
-                   r"\b(?:in|since|during|the)\s+(?:19|20)\d\d\b(?!\s+(?:people|staff|employees|customers|patients|hours|orders|units))", re.I)
+                   r"\b(?:19|20)\d\d\s+to\s+(?:(?:19|20)\d\d|present)\b|"
+                   rf"(?:\b(?:in|since|during|before|until|after|by|the|spring|summer|fall|autumn|winter|season)\s+|\(|,\s*|\b{MONTH[:-6]}\s+)(?:19|20)\d\d\b(?!\s+(?:people|staff|employees|customers|patients|hours|orders|units))", re.I)
 ESTIMATE_WORDS = re.compile(r"\b(?:estimated?|about|around|roughly|approximately|nearly|almost|up to|identified|potential|possible)\b|~", re.I)
 
 
@@ -431,7 +541,82 @@ def read_profile(folder):
     return prof
 
 
-def gate(doc, prof, res, text, fill, allowed):
+WORK = ("experience", "employment", "work history", "volunteering", "volunteer experience", "projects")
+LAZY = re.compile(r"(?:serv(?:e|ed)|help(?:ed)?|assist(?:ed)?|work(?:ed)?(?! out)|handled?|did|do|made? sure|making sure|responsible|participat\w+|in charge|involved|tasked|various|other)\b", re.I)
+ABSOLUTE = re.compile(r"\b(?:never|always|nothing|nobody|flawless\w*|perfect\w*|every single)\b", re.I)
+
+
+def jobs_in(doc, sections=WORK):
+    """The bullets of every job, newest first."""
+    jobs = []
+    for s in doc["sections"]:
+        if s["title"].lower().endswith(sections):
+            for kind, a, b in s["items"]:
+                if kind == "role":
+                    jobs.append([])
+                elif kind in ("bullet", "labelled") and jobs:
+                    jobs[-1].append(f"{a} {b}".strip())
+    return jobs
+
+
+def cut(x, n=46):
+    return f"'{x[:n]}{'...' if len(x) > n else ''}'"
+
+
+def short_lines(doc, tier="normal", paper="letter"):
+    """Bullets that leave more than a quarter of their line empty. Two that say it all in fewer words are fine: a stretched line is worse."""
+    size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
+    short = [(inches(x, size) / room, x) for job in jobs_in(doc) for x in job if inches(x, size) < LINE * room]
+    return [f"{cut(x)} fills {int(wide * 100)}%" for wide, x in short] if len(short) > 2 else []
+
+
+def long_lines(doc, tier="normal", paper="letter"):
+    size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
+    return [f"{cut(x)} is {inches(x, size) / room - 1:.0%} too long" for job in jobs_in(doc) for x in job if inches(x, size) > room]
+
+
+def lonely_words(doc, tier="normal", paper="letter"):
+    """A paragraph or a skills line whose last printed line holds only a word or two."""
+    size, room, out = LAYOUTS[tier]["body"], line_room(paper, tier) + INDENT, []
+    for s in doc["sections"]:
+        jobs = any(k == "role" for k, _, _ in s["items"])
+        column = skill_column([a for k, a, _ in s["items"] if k == "labelled"], size) if not jobs else 0
+        for kind, a, b in s["items"]:
+            text, wide = (a, room) if kind == "text" else (b, room - (column or INDENT)) if kind == "labelled" and not jobs else ("", room)
+            rows = broken(text, wide, size)
+            if len(rows) > 1 and (inches(rows[-1], size) < 0.15 * wide or len(rows[-1].split()) < 3):
+                out.append(f"'{rows[-1]}' stands alone under {cut(text, 30)}")
+    return out
+
+
+def worth(doc, pages, fill, tier, paper="letter", allowed=1, short_ok=True):
+    """Which layout suits this text best: the right page count, then one that passes, then full but not packed. A line that is a little too long doesn't make
+    the whole page small: it gets shortened."""
+    faults = len(long_lines(doc, tier, paper)) + len(lonely_words(doc, tier, paper)) + (0 if short_ok else len(short_lines(doc, tier, paper)))
+    return pages == allowed, not faults and FULL <= fill <= TOO_FULL, (fill if fill <= 0.93 else 1.86 - fill) - 0.03 * faults
+
+
+def weak_spots(doc):
+    """What a script can't fail without pushing somebody to make up a number, but a reader notices. -> [(name, note)]"""
+    jobs, out = jobs_in(doc), []
+    newest, lazy = next((job for job in [*jobs_in(doc, WORK[:3]), *jobs] if job), []), [cut(x) for job in jobs for x in job if LAZY.match(x)]
+    if lazy:
+        out.append(("Weak verbs", "; ".join(lazy[:6]) + ". Say what they did"))
+    if jobs and len(newest) < 5:
+        out.append(("Newest job", f"{len(newest)} line{'' if len(newest) == 1 else 's'}. Five to seven is right after a year in a job"))
+    absolute = [cut(x) for job in jobs for x in job if ABSOLUTE.search(x)]
+    if absolute:
+        out.append(("Too perfect", "; ".join(absolute[:4]) + ". Never, always, nothing: nobody believes it. A count, or leave it out"))
+    undated = [f"{a}, {b}".strip(", ") for s in doc["sections"] if s["title"].lower().endswith(WORK[:3]) for k, a, b in s["items"] if k == "role" and not re.search(r"\d", b)]
+    if undated:
+        out.append(("No dates", "; ".join(undated) + ". Ask for the years, or leave the job out"))
+    bare = [x for x in newest if not re.search(r"\d", x)]
+    if newest and len(bare) * 2 > len(newest):
+        out.append(("Proof", f"{len(newest) - len(bare)} of the {len(newest)} lines of the newest job say how many or how much. Ask for more: at least half should"))
+    return out
+
+
+def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", short_ok=False, src=None):
     rows = []
     add = lambda name, ok, note: rows.append((name, "PASS" if ok else "FAIL", note))
     has_roles = lambda s: any(k == "role" for k, _, _ in s["items"])
@@ -439,14 +624,26 @@ def gate(doc, prof, res, text, fill, allowed):
     bullets = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if counts_as_bullet(s, k)]
     lines = bullets + [f"{a} {b}" for s in doc["sections"] for k, a, b in s["items"] if k == "labelled" and not has_roles(s)]
 
-    add("Page count", res["pages"] is not None and res["pages"] <= allowed, f"{res['pages']} of {allowed} allowed")
+    add("Page count", res["pages"] == allowed, f"{res['pages']}, and {allowed} {'is' if allowed == 1 else 'are'} agreed")
     if fill is None:
-        rows.append(("Page fill", "LOOK", "no pillow: judge it in the visual check"))
-    else:       # room on the page is never a reason to pad it
-        rows.append(("Page fill", "PASS" if fill >= 0.85 else "LOOK", f"{int(fill * 100)}% of the last page used" + (
-            "" if fill >= 0.85 else ". Is there true content worth adding? If not, this is fine")))
+        rows.append(("Page fill", "LOOK", f"no pillow. By the letter widths about {estimate(doc, tier, paper)[1]:.0%}. At least {FULL:.0%} is needed"))
+    else:
+        t = LAYOUTS[tier]
+        more = lambda goal: int(-(-(goal - fill) * PAPER[paper][1] * 72 // (t["body"] * 1.2207 * t["line"] + t["after"])))
+        thin = fill < FULL and res["pages"] == allowed
+        rows.append(("Page fill", "SHORT" if thin and short_ok else "FAIL" if thin or fill > TOO_FULL + 0.01 else "PASS", f"{int(fill * 100)}% of the last page, {FULL:.0%} to {TOO_FULL:.0%} is right" + (
+            f". Room for {max(1, more(FULL + 0.01))} to {max(1, more(0.95))} more full lines of true facts" if thin else "")))
+    short, alone = short_lines(doc, tier, paper), lonely_words(doc, tier, paper)
+    rows.append(("Short bullets", "PASS" if not short else "SHORT" if short_ok else "FAIL", ("; ".join(short[:8]) + (f"; and {len(short) - 8} more" if len(short) > 8 else "") + f". Each needs {LINE:.0%}")
+                 if short else f"every bullet fills at least {LINE:.0%} of its line, or no more than two are shorter"))
+    add("Lonely words", not alone, "; ".join(alone) or "none")
+    same = copied(bullets + [a for s in doc["sections"] for k, a, _ in s["items"] if k == "text"], src) if src else []
+    if same:
+        add("Copied", False, "; ".join(same) + ". That is a sentence from an example. Say it in the user's own way, with their facts")
+    rows += [(name, "WEAK", note) for name, note in weak_spots(doc)]
     if res["wraps"] is None:
-        rows.append(("Wrapped bullets", "LOOK", "no Word: check every bullet is one line in the images"))
+        long = long_lines(doc, tier, paper)
+        add("Wrapped bullets", not long, "; ".join(long) or "none, by the width of the letters. Check it in the image")
     else:
         bad = [w for w in res["wraps"] if any(b.startswith(w[:40]) for b in lines)]
         add("Wrapped bullets", not bad, "; ".join(w[:45] + "..." for w in bad) or "none")
@@ -503,11 +700,144 @@ def gate(doc, prof, res, text, fill, allowed):
     return rows
 
 
+THIN = """The page is too thin. Only true facts may fill it, so do this now, in this order:
+  1. Look for confirmed facts that are not on the page yet: PROFILE.md, STORIES.md, SKILLS.md, NUMBERS.md.
+  2. Ask the user ONE tick list: eight things that people in exactly this job also do, "just the letters, and a number or a few words for each". From these
+     corners: money and orders, stock, who does what, standing in for somebody, new people, complaints, records, machines, safety and first aid, events and social media, school or clubs.
+     Talk about their work, never about percentages, builds or checks.
+  3. Write one full line for each new fact, in their words, not in the words of the list. A line is too short? Join it with another fact, or cut it.
+     Never add words to it: two short lines are fine, a stretched one is not.
+  4. Build again and open the picture. "That is everything", from the user, ends the questions (docs/03, "When there is nothing more")."""
+FINISHED = 'YYYY-MM-DD | finished as it is, nothing more to add after the tick list: "<what they said>" | revisit when: a new job, course or project'
+
+
+def copied(lines, src):
+    """Six words in a row that also stand in an example. The examples show how good looks. Their facts and sentences belong to somebody else."""
+    examples = Path(__file__).resolve().parent.parent / "examples"
+    if examples in Path(src).resolve().parents:
+        return []
+    runs = lambda text: {" ".join(w[i:i + 6]) for w in [re.findall(r"[\w']+", text.lower())] for i in range(len(w) - 5)}
+    theirs = set().union(*(runs(x) for f in examples.rglob("*.md") if f.name in ("resume.md", "cover-letter.md") for x in f.read_text(encoding="utf-8").splitlines()))
+    return [cut(x, 60) for x in lines if runs(x) & theirs]
+
+
+def user_is_done(folders, today=None):
+    """The user's own words in DECISIONS.md, the only thing that ends the questions early: nothing more to tell after the tick list, or they want to stop.
+    It counts for a week: a new job or course later is a new page."""
+    today, texts = today or dt.date.today(), [(f / "DECISIONS.md").read_text(encoding="utf-8", errors="replace") for f in folders if (f / "DECISIONS.md").exists()]
+    for day in re.findall(r"^[-*|\s]*(\d{4}-\d\d-\d\d)\s*\|[^|\n]*finished as it is[^|\n]*(?:tick list|to stop|like this)[^|\n]*[\"\u201c](?!<)[^\"\u201d\n]{2,}[\"\u201d]", "\n".join(texts), re.I | re.M):
+        with contextlib.suppress(ValueError):
+            if 0 <= (today - dt.date.fromisoformat(day)).days <= 7:
+                return True
+    return False
+
+
+# ---------- the draft ----------
+
+def fingerprint(file):
+    return hashlib.sha256(Path(file).read_bytes()).hexdigest()
+
+
+def free(files):
+    """Word and PDF viewers lock a file. Better to find out before anything is moved."""
+    for f in files:
+        try:
+            if f.exists():
+                open(f, "ab").close()
+        except PermissionError:
+            die(f"{f.name} is open in another program. Ask the user to close it, then run this again.")
+
+
+def to_draft(built, draft, base, record):
+    """A build that is not approved yet, with a note of how it was made. The live resume is not touched."""
+    draft.mkdir(parents=True, exist_ok=True)
+    goal = {end: draft / f"{base}{end}" for end in (".docx", ".pdf", ".check")}
+    free(goal.values())
+    fresh = {f.suffix: Path(shutil.copy(f, draft / f"{base}{f.suffix}.new")) for f in built}        # complete copies first: a full disk must not cost the last draft
+    note = draft / f"{base}.check.new"
+    note.write_text(json.dumps({**record, **{end: fingerprint(f) for end, f in fresh.items()}}), encoding="utf-8")
+    fresh[".check"] = note
+    for end, target in goal.items():
+        if end in fresh:
+            os.replace(fresh[end], target)
+        else:
+            target.unlink(missing_ok=True)
+    return [goal[f.suffix] for f in built]
+
+
+def ready_draft(draft, base, src):
+    """-> (Word file, PDF, how they were made). The Word file has to be the one that was built from this text."""
+    word, pdf = draft / f"{base}.docx", draft / f"{base}.pdf"
+    if not word.exists():
+        die(f"There is no draft called {base} in {draft}.")
+    if not pdf.exists():
+        die("The draft needs a PDF of the same name too, or nobody has seen the page. Save one from Word, Google Docs or Pages, or build again.")
+    try:
+        note = dict(json.loads((draft / f"{base}.check").read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):        # never built, or the computer stopped in the middle
+        note = {}
+    if (note.get("source"), note.get(".docx")) != (fingerprint(src), fingerprint(word)):
+        die("The text or the Word file changed after the last build. Every change goes into resume.md: build again and look at the page, then --publish.")
+    return word, pdf, note
+
+
+def file_name(*parts):
+    """'José García', 'nestlé-44' -> Jose_Garcia_nestle_44"""
+    return re.sub(r"[^A-Za-z0-9]+", "_", unicodedata.normalize("NFKD", " ".join(parts)).encode("ascii", "ignore").decode()).strip("_")
+
+
+def letter(src, paper=None):
+    """The letter's text -> First_Last_Cover_Letter_<Company>.docx and .pdf next to it, in the look of the resume."""
+    text = src.read_text(encoding="utf-8").strip()
+    folder = src.parent.parent
+    if not text.startswith("# "):
+        resume = folder / "resume" / "resume.md"
+        if not resume.exists():
+            die(f"{resume} is missing, so the name is unknown. Write it on top of the letter: a line '# First Last' and a line with the contact details.")
+        head = parse(resume.read_text(encoding="utf-8"))
+        text = f"# {head['name']}\n{head['contact']}\n\n{text}"
+    first, _, rest = text.partition("\n")
+    contact, _, body = rest.strip().partition("\n")
+    doc, prof = {"name": clean(first[2:]), "contact": clean(contact), "headline": "", "sections": []}, read_profile(folder if (folder / "VOICE.md").exists() else None)
+    paper = (paper or prof["paper"] or "letter").lower()
+    out = src.parent / (file_name(doc["name"], "Cover Letter", src.stem) + ".docx")
+    build_docx(doc, out, "large", None, paper)
+    import docx
+    from docx.shared import Inches, Pt
+    d = docx.Document(str(out))
+    for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
+        setattr(d.sections[0], side, Inches(1))
+    parts = [clean(p) for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
+    for n, part in enumerate(parts):
+        p = d.add_paragraph(part)
+        p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(18 if n == 0 else 0), Pt(9)
+    d.core_properties.title = f"{doc['name']} Cover Letter"
+    d.save(str(out))
+    res, words = make_pdf(out, out.with_suffix(".pdf")), len(" ".join(parts).split())
+    print(f"Word file: {out}")
+    if not res["ok"]:
+        return print("No Word or LibreOffice found, so no PDF. The user opens the Word file and saves it as a PDF.")
+    pages = res["pages"] or pdf_text(out.with_suffix(".pdf"))[1]
+    imgs = render_pages(out.with_suffix(".pdf"), src.parent / "preview")
+    low = "\n".join(parts).lower()
+    bad = sorted(w for w in prof["banned"] if re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", low)) + [x for x in ("\u2014", "\u2013") if x in low] + re.findall(r"\[[^\]\n]*\]", low)
+    print(f"PDF: {out.with_suffix('.pdf')}\nPages: {pages or '?'} (one is right). Words: {words} (more than 350 is too long). To take out: {', '.join(bad) or 'nothing'}.")
+    same = copied(parts, src)
+    if same:
+        print("COPIED from an example letter, so say it in the user's own way: " + "; ".join(same))
+    print("Now OPEN AND LOOK AT the page: " + (str(imgs[0]) if imgs else "no picture could be made, so open the PDF.")
+          + f"\nThen compare it with an example: <python> tools/compare.py --with office (or new-field) --letter {src}\nThen show it to the user.")
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return
+    if args[0] == "--letter":
+        if len(args) < 2 or not Path(args[1]).is_file():
+            die("--letter needs the file with the letter's text, like <data>/cover-letters/acme.md")
+        return letter(Path(args[1]).resolve(), args[args.index("--paper") + 1] if "--paper" in args else None)
     src = Path(args[0]).resolve()
     if not src.exists():
         die(f"Not found: {src}")
@@ -516,94 +846,111 @@ def main():
     if opt("--out"):
         live = Path(opt("--out")).resolve()
         previews = live / "preview"
+        if paths.inside(live, paths.data_dir() / "resume"):
+            die("--out is for samples. The user's own resume is built without it, and becomes live with --publish.")
     else:
-        try:
-            import paths
-            live = paths.data_dir() / "resume" / "live"
-        except Exception:
-            live = src.parent / "live"
+        live = paths.data_dir() / "resume" / "live"
         previews = live.parent / "preview"
     draft = live.parent / "draft" if not opt("--out") else live / "draft"
     live.mkdir(parents=True, exist_ok=True)
     candidates = [Path(opt("--profile")).resolve()] if opt("--profile") else [src.parent, src.parent.parent]
+    decisions = [*candidates, paths.data_dir()]
     prof_dir = next((c for c in candidates if (c / "RESUME-RULES.md").exists()), None)
     prof = read_profile(prof_dir)
-    plain = unicodedata.normalize("NFKD", doc["name"]).encode("ascii", "ignore").decode()       # José García -> Jose_Garcia
-    base = "_".join(x for x in (re.sub(r"[^A-Za-z0-9]+", "_", plain).strip("_"), "Resume") if x)
+    base = file_name(doc["name"], "Resume")
     if opt("--suffix"):
         base += "_" + re.sub(r"[^A-Za-z0-9]+", "_", opt("--suffix")).strip("_")
     created = dt.datetime.strptime(opt("--meta-date"), "%Y-%m-%d") if opt("--meta-date") else None
+    if opt("--spacing") in OPEN and "--allow-short" not in args:
+        die(f"The layout {opt('--spacing')} is only for a short page that was agreed: --allow-short.")
     keep_history = not opt("--out")
     paper = (opt("--paper") or prof["paper"] or "letter").lower()
     if paper not in PAPER:
         die("--paper is a4 or letter")
 
+    short_ok = "--allow-short" in args
+    if short_ok and not user_is_done(decisions):
+        die("--allow-short is only for a page that holds every true fact. Ask the tick list first (docs/03, 'Lines that get a call') and write fuller lines from it. "
+            "It brought nothing more, or the user wants to stop? Then add a line to DECISIONS.md with their words (\"..., the user wants to stop: ...\" works too):\n  " + FINISHED)
+
     if "--publish" in args:
-        ready = sorted(f for f in draft.glob(f"{base}.*") if f.suffix in (".docx", ".pdf"))
-        if not ready:
-            die(f"There is no draft called {base} in {draft}.")
-        if {f.suffix for f in ready} != {".docx", ".pdf"}:
-            die("The draft needs both a Word file and a PDF of the same name, or nobody has seen the page. Save a PDF from Word, Google Docs or Pages, or build again.")
-        if (draft / f"{base}.failed").exists():
-            die("This draft did not pass the checks. Fix resume.md and build again.")
+        if not prof_dir:
+            die("There is no RESUME-RULES.md next to the resume, so its numbers were not checked. Use --profile <data folder>.")
+        word, pdf, note = ready_draft(draft, base, src)
+        ready, built = [word, pdf], note.get(".pdf") == fingerprint(pdf)       # else the user saved the PDF by hand
+        with tempfile.TemporaryDirectory() as tmp:          # all checks once more, on the real file: NUMBERS.md or VOICE.md may have changed since
+            (text, count), imgs = pdf_text(pdf), render_pages(pdf, Path(tmp))
+            rows = gate(doc, prof, {"pages": count or len(imgs) or (note.get("count") if built else None), "wraps": note.get("wraps") if built else None}, text,
+                        page_fill(imgs[-1]) if imgs else None, note.get("pages", allowed), note.get("paper", paper), note.get("layout", "normal"), note.get("short", False), src)
+        failed = [f"  {name}: {what}" for name, status, what in rows if status == "FAIL"]
+        if failed:
+            die("This draft does not pass the checks. Fix it in resume.md, build again, look at the page, then --publish.\n" + "\n".join(failed))
+        if keep_history:
+            import compare
+            problem, only_gaps = compare.still_open(live.parent, src, base)
+            if problem and not (only_gaps and user_is_done(decisions)):        # the user can end the questions, but not skip the critic
+                die(problem)
+            free([live / f.name for f in ready])
         moved = publish(ready, live, base, keep_history)
-        for f in ready:
-            f.unlink()
+        for f in [*ready, draft / f"{base}.check"]:
+            with contextlib.suppress(PermissionError):      # still open on the user's screen
+                f.unlink()
         print(f"Live now: {', '.join(f.name for f in ready)}" + (f"\nThe previous version is in {moved}" if moved else ""))
         return
 
-    def to_draft(files):
-        """A build that isn't finished or didn't pass. The live resume is not touched."""
-        draft.mkdir(parents=True, exist_ok=True)
-        for old in draft.glob(f"{base}.*"):
-            old.unlink()
-        return [Path(shutil.copy(f, draft / f.name)) for f in files]
-
+    record = {"source": fingerprint(src), "text": str(src), "passed": False, "paper": paper, "pages": allowed, "short": short_ok}
     if "--no-pdf" in args:
         with tempfile.TemporaryDirectory() as tmp:
             tdocx = Path(tmp) / f"{base}.docx"
-            build_docx(doc, tdocx, opt("--spacing") or "normal", created, paper)
-            made, = to_draft([tdocx])
+            tier = opt("--spacing") or "normal"
+            build_docx(doc, tdocx, tier, created, paper)
+            made, = to_draft([tdocx], draft, base, {**record, "layout": tier})
         print(f"Draft: {made}\nNo PDF and no quality gate. Build again without --no-pdf before calling it done.")
         return
 
-    best = None  # ((fits, fill), tier, result, text, fill): the fullest layout that stays inside the page limit
+    value = lambda pages, fill, tier: worth(doc, pages, fill, tier, paper, allowed, short_ok)
+    order = [opt("--spacing")] if opt("--spacing") else sorted(LAYOUTS if short_ok else TIERS, key=lambda t: value(*estimate(doc, t, paper), t), reverse=True)[:3]      # Word is slow, so the likely ones only
+    best = None  # (value, tier, result, text, fill)
     with tempfile.TemporaryDirectory() as tmp:
-        for tier in [opt("--spacing")] if opt("--spacing") else list(TIERS):
+        for tier in order:
             tdocx, tpdf = Path(tmp) / f"{base}.docx", Path(tmp) / f"{base}.pdf"
             build_docx(doc, tdocx, tier, created, paper)
             res = make_pdf(tdocx, tpdf)
             if not res["ok"]:
-                made, = to_draft([tdocx])
-                print(f"Draft: {made}\nNo Word or LibreOffice found, so no PDF and no gate. Open the .docx in Word, Google Docs or Pages, save "
-                      "it as a PDF with the same name next to it, and LOOK at the page. When the user approves it, run this again with --publish.")
+                pages, fill = estimate(doc, tier, paper)
+                rows = [r for r in gate(doc, prof, {"pages": pages, "wraps": None}, None, fill, allowed, paper, tier, short_ok, src) if r[1] in ("FAIL", "WEAK")]
+                made, = to_draft([tdocx], draft, base, {**record, "layout": tier})
+                print("\n".join(f"  {status:<5} {name}: {note}" for name, status, note in rows))
+                if any(r[1] == "FAIL" for r in rows):
+                    print(THIN if any(r[0] in ("Page fill", "Short bullets") for r in rows) else "Fix these in resume.md and build again.")
+                    sys.exit(1)
+                print(f"Draft: {made}\nNo Word or LibreOffice found, so no PDF, and the page was only worked out. Open the .docx in Word, Google Docs or Pages, save "
+                      "it as a PDF with the same name next to it, and go on with steps 4 and 5 in docs/03. --publish checks that PDF.")
                 return
             text, n = pdf_text(tpdf)
             res["pages"] = res["pages"] or n
             imgs = render_pages(tpdf, Path(tmp) / tier)
             res["pages"] = res["pages"] or len(imgs) or None
             fill = page_fill(imgs[-1]) if imgs else None
-            score = (res["pages"] is None or res["pages"] <= allowed, fill or 0)
+            score = value(res["pages"] or allowed, estimate(doc, tier, paper)[1] if fill is None else fill, tier)
             if best is None or score > best[0]:
                 best = (score, tier, res, text, fill)
                 done = Path(tmp) / "best"
                 done.mkdir(exist_ok=True)
                 shutil.copy(tdocx, done / tdocx.name)
                 shutil.copy(tpdf, done / tpdf.name)
-            if not score[0] and best[0][0]:
-                break  # roomier layouts only overflow more
+            if score[1]:
+                break
         _, tier, res, text, fill = best
-        rows = gate(doc, prof, res, text, fill, allowed)
-        fails = sum(r[1] == "FAIL" for r in rows)
+        rows = gate(doc, prof, res, text, fill, allowed, paper, tier, short_ok, src)
+        fails = [r for r in rows if r[1] == "FAIL"]
         built, moved = sorted((Path(tmp) / "best").iterdir()), None
         if created:
             scrub_pdf(Path(tmp) / "best" / f"{base}.pdf", doc, created)
         if opt("--out"):
             moved, files = publish(built, live, base, keep_history), [live / f.name for f in built]
         else:
-            files = to_draft(built)
-            if fails:
-                (draft / f"{base}.failed").write_text("see the quality gate", encoding="utf-8")
+            files = to_draft(built, draft, base, {**record, "layout": tier, "count": res["pages"], "wraps": res["wraps"], "passed": not fails and bool(prof_dir)})
     out_docx, out_pdf = files
     imgs = render_pages(out_pdf, previews)
 
@@ -611,21 +958,37 @@ def main():
     if moved:
         print(f"Previous version moved to {moved}. Say what changed in history/README.md.")
     if not prof_dir:
-        print("No RESUME-RULES.md found: band, bullet counts and numbers were not checked. Use --profile <data folder>.")
+        print("No RESUME-RULES.md found: band, bullet counts and numbers were not checked, so it can't be published. Use --profile <data folder>.")
     pad = max(len(r[0]) for r in rows)
     print("\nQUALITY GATE")
     for name, status, note in rows:
         print(f"  {status:<4}  {name:<{pad}}  {note}")
-    print(f"\n{'FAIL: fix ' + str(fails) + ' item(s) in resume.md and build again.' if fails else 'Automatic checks passed.'}")
+    weak = [r[0] for r in rows if r[1] == "WEAK"]
+    if fails:
+        print(f"\nNOT DONE: {len(fails)} check{'' if len(fails) == 1 else 's'} failed ({', '.join(r[0] for r in fails)}). --publish is refused until all of them pass.")
+        if any(r[0] in ("Page fill", "Short bullets") for r in fails):
+            print(THIN)
+        else:
+            print("Fix it in resume.md and build again. Too long? Cut or join the weakest lines. Never squeeze.")
+    elif any(r[1] == "SHORT" for r in rows):
+        print("\nIt may go out like this, but the page is not full. Tell the user so in plain words, and that new facts can go in at any time.")
+    elif weak:
+        print(f"\nThe checks pass, but a recruiter would stumble over: {', '.join(weak)} (WEAK above). Make these stronger with the user first. Never make up a number.")
+    else:
+        print("\nThe checks pass. A script can't see whether it is good, so three things are left before the user sees it:")
+    if fails:
+        print("What it looks like so far, not for the user yet: " + (str(imgs[0]) if imgs else str(out_pdf)))
+        sys.exit(1)
     if imgs:
-        print("Now OPEN AND LOOK AT every page image (Claude Code: read the PNG. Codex: view the image):")
+        print("1. OPEN AND LOOK AT every page image (Claude Code: read the PNG. Codex: view the image):")
         print("\n".join(f"  {p}" for p in imgs))
     else:
         print("No page image could be made. Ask the user's OK for '<python> -m pip install pypdfium2 pillow' and build "
               "again, or open the PDF on screen, take a screenshot and look at it.")
-    print("Then the visual checklist in docs/03, and show the page to the user."
+    print("2. Read each line and ask \"so what?\". A half sentence that adds no fact goes (\"alongside leading the team\"). A short true line is better.\n"
+          "3. Compare it with the closest example: <python> tools/compare.py --with first-job, hands-on, office or new-field. Then show the page to the user."
           + ("" if opt("--out") else " This is a draft: the live resume only changes when the user approves it and you run this again with --publish."))
-    sys.exit(1 if fails else 0)
+    sys.exit(0)
 
 
 if __name__ == "__main__":

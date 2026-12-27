@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from .jobs import norm_company, norm_title
-from .occupations import kin_of, roles
+from .occupations import field_words, kin_of, roles
 from .pay import number
 from .places import town_of
 
@@ -35,7 +35,7 @@ _EXAMPLE = re.compile(r"\bexample ?co\b|you@example\.com|current employer inc|ex
 _COUNTRY = {"usa": "united states", "us": "united states", "u.s.": "united states", "uk": "united kingdom",
             "united states of america": "united states", "great britain": "united kingdom"}
 _BLOCKED_BY_DEFAULT = ["director", "executive"]
-_AGENCIES = ["staffing", "recruitment", "recruiting", "recruiters", "employment agency", "robert half", "randstad", "adecco", "manpower", "kelly", "hays",
+AGENCIES = ["staffing", "recruitment", "recruiting", "recruiters", "employment agency", "robert half", "randstad", "adecco", "manpower", "kelly", "hays",
              "reed", "aerotek", "teksystems", "kforce", "quantum management"]
 _TYPES_BY_DEFAULT = ["internship", "intern", "seasonal", "volunteer"]
 _YES, _NO = {"true", "yes", "on", "1"}, {"false", "no", "off", "0", ""}
@@ -116,6 +116,7 @@ class Settings:
         self.title_exceptions = words(self._list("title_exceptions"))
         self.lane = words([x for t in self._list("lane_title_words") for x in ((str(t), f"{t}s") if len(str(t)) > 3 else (t,))])      # "Cleaners wanted" too
         self.kin = kin_of([*self.keywords, *self._list("lane_title_words")])
+        self.typed, self.field = words(self.keywords), words(field_words([*self.keywords, *self._list("lane_title_words")]))
         self.roles = {role for t in self.keywords for role in roles(str(t))}
         self.named = {norm_company(str(x)) for x in (*(self.linkedin.get("employers") or []), *(w.get("company") for w in self.watchlist)) if x}
         # A word inside a title the user asked for is never held against it: "staff" in "staff nurse".
@@ -165,7 +166,7 @@ class Settings:
         self.exclude_companies = words(self._list("exclude_companies"))
         self.include_companies = words(self._list("include_companies"))
         self.flag_companies = words(self._list("flag_companies"))
-        self.agencies = words(self._list("agency_words") if "agency_words" in cfg else _AGENCIES)
+        self.agencies = words(self._list("agency_words") if "agency_words" in cfg else AGENCIES)
         self.applied = []
         for line in self._list("exclude_postings"):
             parts = [p.strip() for p in str(line).split("|")]
@@ -174,7 +175,7 @@ class Settings:
 
         self.max_age_hours = max(1, self._number("max_age_hours", 48))
         self.catch_up_days = self._number("catch_up_days", 7)
-        self.first_scan_days = self._number("first_scan_days", 14)
+        self.first_scan_days = self._number("first_scan_days", 30)
         self.max_minutes = max(1, self._number("max_minutes", 30))
         self.max_reads = max(0, int(self._number("max_detail_fetches", 60)))
         self.max_picks = max(1, int(self._number("max_picks", 10)))

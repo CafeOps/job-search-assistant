@@ -40,7 +40,9 @@ def next_step(text):
         if key == "persona":
             if value.startswith(PERSONA_RUNNING):
                 return what, guide
-        elif value == "" or value.startswith(UNFINISHED[1:]):
+        elif value == "" or value.startswith(UNFINISHED[1:]) or (key == "resume" and value.startswith("imported") and now.get("rules", "").startswith("confirmed")):
+            if key == "rules" and value.startswith("to do"):        # they chose "all of it", and the job list came first
+                return 'the resume ("Resume and LinkedIn", from step 2 on)', "AGENTS.md"
             return what, guide
     return None
 
@@ -54,6 +56,9 @@ def describe(data):
                 "start at stage 0 in AGENTS.md for the rest.")
     if not file.exists():
         return "Next: a new user. Start at stage 0 in AGENTS.md."
+    now = statuses(file.read_text(encoding="utf-8", errors="replace"))
+    if now.get("setup", "").startswith("done") and all(v.startswith("not s") for k, v in now.items() if k in dict((s[0], 1) for s in STEPS[1:])):
+        return "Next: a new user. The computer is ready. Ask what would help most: the four choices in AGENTS.md. Read no other guide yet."
     step = next_step(file.read_text(encoding="utf-8", errors="replace"))
     if step:
         return f"Next: {step[0]}. Read {step[1]}, and no other guide yet."

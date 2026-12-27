@@ -19,22 +19,24 @@ The easiest. Works with no AI, with a free AI chat (ChatGPT, Claude, Gemini), or
 Answer a few questions. A few minutes later your jobs open in your browser, with links to click. Start it again any time: new jobs, a daily search, or copy a job into any AI chat.
 
 ## Option 2: Point an AI at this for the whole job hunt
-The AI asks you questions, does the work with you, and sends nothing without your OK:
+The AI asks you questions, does the work with you, and sends nothing without your OK. Plan an hour or two for a full resume and profile, like with a career coach: it asks tough questions, you bring the real facts.
 - **Work out what you want:** jobs, city, remote or hybrid, travel, lowest pay, deal-breakers
 - **Collect your real success stories** from past jobs, never made up
-- **Build a clean, honest resume** for the work you want, and cover letters fitted to each job
+- **Build a clean, honest resume** for the work you want, and cover letters fitted to each job, both checked against proven examples
 - **Tighten your LinkedIn** and other public pages, so they match your resume
 - **Look for real jobs every day,** and check each ad before you waste an evening on it
 - **Handle the rest:** applications, recruiters, offers, interview practice
 
 1. Install the [ChatGPT](https://chatgpt.com/download/) or [Claude](https://claude.com/download) app on your computer and sign in.
 2. On the left, click **Codex** (ChatGPT, limited on the free plan) or **Code** (Claude, paid plans only).
-3. Paste this. If it asks for a folder, make a new folder like **Job Hunt** in your user folder (or Desktop).
+3. Click the model's name near the message box. Pick the strongest model your plan has and set the effort to **High**: fast ones cut corners and miss weak writing.
+4. Paste this. If it asks for a folder, make a new folder like **Job Hunt** in your user folder (or Desktop).
    ```text
-   Download https://github.com/CafeOps/job-search-assistant and set it up for me. Read AGENTS.md first.
-   Do the computer setup yourself. Ask me only for personal answers, sign-ins and approvals.
+   Download https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip and unzip it in my user folder.
+   Read AGENTS.md in it, then set it up for me. Ask me only for personal answers, sign-ins and approvals.
    ```
-4. Next time, type "continue" in the same chat.
+5. Claude asks "Allow?" a lot. For fewer clicks, change **Manual** under the message box to **Accept edits**.
+6. Next time, open the same folder and type "continue".
 
 ## What the job list looks like
 Two of the 8 jobs it found for a cook in Halifax (employers' names changed):

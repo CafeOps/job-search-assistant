@@ -45,6 +45,34 @@ class Answers(Case):
         with self.assertRaises(ValueError):
             insights.parse_answers(["the second one was great"])
 
+    def test_people_leave_out_the_no(self):
+        self.assertEqual(insights.parse_answers(["3 yes, 5 too far, 9 way too far, 7 no houses, 2 looks good"]),
+                         [(3, "yes", ""), (5, "no", "too far"), (9, "no", "way too far"), (7, "no", "houses"), (2, "yes", "looks good")])
+        self.assertEqual(insights.parse_answers(["2 no, 40 miles is too far, 3 applied"]), [(2, "no", "40 miles is too far"), (3, "applied", "")])
+
+    def test_a_number_in_the_reason_is_not_another_job(self):
+        for reason in ("40,000 is too low", "12-hour shifts", "3rd shift", "18 an hour is too low", "10 and 12 hour shifts", "band 5 too junior", "10 days a month on call", "needs 5 years"):
+            self.assertEqual(insights.parse_answers([f"2 no, {reason}"]), [(2, "no", reason)])
+
+    def test_people_answer_in_their_own_way(self):
+        short = lambda text: [(number, answer) for number, answer, _ in insights.parse_answers([text])]
+        for text, want in (("1 and 3 yes, 2 no", [(1, "yes"), (3, "yes"), (2, "no")]), ("1, 3 & 4 no", [(1, "no"), (3, "no"), (4, "no")]), ("1 yes 2 no 3 too far", [(1, "yes"), (2, "no"), (3, "no")]),
+                           ("2 already applied, 4 I applied, 5 no, already applied", [(2, "applied"), (4, "applied"), (5, "applied")]),
+                           ("1 yeah, 4 not bad, 5 not interested, 6 pretty far", [(1, "yes"), (4, "yes"), (5, "no"), (6, "no")]),
+                           ("3 will apply, 4 definitely, 5 definitely not, 6 i would like this, 7 i don't like it", [(3, "yes"), (4, "yes"), (5, "no"), (6, "yes"), (7, "no")])):
+            self.assertEqual(short(text), want, text)
+        for unclear in ("7 what does it pay?", "3 haven't applied yet", "4 not sure", "all of them"):         # ask again, never a silent no
+            with self.assertRaises(ValueError, msg=unclear):
+                insights.parse_answers([unclear])
+
+    def test_a_short_list_names_the_titles_that_came_up_a_lot(self):
+        found = [job(jid=str(n), title=t, company=f"Co {n}") for n, t in enumerate(
+            ["Senior Accountant", "Intermediate Accountant", "Accountant (Tax)", "Accounts Payable Clerk", "Accounts Payable Coordinator", "Accounts Payable - Night", "Welder", "Welder II", "Welder"])]
+        body, _, _ = self.scan(found, keywords=["bookkeeper"], wanted_titles=["bookkeeper"], min_skills_other_titles=9)
+        self.assertIn("many jobs called accounts payable (3), accountant (3). They stay out", body)
+        self.assertEqual(self.store.status()["near_titles"], [["accounts payable", 3], ["accountant", 3]])
+        self.assertNotIn("FEW JOBS?", self.scan(found, wanted_titles=[], keywords=["bookkeeper"])[0])
+
     def test_answers_belong_to_the_last_digest_that_had_picks(self):
         self.scan([job(company="Acme"), job(jid="2", company="Bolt")])
         self.scan([], now=NOW + dt.timedelta(minutes=1), exclude_companies=["Acme", "Bolt"])

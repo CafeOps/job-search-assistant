@@ -33,6 +33,15 @@ docs/persona/6-public-profile.md
 docs/persona/7-interview-prep.md
 docs/persona/README.md
 docs/persona/work-assistant-prompts.md
+examples/benchmarks/README.md
+examples/benchmarks/first-job/preview/page-1.png
+examples/benchmarks/first-job/resume.md
+examples/benchmarks/hands-on/preview/page-1.png
+examples/benchmarks/hands-on/resume.md
+examples/benchmarks/new-field/cover-letter.md
+examples/benchmarks/new-field/preview/letter.png
+examples/benchmarks/new-field/preview/page-1.png
+examples/benchmarks/new-field/resume.md
 examples/john-smith/AUTHORIZATIONS.md
 examples/john-smith/DECISIONS.md
 examples/john-smith/John_Smith_Resume.docx
@@ -48,6 +57,8 @@ examples/john-smith/STORIES.md
 examples/john-smith/TARGETS.md
 examples/john-smith/VOICE.md
 examples/john-smith/applications/northwind-clinics-4471.md
+examples/john-smith/cover-letter.md
+examples/john-smith/preview/letter.png
 examples/john-smith/preview/page-1.png
 examples/john-smith/resume.md
 examples/john-smith/sample-digest.txt
@@ -156,6 +167,7 @@ templates/resume/Resume-Template.md
 tools/build_resume.py
 tools/check_render.ps1
 tools/check_render.sh
+tools/compare.py
 tools/email_setup.py
 tools/harvest.py
 tools/kit_files.txt
@@ -165,6 +177,7 @@ tools/pipeline.py
 tools/setup_check.py
 tools/share_kit.py
 tools/tests/test_build_resume.py
+tools/tests/test_compare.py
 tools/tests/test_docs.py
 tools/tests/test_email_setup.py
 tools/tests/test_harvest.py

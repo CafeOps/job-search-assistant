@@ -53,7 +53,8 @@ never over one the intake already started. Then make it theirs. `scanner/config.
 - `exclude_postings`: jobs already applied to, one "Employer | Job title | link" line each. Without the link, every job with that title there is hidden.
 
 **What to be warned about** (a note on the pick, never a rejection)
-- `max_office_days`, `years_experience`, and `watch_for`: words like "on-call", "travel", "nights".
+- `max_office_days`, `years_experience`, and `watch_for`: words like "on-call", "travel", "nights". It removes nothing: when the ad breaks one of their hard
+  no's, it is a SKIP in your list.
 - `flag_companies`, `agency_words`.
 
 **A local AI** (Ollama, LM Studio, Jan): `"local_ai": {"enabled": true, "about": "about.txt"}`. It reads each pick next to `<data>/about.txt` (who the user
@@ -68,12 +69,13 @@ nothing through.
 
 1. `<python> scanner/jobscan.py --dry --quick`: a minute or two.
 2. `<python> scanner/jobscan.py --dry`: the full scan, 5 to 15 minutes. Run it in the background, tell the user, and watch the progress lines. The first
-   scan looks two weeks back (`first_scan_days`), a new employer a month. After that it is two days. What it can't open today, the next scans open.
+   scan looks a month back (`first_scan_days`). After that it is two days. What it can't open today, the next daily scans open. A `--dry` run remembers nothing.
 
 A dry run writes `<data>/scan/out/preview-<date>.txt`, and keeps the postings it opened so that `--try` works at once. Employers the user named come first, then permanent jobs in their town. One employer gets at most half of a list while others have something too. Read it with the user:
 
 - **SCAN PROBLEMS** first. "No matches" means nothing until these are gone.
 - **Asks for** on each pick is the posting's own wording. When most picks ask for things the user doesn't have, change `keywords` and `wanted_titles`.
+- **FEW JOBS?** names titles that came up a lot but aren't in `wanted_titles`. Ask which would suit, add those words and run it again.
 - **MORE AT THE EMPLOYERS YOU NAMED** shows what else those have open under another title. At these employers a related title ("Program
   Coordinator" for an office assistant) needs only one of the user's skills to be a pick. The groups are in `scanner/engine/occupations.py`.
 - **JUST MISSED** shows jobs that one setting kept out, with the reason. If the user would have wanted one, that setting is

@@ -77,7 +77,7 @@ def find_jobs(ctx, hours_for=None):
 
 
 def reading_order(jobs, s, waited):
-    """The most promising first: the employers that the user named take turns with the titles from their list, then the rest, the newest first.
+    """The most promising first: the employers that the user named take turns with the titles from their list, then the rest, the closest titles first.
     Sources take turns, and so do new jobs and the ones left from earlier scans, so nothing can use up the whole budget."""
     # LinkedIn's "remote" results are mostly not remote, so those wait until the jobs in the right place are opened.
     unproven = lambda j: bool(j.get("maybe_remote") and not j.get("in_range") and not (s.places and s.places.search(j["location"]))
@@ -85,7 +85,7 @@ def reading_order(jobs, s, waited):
 
     def turns(group):
         rows = {}
-        for j in sorted(group, key=lambda j: (not j.get("chosen"), unproven(j), j["age_hours"])):
+        for j in sorted(group, key=lambda j: (unproven(j), rules.closeness(j["title"], s), not j.get("chosen"), j["age_hours"])):
             rows.setdefault((j["source"], j["id"] in waited), []).append(j)
         rows = list(rows.values())
         return [r[i] for i in range(max(map(len, rows), default=0)) for r in rows if i < len(r)]
@@ -199,15 +199,16 @@ class Scan:
     def open_and_judge(self, jobs, ctx):
         """-> (picks, unread). Opens postings until the limit or the time runs out."""
         picks, unread, shown, self.read, others = [], [], set(), 0, 0
-        most_others = max(3, self.s.max_reads // 4) if self.s.lane else self.s.max_reads      # titles outside the user's list
+        quarter = max(3, self.s.max_reads // 4)
         self.client.second_chance(f"https://{LINKEDIN}/")       # reading a few postings can work when searching no longer did
         todo = reading_order(jobs, self.s, self.waited)
         for j in todo:
             source = source_for(j["source"])
             try:
                 if source and source.needs_reading and not j["desc"]:
-                    off_list = bool(self.s.lane and not self.s.lane.search(j["title"]))
-                    if self.read >= self.s.max_reads or self.client.out_of_time() or (off_list and others >= most_others):
+                    near = rules.closeness(j["title"], self.s)
+                    off_list = near > 1         # a title from the same field may use half of the reading time, any other title a quarter
+                    if self.read >= self.s.max_reads or self.client.out_of_time() or (off_list and others >= quarter * (2 if near == 2 else 1)):
                         j["uncertain"] = NOT_YET
                     else:
                         self.read += 1
@@ -249,10 +250,11 @@ class Scan:
         return sorted(picks, key=self.appeal)
 
     def appeal(self, j):
-        """What goes first in the digest: what the user's own AI likes, an employer they named, nothing against it, someone they know,
-        a title from their list, a permanent job, their own town, the most matching skills, the newest."""
-        return (opinion.rank(j), not j.get("chosen"), len(j.get("concerns", [])), not network.note(j, self.people),
-                bool(self.s.lane and not self.s.lane.search(j["title"])), bool(j.get("temporary")),
+        """What goes first in the digest: what the user's own AI likes, a title from their list, an employer they named, the title they typed,
+        nothing against it, someone they know, a permanent job, their own town, the most matching skills, the newest."""
+        near = rules.closeness(j["title"], self.s)
+        return (opinion.rank(j), near > 1, not j.get("chosen"), near, len(j.get("concerns", [])), not network.note(j, self.people),
+                bool(j.get("temporary")),
                 bool(self.s.places and not self.s.places.search(j["location"])), -len(j.get("stack_hits", [])), j["age_hours"])
 
     def queue_left(self, moved=False):
@@ -310,8 +312,9 @@ class Scan:
         near = [j for j in self.rows if j.get("near_miss") and j["reject"]]
         tips = insights.weekly(history, store, s, self.now)
         update = newer.check(self.client, status, self.day) if s.check_updates and not self.dry else status.get("update")
-        body = digest(self.day.isoformat(), batch_id, batch, near, unread, self.counts, len(jobs), self.report, s,
-                      queue[len(batch):], self.hours, tips, first=self.first, expired=box["expired"], update=newer.line(update), changed=changed)
+        often = insights.near_titles(self.rows, s) if len(queue) < 5 else []
+        body = digest(self.day.isoformat(), batch_id, batch, near, unread, self.counts, len(jobs), self.report, s, queue[len(batch):],
+                      self.hours, tips, first=self.first, expired=box["expired"], update=newer.line(update), changed=changed, often=often, dry=self.dry)
         self.quiet = s.skip_empty and not (batch or near or self.report.problems or tips or self.first) and self.emailed_lately(status)
         name = f"preview-{self.day}" if self.dry else f"{self.day}"
         path = store.out / f"{name}.txt"
@@ -320,11 +323,12 @@ class Scan:
         write_text(path.with_suffix(".html"), page(body))
         write_json(store.out / f"{name}.json", [{k: v for k, v in j.items() if k != "desc"} for j in self.rows])
         write_json(store.lookups_file, lookups)
-        store.save_postings(self.opened, self.day)      # after a preview too, so --try has something to work with
+        store.save_postings(self.opened, self.day)      # after a preview too: --try works with them, and an AI reads the ads it recommends
+        store.save_picks([j for j in self.opened if j["reject"] is None], self.day)
         if not self.dry:
             store.save_outbox(queue, {**box["batches"], batch_id: [j["id"] for j in batch]})
             self.remember(unread, len(jobs), batch, batch_id, status, self.client.clock() - started, windows)
-            store.update_status(update=update)
+            store.update_status(update=update, near_titles=often)
             if tips:
                 store.update_status(last_advice=self.day.isoformat())
         return body, batch_id, path
@@ -345,7 +349,6 @@ class Scan:
         cutoff = (self.now - dt.timedelta(days=90)).isoformat()
         write_json(store.firstseen_file, {k: v for k, v in self.firstseen.items() if v >= cutoff})
         store.save_unread([j for j in unread if getattr(source_for(j["source"]), "needs_reading", False)], self.now)
-        store.save_picks([j for j in self.opened if j["reject"] is None], day)
         rules_now = {k: v for k, v in self.s.raw.items() if k != "email" and not k.startswith("_")}
         log = RunLog(store.log, self.s.log_days)
         log.add(self.log_lines(total, batch, batch_id, status.get("settings"), rules_now, seconds), self.now)

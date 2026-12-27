@@ -32,6 +32,21 @@ class SetupCheckTests(unittest.TestCase):
             self.assertIn(item, text)
         self.assertIn("Python command to use for every kit command", text)
 
+    def test_one_run_makes_the_folder_ready(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d) / "Job Hunt"
+            env = {**{k: v for k, v in os.environ.items() if k != paths.ENV_VAR}, "APPDATA": d, "XDG_CONFIG_HOME": d}
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(setup_check, "net_ok", lambda: True), mock.patch("builtins.print") as said:
+                setup_check.main(["--data-dir", str(data)])
+                self.assertIn("four choices", str(said.call_args))
+                self.assertRegex((data / "PROGRESS.md").read_text(encoding="utf-8"), r"(?m)^- setup: done \d{4}-\d\d-\d\d$")
+                self.assertIn(str(paths.kit_root()), (data / "AGENTS.md").read_text(encoding="utf-8"))      # who opens this folder finds the kit
+                (data / "CLAUDE.md").write_text("mine", encoding="utf-8")
+                (data / "PROGRESS.md").write_text("- setup: done 2020-01-01\n", encoding="utf-8")
+                setup_check.main([])
+            self.assertEqual((data / "CLAUDE.md").read_text(encoding="utf-8"), "mine")
+            self.assertEqual((data / "PROGRESS.md").read_text(encoding="utf-8"), "- setup: done 2020-01-01\n")
+
     def test_check_with_data_dir_refused(self):
         with self.assertRaises(SystemExit):
             setup_check.main(["--check", "--data-dir", "x"])

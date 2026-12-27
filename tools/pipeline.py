@@ -108,7 +108,10 @@ def report(rows, today):
     if not rows:
         return "PIPELINE.md has no rows yet. Every application and every contact gets one (docs/07 and docs/08)."
     due, coming, quiet = look(rows, today)
-    out = [f"TO DO ({today})"] + [f"- {x}" for x in due or ["Nothing is due."]]
+    first = [x for x in coming if re.search(r"\b(?:interview|phone screen|call|offer|deadline)\b", x, re.I)]       # an interview on Tuesday beats an old application
+    coming = [x for x in coming if x not in first]
+    out = ["FIRST", *(f"- {x}" for x in first), ""] if first else []
+    out += [f"TO DO ({today})"] + [f"- {x}" for x in due or ["Nothing is due."]]
     out += ["", "THIS WEEK"] + [f"- {x}" for x in coming] if coming else []
     out += ["", "GONE QUIET"] + [f"- {x}" for x in quiet] if quiet else []
     sent, answers, by = numbers(rows)

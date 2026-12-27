@@ -217,6 +217,12 @@ class Levels(unittest.TestCase):
         self.assertEqual(rules.judge(j(), settings(title_exclude_seniority=["director"], title_exceptions=["director of data"])), "level too senior")
         self.assertIsNone(rules.judge(j(), settings(title_exclude_seniority=["junior"])))
 
+    def test_hours_further_down_in_the_ad(self):       # jobs.nhs.uk: the type is "Permanent", and the text says the hours
+        s = settings(exclude_types=["full-time"])
+        ad = lambda hours: job(type="Permanent", desc=f"Grill and Pastry and Sauces\nContract\nPermanent\nWorking pattern\n{hours}\nReference number\n12")
+        self.assertEqual([rules.judge(ad(x), s) for x in ("Full-time", "Full-time, Part-time", "Part-time")], ["job type you don't want", None, None])
+        self.assertEqual(rules.type_said(ad("Full-time, Part-time")), "Permanent, Full-time, Part-time")
+
     def test_job_types(self):
         want = lambda kind, **over: rules.judge(job(type=kind), settings(**over))
         self.assertEqual(want("Seasonal"), "job type you don't want")

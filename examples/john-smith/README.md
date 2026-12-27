@@ -20,6 +20,7 @@ Show it at the start as "where we're headed". After each intake phase, compare t
 | resume.md | The resume source text. Every line traces to STORIES and NUMBERS |
 | John_Smith_Resume.docx / .pdf | Built from resume.md by tools/build_resume.py. Quality gate passed |
 | preview/page-1.png | The page image the AI looked at in the visual check |
+| cover-letter.md, preview/letter.png | The letter for that job. Like the resume, an example for tools/compare.py |
 | scanner-config.json | Keywords, places, floors, excludes tuned to the person |
 | sample-digest.txt | One morning's email |
 | sample-screen.md | A pasted posting and its verdict |

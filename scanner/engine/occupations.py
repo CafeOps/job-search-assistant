@@ -202,6 +202,21 @@ def kin_of(titles):
     return set().union(*(group for group in _KIN if group & mine))
 
 
+# Jobs that share the word but need another licence. They stay out, unless the user types them.
+_ANOTHER_JOB = {"nurse": {"vet": ("veterinary", "vet"), "dental": ("dental nurse",), "nursery": ("nursery nurse",), "associate": ("nursing associate", "nurse associate")}}
+
+
+def another_job(titles):
+    typed = " ".join(map(str, titles)).lower()
+    return [x for word, others in _ANOTHER_JOB.items() if re.search(rf"\b{word}s?\b", typed) for sign, names in others.items() if not re.search(rf"\b{sign}", typed) for x in names]
+
+
+def field_words(titles):
+    """The words of the same field: for a bookkeeper also "accountant", "accounts" and "payroll"."""
+    fields = [[w for w in counts if w not in VAGUE] for _, counts in FIELDS.values()]
+    return {w for f in fields if any(re.search(rf"\b{re.escape(x)}\b", str(t), re.I) for x in f for t in titles) for w in f}
+
+
 def _bare(job):
     return re.sub(r"\s+(?:jobs?|positions?|roles?|vacanc(?:y|ies))$", "", job.strip().lower())
 

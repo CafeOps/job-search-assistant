@@ -38,6 +38,12 @@ class NextStep(unittest.TestCase):
         self.assertIsNone(guide(harvest="skipped (resume only)", intake="skipped (LinkedIn only)", rules="deferred", resume="no prior resume",
                                 scan="not wanted", email="not wanted"))
 
+    def test_all_of_it_goes_on_the_next_day(self):
+        jobs_first = dict(harvest="skipped (quick start)", intake="quick start (phases 1, 3, 4) 2027-01-10", resume="imported, claims unconfirmed: x.docx", scan="tested", email="verified")
+        self.assertEqual(guide(**jobs_first, rules="to do"), "AGENTS.md")
+        self.assertEqual(guide(**jobs_first, rules="confirmed 2027-01-11"), "docs/03-resume-rules.md")         # and the resume after that
+        self.assertIsNone(guide(**{**jobs_first, "resume": "approved 2027-01-12"}, rules="confirmed 2027-01-11"))
+
     def test_persona_only_once_it_has_begun(self):
         self.assertIsNone(guide(persona="not started"))
         self.assertIsNone(guide(persona="declined 2027-01-10"))

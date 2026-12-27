@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .occupations import roles
-from .rules import related
+from .rules import related, type_said
 
 SHOWN_UNREAD, SHOWN_WAITING, SHOWN_NAMED = 10, 20, 15
 
@@ -24,7 +24,7 @@ def _pick(n, j, s, today):
             f"Where: {j['location']}" + (" (remote)" if j.get("remote_search") and "remote" not in j["location"].lower() else ""),
             f"Posted: {j['posted']}{fresh}  (source: {j['source']})",
             "Pay: " + (j.get("pay") or (f"the ad says {j['salary_box'][:80]}" if j.get("salary_box") else "none found in the ad, so ask first")),
-            "Type: " + "; ".join([j.get("type") or "unknown"] + ([f"level: {j['seniority']}"] if j.get("seniority") not in (None, "", "Not Applicable") else [])),
+            "Type: " + "; ".join([type_said(j) or "unknown"] + ([f"level: {j['seniority']}"] if j.get("seniority") not in (None, "", "Not Applicable") else [])),
             *([f"Matches: {', '.join(j['stack_hits'][:8])}"] if j.get("stack_hits") else []),
             *([f"Asks for: {' | '.join(j['asks'])}"] if j.get("asks") else []),
             f"Link: {j['link']}", *known, *(f"Flag: {f}" for f in flags), ""]
@@ -54,10 +54,11 @@ def _line(j):
 
 
 def _some(jobs, most):
-    return [_line(j) + (f"  [{j['uncertain']}]" if j.get("uncertain") else "") for j in jobs[:most]] + ([f"- ...and {len(jobs) - most} more"] if len(jobs) > most else [])
+    notes = lambda j: " ".join(x for x in (j.get("uncertain"), *j.get("concerns", [])) if x)
+    return [_line(j) + (f"  [{notes(j)}]" if notes(j) else "") for j in jobs[:most]] + ([f"- ...and {len(jobs) - most} more"] if len(jobs) > most else [])
 
 
-def _unread(jobs, s):
+def _unread(jobs, s, dry=False):
     """Postings that would not open (shown once), and how many are still waiting for their turn."""
     wanted = lambda j: not s.lane or s.lane.search(j["title"])
     failed = [j for j in jobs if j.get("tries") == 1 and wanted(j)]
@@ -67,19 +68,19 @@ def _unread(jobs, s):
         lines += ["COULD NOT CHECK (not rejected: the posting would not open. The next scan tries again, or follow the link):",
                   *_some(failed, SHOWN_UNREAD), ""]
     if later:
-        good = sum(bool(wanted(j)) for j in later) if s.lane else 0
-        lines += [f"{len(later)} more listings are waiting to be opened" + (f", {good} with a title from your list" if good else "") +
-                  ". The next scans do that, the best titles first.", ""]
+        good = sum(bool(wanted(j)) for j in later)
+        lines += [f"{good} more with a title from your list {'were not opened in this test. The daily scans open them' if dry else 'are waiting to be opened. The next scans do that'}, the best "
+                  "titles first." if good else f"{len(later)} more listings have other titles than yours.", ""]
     return lines
 
 
 def _waiting(jobs, s):
     if not jobs:
         return []
-    return [f"ALSO A MATCH ({len(jobs)}, in full in the next emails. max_picks decides how many come at a time):", *_some(jobs, SHOWN_WAITING), ""]
+    return [f"ALSO A MATCH ({len(jobs)}, in full next time):", *_some(jobs, SHOWN_WAITING), ""]
 
 
-def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting=(), hours=None, tips=(), first=False, expired=0, update="", changed=False):
+def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting=(), hours=None, tips=(), first=False, expired=0, update="", changed=False, often=(), dry=False):
     lines = []
     if report.problems:
         lines += ["SCAN PROBLEMS (fix these, the results below may be incomplete):", *(f"- {p}" for p in report.problems), ""]
@@ -103,10 +104,12 @@ def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting
     lines += _waiting(list(waiting), s)
     named = _more_at_named(near, s)
     lines += named + _close([j for j in near if not (named and j.get("chosen") and j["reject"] == "title not on your list")], picks, s.near_misses)
-    lines += _unread(unread, s)
+    if often:
+        lines += [f"FEW JOBS? The same searches found many jobs called {', '.join(f'{w} ({n})' for w, n in often)}. They stay out, because those words "
+                  "aren't on your list. Would some suit you too? Say which: they go into wanted_titles, and the next scan opens them.", ""]
+    lines += _unread(unread, s, dry)
     if picks:
-        lines += ["What do you think? For example: \"1 yes, 2 no, too junior\". Tell your assistant, or the start script when it asks. Your answers "
-                  "make the next lists better.", ""]
+        lines += ["What do you think? For example: \"1 yes, 2 no, too junior\". Type it in the start window, or tell your AI. It makes the next lists better.", ""]
     if tips:
         lines += ["ONCE A WEEK: WHAT WOULD MAKE THIS LIST BETTER", *(f"- {t}" for t in tips), ""]
     why = ", ".join(f"{n} {reason}" for reason, n in sorted(counts.items(), key=lambda x: -x[1]))

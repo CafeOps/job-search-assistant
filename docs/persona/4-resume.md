@@ -15,8 +15,8 @@ and the visual check. Run its resume pass when you finish here.
    audit or inspection, then an estimate, then scope) and how recent it is. Pick the top ones so that no
    two cover the same lane. The first bullet of the current job is the strongest match to the lane. Show the user the picks and the bench in ONE message.
    They swap what they like.
-3. **Write the bullets** from the story's own words. Shapes are in `../04-story-bank.md`. One proof point
-   each. A number keeps its status word ("estimated"). Fit the width band. No internal names.
+3. **Write the bullets** from the story's own words, by Rule 4 in `../03-resume-rules.md`. A number keeps its status word ("estimated"). No
+   internal names.
 4. **One duties bullet** for the current job: a scope line that says what they run day to day, so the reader
    sees the job and not only the projects.
 5. **Skills** come from confirmed rows in SKILLS.md only. "Daily at work" and "project at work" go in. Ask
@@ -39,8 +39,8 @@ and the visual check. Run its resume pass when you finish here.
 ## When the user says "just build it"
 
 Stop asking. Put the facts you still hold as unconfirmed in one numbered list, take one yes for the list
-(or their corrections), and build. A thin page is a list of gaps to show them, never a reason to cut true
-content or to keep interviewing. Compare the new page with their last resume: anything that disappeared is
+(or their corrections), and build. Still too thin, or behind the example (`../03-resume-rules.md`, step 5)? Show the page with the two or three questions that would help most.
+Compare the new page with their last resume: anything that disappeared is
 named, with the reason.
 
 ## One resume, not one per posting
@@ -50,5 +50,5 @@ a new fact. The cover letter does the rest. A separate variant file is only for 
 
 ## What makes a resume weak
 
-A list of duties with no result. A number with no unit or status. The team's work claimed as their own. A
-tool list with no use behind it. Adjectives. Internal project names. A summary anyone could have written.
+A list of duties with no result. The team's work claimed as their own. A tool list with no use behind it. Adjectives. A summary anyone could
+have written. The builder names thin lines (WEAK).

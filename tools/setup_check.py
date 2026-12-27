@@ -1,7 +1,8 @@
 """Setup check. The AI runs this first, before the harvest or the interview.
 
 It checks what this computer can do and writes the answer to SETUP.md in the user's data folder, so later
-steps don't fail halfway. It changes nothing except creating the data folder and that one file.
+steps don't fail halfway. It creates the data folder, notes "setup: done" in PROGRESS.md, and leaves a short AGENTS.md
+and CLAUDE.md there, so an assistant that opens that folder finds the kit. It changes nothing else.
 
 Usage:
   python tools/setup_check.py                      # check, and show which data folder is in use
@@ -11,6 +12,7 @@ Usage:
 import importlib.util
 import os
 import platform
+import re
 import shutil
 import sys
 import tempfile
@@ -25,8 +27,7 @@ import paths  # noqa: E402
 
 ROOT = paths.kit_root()
 
-TEMPLATES = ["PROFILE.md", "TARGETS.md", "SCREEN.md", "VOICE.md", "NUMBERS.md", "STORIES.md",
-             "DECISIONS.md", "PIPELINE.md", "PROGRESS.md", "RESUME-RULES.md", "AUTHORIZATIONS.md"]
+POINTER = "A job-hunt folder of the Job Search Assistant"
 
 
 def has_module(name):
@@ -170,9 +171,10 @@ def check(data, write=True):
         "This Python belongs to another app and its path changes when that app updates, so the daily scan would stop. "
         "With the user's OK: `winget install Python.Python.3.12`, then use `py -3`.")
 
-    missing = [t for t in TEMPLATES if not (ROOT / "templates" / "profile" / t).exists()]
-    row("Kit files complete", not missing, "all templates present" if not missing else f"missing: {missing}",
-        "The download is incomplete. Download the kit again as a ZIP from the original link.")
+    listed = ROOT / "tools" / "kit_files.txt"         # guides, templates and the example resumes: an AI that fetched single files lacks some
+    missing = [f for f in listed.read_text(encoding="utf-8").split("\n") if f and not (ROOT / f).exists()] if listed.exists() else ["tools/kit_files.txt"]
+    row("Kit files complete", not missing, "every file is there" if not missing else f"{len(missing)} missing, like {', '.join(missing[:3])}",
+        "The download is incomplete. Download the whole ZIP again, not single files: https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip")
 
     if write:
         try:
@@ -191,11 +193,12 @@ def check(data, write=True):
         "Optional: the data folder is inside a synced folder (OneDrive, iCloud, Dropbox, Google Drive), so your "
         "personal files will sync to that cloud service. Tell the user; move it only if they ask.")
 
+    resume_tools = f"`\"{sys.executable}\" -m pip install python-docx pypdfium2 pillow pypdf`"
     row("PDF text tool (pdftotext)", bool(tool("pdftotext")), tool("pdftotext") or "not found",
         "Optional. Helps read old PDF resumes. Windows: `winget install oschwartz10612.Poppler`, "
         "macOS: `brew install poppler`. Without it, PDFs are matched by file name only.")
     row("Word files (python-docx)", has_module("docx"), "importable" if has_module("docx") else "not installed",
-        f"Needed to build the resume as a Word file: `\"{sys.executable}\" -m pip install python-docx`")
+        f"Needed only to build a resume. Everything for it in one go: {resume_tools}")
     row("Password store package (keyring)", has_module("keyring"), "importable" if has_module("keyring") else "not installed",
         f"Needed only for the daily email (ask the user first): `\"{sys.executable}\" tools/email_setup.py --install-deps`")
     pdf_maker = tool("soffice") or tool("libreoffice") or word_installed(os_name)
@@ -203,7 +206,7 @@ def check(data, write=True):
         "Needed only for the resume. Without it you get the Word file, and the user saves the PDF from Word online or Google Docs.")
     row("Page images (pypdfium2 or pdftoppm)", has_module("pypdfium2") or bool(tool("pdftoppm")),
         "available" if has_module("pypdfium2") or tool("pdftoppm") else "not found",
-        f"Needed only to look at the finished resume page: `\"{sys.executable}\" -m pip install pypdfium2 pillow pypdf`")
+        f"Needed only to look at the finished resume page: {resume_tools}")
     row("git (optional)", bool(tool("git")), tool("git") or "not found",
         "Not needed. The kit works from a downloaded ZIP.")
     return os_name, rows, fixes
@@ -222,6 +225,23 @@ def report(data, os_name, rows, fixes, abil):
     lines += [f"| {a} | {b} | {c} |" for a, b, c in abil]
     lines += ["", "## To fix (ask the user before installing anything)"] + (fixes or ["- Nothing."])
     return "\n".join(lines) + "\n"
+
+
+def note(data, os_name):
+    """What an assistant would have to write by hand: the setup line in PROGRESS.md, and the way back to this kit."""
+    progress = data / "PROGRESS.md"
+    if progress.exists():
+        old = progress.read_text(encoding="utf-8", errors="replace")
+        new = re.sub(r"^- setup: not started\b.*$", f"- setup: done {datetime.now():%Y-%m-%d}", old, count=1, flags=re.M)
+        new = re.sub(r"^- AI tool and OS:[ \t]*$", f"- AI tool and OS: {os_name}", new, count=1, flags=re.M)
+        if new != old:
+            progress.write_text(new, encoding="utf-8")
+    pointer = (f"# {POINTER}\n\nThe kit is in `{ROOT}`. Read `AGENTS.md` there first and work by it, from \"Every session\" on.\n"
+               "The files here belong to the user. `PROGRESS.md` says where things stand.\n")
+    for name, text in (("AGENTS.md", pointer), ("CLAUDE.md", "@AGENTS.md\n")):
+        file = data / name
+        if not file.exists() or (name == "AGENTS.md" and POINTER in file.read_text(encoding="utf-8", errors="replace")):       # the kit may have moved
+            file.write_text(text, encoding="utf-8")
 
 
 def main(argv=None):
@@ -262,6 +282,8 @@ def main(argv=None):
     else:
         try:
             (data / "SETUP.md").write_text(out, encoding="utf-8")
+            if paths.is_chosen():
+                note(data, f"{platform.system()} {platform.release()}".strip())
         except OSError:
             pass
     print(out)

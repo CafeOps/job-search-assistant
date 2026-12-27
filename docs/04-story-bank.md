@@ -40,4 +40,4 @@ When the log grows, read it for entries with numbers and outcomes and turn the b
 
 ## Story to bullet
 
-Pick the lane, lead with the verb, keep one proof point, fit the width band (`docs/03-resume-rules.md`). Shapes: "Built <thing> that <result>, <scope or number>" or "<Verb> <lane> across <scope>, like <one proof point>".
+Pick the lane and write the line by Rule 4 in `docs/03-resume-rules.md` ("Lines that get a call").

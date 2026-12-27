@@ -6,7 +6,7 @@ does. Recruiters and background checks compare them. LinkedIn often moves its bu
 **LinkedIn only, or no persona build?** Copy `PERSONA.md` and `SKILLS.md` from `templates/persona/` into `<data>/`, unless they are there.
 Take the facts from the approved resume, or from the claim check of the one they have (`../03-resume-rules.md`). A wrong fact in it: save
 the right one, and leave the `resume:` line at `imported, claims unconfirmed`. No resume: ask for each job's employer, title and months
-(PROFILE.md). Always ask what they do day to day and with what (a yes for each skill), which jobs the page should speak to (TARGETS.md),
+(PROFILE.md). Always ask what they do day to day, how much of it (how many, how often, with whom) and with what, which jobs the page should speak to (TARGETS.md),
 which title LinkedIn should show (Rule 3), and whether the search is quiet.
 
 ## What counts most
@@ -29,7 +29,7 @@ can check: a licence, a link, a finished project, a recommendation.
 
 ## Who edits
 
-You draft every field under "Profile text" in `<data>/PERSONA.md`. The user approves each one and pastes it in. Don't type or click on
+You draft every field under "Profile text" in `<data>/PERSONA.md`, note it in PROGRESS.md, and put the full text in the chat too. The user approves each one and pastes it in. Don't type or click on
 LinkedIn for them: it can restrict accounts that an AI agent works in.
 
 ## Field by field

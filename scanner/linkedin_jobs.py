@@ -284,6 +284,39 @@ def alike(asked, offered):
     return bool(a and b and (a <= b or b <= a)) or joined(asked) in joined(offered)
 
 
+# LinkedIn finds "Houston, Texas", but nothing for "Houston, TX", and for "New York, NY" a village called Nyack.
+REGIONS = dict(x.split(" ", 1) for x in (
+    "AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|"
+    "IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|"
+    "NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|"
+    "TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming|AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|"
+    "NS Nova Scotia|ON Ontario|PE Prince Edward Island|QC Quebec|SK Saskatchewan|UK United Kingdom|USA United States|US United States").split("|"))
+
+
+def full_place(name):
+    """'Houston, TX' and 'houston tx' -> 'Houston, Texas'."""
+    return re.sub(rf"(?:\s*,\s*|(?<=\w)\s+)({'|'.join(REGIONS)})(?=\s*(?:,|$))", lambda m: ", " + REGIONS[m.group(1).upper()], name.strip(), flags=re.I)
+
+
+def place_parts(name):
+    return [re.sub(r"[^\w\s]", "", p).strip().lower() for p in name.split(",")]
+
+
+def town_first(name, hits):
+    """LinkedIn answers "columbus" with the whole metro area and "new york" with the whole state, and then "within 30 miles" brings jobs 80 miles away.
+    The town itself is meant."""
+    if not hits:
+        return hits
+    is_area = lambda h: re.search(r"\barea\b", h["displayName"], re.I)
+    town, (first, _, rest) = place_parts(name)[0], hits[0]["displayName"].partition(",")
+    if is_area(hits[0]):
+        region = re.sub(r"\s*(?:metropolitan )?area\b", "", rest, flags=re.I).strip().lower()     # not London in Ontario
+        same = [h for h in hits if place_parts(h["displayName"])[0] == town and region in h["displayName"].lower() and not is_area(h)]
+    else:
+        same = [h for h in hits if place_parts(h["displayName"])[:2] == [town, town]] if place_parts(first)[0] == town and "," not in rest else []       # New York, New York
+    return same or hits
+
+
 class LinkedIn:
     """Search and read public postings through a PoliteClient.
 
@@ -294,11 +327,8 @@ class LinkedIn:
         self.lookups = {} if lookups is None else lookups
         self.closest = {}       # an employer name that wasn't found -> the name LinkedIn offered instead
 
-    def _look_up(self, kind, name):
-        """-> {"id", "name"}, None when LinkedIn doesn't know the name, or False when it could not be asked."""
-        key = f"{kind}:{' '.join(name.lower().split())}"
-        if key in self.lookups:
-            return self.lookups[key]
+    def _offers(self, kind, name):
+        """What LinkedIn suggests for a name, or None when it could not be asked."""
         q = {"typeaheadType": kind, "query": name}
         if kind == "GEO":
             q["geoTypes"] = "POPULATED_PLACE,ADMIN_DIVISION_1,ADMIN_DIVISION_2,MARKET_AREA,COUNTRY_REGION"
@@ -307,12 +337,28 @@ class LinkedIn:
             hits = json.loads(body) if status == 200 else None
         except ValueError:
             hits = None
-        if not isinstance(hits, list):
+        return [h for h in hits if isinstance(h, dict) and h.get("id") and h.get("displayName")] if isinstance(hits, list) else None
+
+    def _look_up(self, kind, name):
+        """-> {"id", "name"}, None when LinkedIn doesn't know the name, or False when it could not be asked."""
+        key = f"{kind}:{' '.join(name.lower().split())}"
+        if key in self.lookups:
+            return self.lookups[key]
+        hits = self._offers(kind, name)
+        if hits is None:
             return False
-        hits = [h for h in hits if isinstance(h, dict) and h.get("id") and h.get("displayName")]
+        full = full_place(name) if kind == "GEO" else name
+        if full != name:
+            town = place_parts(full)[0]
+            first = lambda h: place_parts(h["displayName"])[0]
+            if town not in map(first, hits):
+                more = self._offers(kind, full)
+                if more is None:
+                    return False
+                name, hits = full, sorted((h for h in more if town in first(h)), key=lambda h: first(h) != town) or hits
         exact = [h for h in hits if h["displayName"].lower() == name.strip().lower()]
-        # "Acme Health" must not become "Acme Cleaning". For a place LinkedIn's first answer is right: it knows that NYC is New York.
-        good = hits if kind == "GEO" else [h for h in hits if alike(name, h["displayName"])]
+        # "Acme Health" must not become "Acme Cleaning".
+        good = town_first(name, hits) if kind == "GEO" else [h for h in hits if alike(name, h["displayName"])]
         best = (exact or good or [None])[0]
         self.lookups[key] = best and {"id": str(best["id"]), "name": best["displayName"]}
         if best:        # "Acme Life" can be "Acmelife" there, and who asks for "Acmelife" may get nothing

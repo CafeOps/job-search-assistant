@@ -3,7 +3,8 @@
 ## Banned words and phrases (THE one list, paste into every drafting brief)
 leveraged, spearheaded, streamlined, seamless, seamlessly, synergy, orchestrated, passionate, dynamic,
 results-driven, go-getter, "in order to", "it is worth noting", "responsible for", "helped to", utilized,
-cutting-edge, best-in-class, "proven track record"
+cutting-edge, best-in-class, "proven track record", ensuring, successfully, effectively, efficiently, "as needed", "on a daily basis",
+"in a timely manner", "a wide range of", "a variety of", fast-paced, high-quality, detail-oriented, hardworking, "team player"
 
 Punctuation: no em or en dashes. No semicolons in bullets.
 

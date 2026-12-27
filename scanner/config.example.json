@@ -39,7 +39,7 @@
   "max_detail_fetches": 60,
   "max_minutes": 30,
   "max_age_hours": 48,
-  "first_scan_days": 14,
+  "first_scan_days": 30,
   "catch_up_days": 7,
   "email": {"mode": "smtp", "from": "you@example.com", "to": "you@example.com", "smtp_host": "smtp.gmail.com", "smtp_port": 465, "subject_prefix": "Job picks", "skip_empty": false}
 }

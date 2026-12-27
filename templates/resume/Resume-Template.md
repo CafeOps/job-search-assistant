@@ -3,7 +3,7 @@ City, Region | 555-555-0100 | you@example.com | linkedin.com/in/yourname
 Headline: Target Job Title | Two or Three Main Skills
 
 ## Summary
-Two or three plain sentences: what you do, for how long, in which kind of company, and what you are known for.
+Two or three full lines: who you are, with years and field, and the one or two proofs with a number that fit the job you want. No wishes.
 
 ## Skills
 - **Area one:** tool, tool, tool, tool
@@ -13,14 +13,14 @@ Two or three plain sentences: what you do, for how long, in which kind of compan
 ## Experience
 ### Job Title (HR record or approved title) | Mon YYYY to Present
 **Employer** | City, Region
-- Verb + what you do in this lane, with one proof point
-- Verb + result with a number from NUMBERS.md + how
-- Verb + what you do in this lane, with one proof point
+- What you did + how many or how big + with what or for whom + what came of it
+- The best match for the job you want comes first, with a number from NUMBERS.md
+- Five to seven lines for the newest job, no two about the same thing
 
 ### Job Title | Mon YYYY to Mon YYYY
 **Employer** | City, Region
-- Verb + what you did, with one proof point
-- Verb + result with a number + how
+- What you did + how many or how big + with what or for whom + what came of it
+- Three or four lines for the job before
 
 ## Education
 ### Degree, Program | YYYY (or: In progress)

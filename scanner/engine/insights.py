@@ -11,26 +11,46 @@ from collections import Counter, defaultdict
 
 from . import rules
 from .jobs import job_key
+from .occupations import VAGUE
 from .places import eligible
 from .settings import KNOWN, PLAIN, Settings, shown, standard, unknown_settings
 from .sources import BOARDS
 
 ANSWER = re.compile(r"^\s*#?(\d+)\s*[:=.)-]?\s*(yes|no|y|n|good|bad|applied)\b[\s:,.-]*(.*)$", re.I)
+OPINION = re.compile(r"^\s*#?(\d+)(?:\s*[:=.)-]\s*|\s+)([a-z].*)$", re.I)          # "5 too far"
+APPLIED = re.compile(r"(?:(?:i|i've|have|just)\s+)*(?:already\s+)?applied\b", re.I)
+LIKES = re.compile(r"(?:(?:it|this|that|looks?|sounds?|seems?|is|are|very|really|quite|pretty|i|i'd|i'll|would|will|definitely|absolutely)\s+)*(?:yeah|yep|yup|good|great|nice|perfect|excellent|"
+                   r"awesome|cool|ok(?:ay)?|interest\w*|like|love|maybe|fine|sure|definitely|absolutely|not bad|(?:would|could) work|works for me|this one|(?:want to |going to )?apply)\b(?!\s+not\b)", re.I)
+DISLIKES = re.compile(r"\b(?:nope|nah|not(?! sure)|never|too|far|away|low|bad|skip|pass|hate|wrong|boring|cannot|(?:do|does|is|ca|wo)n'?t)\b", re.I)
+# A number starts a new answer only when a word like these follows. In "2 no, 12-hour shifts" and "2 no, 18 an hour" it belongs to the reason.
+_STARTS = (r"(?:yes|no|y|n|nope|nah|yeah|yep|yup|good|bad|applied|already|too|way|not|looks?|sounds?|seems?|is|are|i|i'd|i'll|i've|maybe|ok|okay|great|nice|perfect|excellent|awesome|cool|fine|sure|"
+           r"like|love|hate|skip|pass|very|really|quite|pretty|definitely|absolutely|would|will|want|never|interest\w*)\b")
+_NUMBER = r"#?\d{1,2}(?:\s*[:=.)-]\s*|\s+)"
+NEXT = re.compile(rf"[;\n]|,\s*(?={_NUMBER}{_STARTS})|(?<!band)(?<!grade)(?<!level)(?<!tier)\s+(?={_NUMBER}(?:yes|no|applied|too)\b)", re.I)
+SHARED = re.compile(rf"(?<![\w$.,-])#?(\d{{1,2}})((?:\s*(?:,|&|\+|and)\s*#?\d{{1,2}}\b)+)(?:\s*[:=.)-]\s*|\s+)(?={_STARTS})([^,;\n]*)", re.I)          # "1 and 3 yes"
 
 
 # ---------- the user's answers ----------
 
 def parse_answers(texts):
-    """'1 yes', '2 no, too junior', or both in one text -> [(number, 'yes'|'no'|'applied', reason)]. Raises ValueError."""
-    out = []
-    for part in re.split(r"[;\n]|,(?=\s*#?\d+\s*[:=.)-]?\s*(?:yes|no|y|n|good|bad|applied)\b)", "; ".join(texts), flags=re.I):
-        if not part.strip():
-            continue
-        m = ANSWER.match(part)
-        if not m:
+    """'1 yes', '2 no, too junior', '3 too far', '4 and 5 no', or all in one text -> [(number, 'yes'|'no'|'applied', reason)].
+    Raises ValueError for what isn't clear: a wrong "no" would hide jobs."""
+    out, text = [], SHARED.sub(lambda m: "; ".join(f"{n} {m.group(3)}" for n in re.findall(r"\d+", m.group(1) + m.group(2))), "; ".join(texts))
+    for part in filter(str.strip, NEXT.split(text)):
+        m, said = ANSWER.match(part), OPINION.match(part)
+        if m:
+            word, reason = m.group(2).lower(), m.group(3).strip()
+            answer = {"y": "yes", "good": "yes", "n": "no", "bad": "no"}.get(word, word)
+        elif said and not part.strip().endswith("?"):
+            reason = said.group(2).strip()
+            answer = "yes" if LIKES.match(reason) else "no" if DISLIKES.search(reason) else ""
+        else:
+            answer = reason = ""
+        if APPLIED.match(reason):
+            answer = "applied"
+        if not answer:
             raise ValueError(f"I can't read '{part.strip()}'. Write a number and yes, no or applied, like: 2 no, too junior")
-        word = m.group(2).lower()
-        out.append((int(m.group(1)), {"y": "yes", "good": "yes", "n": "no", "bad": "no"}.get(word, word), m.group(3).strip()))
+        out.append((int((m or said).group(1)), answer, reason))
     return out
 
 
@@ -97,6 +117,31 @@ def compare(postings, before, after):
         elif now and not was:
             lost.append((p, now))
     return gained, lost
+
+
+_LEVEL = {"senior", "sr", "junior", "jr", "intermediate", "lead", "principal", "staff", "head", "chief", "entry", "level", "the", "and", "of", "for", "in", "to"}
+
+
+def near_titles(jobs, s, least=3, most=3):
+    """What many jobs in the same searches are called when it isn't on the user's list -> [(words, how many)]. In a field we know, only words of that field."""
+    if not s.lane:
+        return []
+    titles = {}
+    for j in jobs:
+        if j["reject"] in (None, "title not on your list") and rules.closeness(j["title"], s) == (2 if s.field else 3):
+            first = re.split(r"\s[-\u2013|:]\s|[,(/]", j["title"].lower())[0]
+            titles[first, j["company"]] = [w for w in re.findall(r"[^\W\d_][\w&'+-]+", first) if w not in _LEVEL]
+    out = []
+    while titles and len(out) < most:
+        count = Counter(p for w in titles.values() for p in {*(x for x in w if x not in VAGUE), *(" ".join(x) for x in zip(w, w[1:]) if not VAGUE.issuperset(x))}
+                        if (not s.field or s.field.search(p)) and not any(p in w for w, _ in out))
+        word, n = max(count.items(), key=lambda x: (x[1], -len(x[0]), x[0]), default=("", 0))
+        if n < least:
+            break
+        word = max((p for p, c in count.items() if word in p.split() and c >= 0.7 * n), key=lambda p: (len(p.split()), count[p]), default=word)      # "accounts payable", not "accounts"
+        out.append((word, count[word]))
+        titles = {k: w for k, w in titles.items() if word not in " ".join(w)}
+    return out
 
 
 def unopened(lines, before, after, opened=()):

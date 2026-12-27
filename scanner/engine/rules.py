@@ -160,6 +160,11 @@ def named_in_text(j, s):
     return bool(s.lane.search(said)) and not any(rx and rx.search(s.own_titles.sub(" ", said) if s.own_titles else said) for rx in (s.title_seniority, s.title_words))
 
 
+def closeness(title, s):
+    """0: what the user typed. 1: another title from their list. 2: the same field. 3: something else."""
+    return 0 if s.typed and s.typed.search(title) else 1 if not s.lane or s.lane.search(title) else 2 if s.field and s.field.search(title) else 3
+
+
 def related(j, s):
     """Much the same kind of work, at an employer that the user named."""
     return bool(j.get("chosen") and s.kin & roles(j["title"]))
@@ -188,6 +193,9 @@ _TYPE_SAID = re.compile(rf"\b(?:job|employment|position|contract) type\W{{1,3}}(
                         rf"(?:job|role|position|opportunity)|(?:^|[\n.;:!*\u2022]\s*)({_KIND}) only\b", re.I)
 
 
+_HOURS_SAID = re.compile(r"\bworking pattern\W{0,4}((?:full|part)[\s-]?time\b[^\n]{0,60})", re.I)
+
+
 def type_said(j):
     """The employment type. Not every site has a field for it, and then the text often says it: "This is a part-time position".
     Small employers tick "Internship" on LinkedIn for ordinary jobs, so that only counts when the ad speaks of one."""
@@ -195,7 +203,9 @@ def type_said(j):
             r"\bintern|\bplacement|\bco-?op\b|\bstudent|\btrainee|\bgraduate", f"{j['title']} {j.get('desc') or ''}", re.I):
         return ""
     m = None if j.get("type") else _TYPE_SAID.search(j.get("desc") or "")
-    return j.get("type") or (next(filter(None, m.groups())) if m else "")
+    kind = j.get("type") or (next(filter(None, m.groups())) if m else "")
+    hours = None if re.search(r"\b(?:full|part)[\s_-]?time", kind, re.I) else _HOURS_SAID.search(j.get("desc") or "")      # the NHS: "Permanent", and the hours further down
+    return ", ".join(x for x in (kind, hours and hours.group(1).strip()) if x)
 
 
 def _unwanted(kind, s):

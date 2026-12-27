@@ -76,9 +76,26 @@ class Answers(unittest.TestCase):
         self.assertEqual([types(x) for x in ("full-time or part-time", "full-time", "part time", "both")], [[], ["part-time"], ["full-time"], []])
         self.assertEqual(start.least_pay("35 thousand"), (35000, 16.83))
 
+    def test_a_nurse_gets_no_vet_nurse_jobs(self):
+        skipped = lambda titles: start.make_settings({**NURSE, "titles": titles})["title_exclude_words"]
+        self.assertEqual([w in skipped("community nurse") for w in ("veterinary", "nurse associate")], [True, True])
+        for own in ("veterinary nurse", "vet nurse"):
+            self.assertFalse({"veterinary", "vet"} & set(skipped(own)))
+        self.assertNotIn("veterinary", skipped("line cook"))
+
+    def test_people_write_the_no_again(self):
+        cfg = start.make_settings({**NURSE, "skip_titles": "no nights, Manager", "skip_employers": "staffing agencies, Acme Agency Ltd"})
+        s = Settings(cfg)
+        self.assertEqual(cfg["title_exclude_words"][:3], ["nights", "night", "Manager"])
+        self.assertEqual(start.unwanted("no nights or weekends"), ["nights", "night", "weekends", "weekend"])
+        self.assertFalse(s.exclude_companies.search("Walter Reed National Medical Center") or s.exclude_companies.search("Hays CISD"))
+        self.assertTrue(s.exclude_companies.search("ABC Staffing") and s.exclude_companies.search("Acme Agency Ltd"))
+        self.assertFalse(s.exclude_companies.search("City Hospital"))
+
     def test_no_is_not_a_word_to_look_for(self):
         cfg = start.make_settings({**NURSE, "skip_employers": "nope", "skip_titles": "None", "skills": "n/a", "warn": "No."})
-        self.assertEqual([cfg[k] for k in ("exclude_companies", "title_exclude_words", "skills", "watch_for")], [[], [], [], []])
+        self.assertEqual([cfg[k] for k in ("exclude_companies", "skills", "watch_for")], [[], [], []])
+        self.assertNotIn("no", cfg["title_exclude_words"])
 
     def test_part_time_and_salaried_jobs_against_an_hourly_wish(self):
         s = Settings(start.make_settings({**NURSE, "hours": "both", "pay": "17.50"}))
@@ -164,6 +181,17 @@ class Conversation(Case):
     @staticmethod
     def ai():
         raise start.NoAnswer("none here")
+
+    def test_a_short_list_offers_the_titles_that_came_up_a_lot(self):
+        for typed, want in (("1", ["nurse", "carer"]), ("the support worker ones", ["nurse", "support worker"]), ("yes", ["nurse", "carer", "support worker"]), ("yes 2", ["nurse", "support worker"]),
+                            ("yes, carer", ["nurse", "carer"]), ("no", ["nurse"]), ("", ["nurse"])):
+            self.store.update_status(near_titles=[["carer", 9], ["support worker", 4]])
+            t = start.Talk(self.store, client(), ask=lambda prompt: typed, say=lambda line: None)
+            t.file, cfg = self.folder / "c.json", {"keywords": ["nurse"], "wanted_titles": ["nurse"]}
+            self.assertEqual(t.widen(cfg), want != ["nurse"], typed)
+            self.assertEqual(cfg["wanted_titles"], want)
+        self.store.update_status(near_titles=[])
+        self.assertFalse(start.Talk(self.store, client(), ask=lambda prompt: self.fail("nothing to ask")).widen({"wanted_titles": ["nurse"]}))
 
     def talk(self, web, *typed):
         typed, said = list(typed), []

@@ -39,7 +39,7 @@ JUST MISSED (one of your settings kept these out. Want jobs like one of them? Sa
 COULD NOT CHECK (not rejected: the posting would not open. The next scan tries again, or follow the link):
 - Administrative Coordinator - Lakeview Freight (Chicago, IL): https://www.linkedin.com/jobs/view/0000000002/  [the full posting could not be opened]
 
-What do you think? For example: "1 yes, 2 no, too junior". Tell your assistant, or the start script when it asks. Your answers make the next lists better.
+What do you think? For example: "1 yes, 2 no, too junior". Type it in the start window, or tell your AI. It makes the next lists better.
 
 9 listings checked; rejected: 1 title too senior, 1 already applied, 1 title you don't want, 1 location, 1 under pay floor.
 Batch: 20270207-121500

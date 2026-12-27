@@ -3,33 +3,30 @@ Chicago, IL | 312-555-0146 | john.smith.jobs@example.com | linkedin.com/in/john-
 Headline: Office Administrator | Scheduling, Insurance Claims and Front Desk
 
 ## Summary
-Office administrator with 5+ years in dental and physical therapy clinics. Runs schedules, claim checks and supplies, and writes down procedures that the whole front desk can follow.
+Office administrator with five years in dental and physical therapy clinics. Plans the week for 14 staff, checks the insurance claims of 6 clinics every evening, and has written the 11 procedures that temporary staff work from.
 
 ## Skills
-- **Office:** staff and patient scheduling, front desk, records, supplies, written procedures
-- **Billing:** insurance claims, month-end summaries, QuickBooks (entering and checking)
-- **Software:** Excel, Word, Outlook, Dentrix, mail merge
+- **Office:** staff and patient scheduling, front desk, phones, records, written procedures, training
+- **Billing and supplies:** insurance claims, codes and signatures, month-end summaries, orders for 6 clinics
+- **Software:** Excel (certified), Dentrix, QuickBooks (entering and checking), Word mail merge, Outlook
 
 ## Experience
 ### Office Administrator | Mar 2023 to Present
 **Lakeshore Dental Group** | Chicago, IL
-- Moved the weekly schedule of 14 staff from paper to Excel, which saves 6.5 planning hours per week.
-- Rewrote the reminder texts for patients, with an estimated 31% drop in missed appointments.
-- Wrote 11 front-desk procedures that new and temporary staff follow, from opening to closing time.
-- Check insurance claims every evening for missing codes and signatures before they are sent.
-- Trained 9 new staff on booking, check-in and phones, with a one-page guide for each of the three.
-- Order supplies for all clinics and answer billing questions, using Dentrix, Excel and QuickBooks.
+- Moved the weekly schedule of 14 staff from paper to Excel, and cut the planning from 8 hours to 1.5 a week
+- Rewrote the reminder texts after reading a month of no-shows: missed visits fell from 62 to 43 a month
+- Wrote 11 front-desk procedures and tested each on a new colleague, so that temporary staff can start alone
+- Check the insurance claims of 6 clinics every evening and call the same day when a code or signature is missing
+- Trained 9 new staff on booking, check-in and phones with three short lessons and a one-page guide each
+- Merged the supply lists of 6 clinics into one that says who orders what: rush orders fell from 5 a month to 1
+- Replaced shift swaps by text message with a form that both people sign before the schedule changes
 
 ### Front Desk Coordinator | Jun 2021 to Feb 2023
 **Westbrook Physical Therapy** | Chicago, IL
-- Checked insurance claims before sending, with 94.2% accepted the first time in the yearly review.
-- Rebuilt the month-end billing summary in Excel, cutting manual copy-and-paste steps from 12 to 3.
-- Set up a mail merge for the recall letters to patients, saving an estimated 4 hours per week.
-- Booked patients, greeted visitors and kept the paper and digital records of the clinic in order.
-
-## Projects
-- **One supply list:** Moved 6 clinics to one shared supply list, so nobody orders the same item twice.
-- **Shift swap form:** A one-page form that shows who works which shift when two people trade days.
+- Checked every insurance claim against my own checklist: first-time acceptance rose from about 80% to 94%
+- Rebuilt the month-end billing summary with Excel formulas, which took it from 12 manual steps to 3
+- Set up a weekly mail merge for recall letters that were typed one by one, saving an estimated 4 hours a week
+- Ran the front desk for about 60 patients a day with one colleague: booking, check-in, phones and records
 
 ## Education
 ### Associate in Arts | 2021

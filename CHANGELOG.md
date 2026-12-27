@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.1.0 (December 2026)
+
+Tried out from start to finish by simulated job seekers in many trades, on Windows, with the AI model of an ordinary paid plan. These are the places where they got stuck.
+
+### Resumes and letters that hold up
+- **Four example resumes and two example letters** (`examples/benchmarks`) show how good "finished" looks: a first job, a hands-on trade, an office job and a
+  change of field. `tools/compare.py` puts the draft next to the closest one, and a critic scores both without knowing whose they are. Is the draft
+  behind, the AI asks for the missing facts and tries again, until it holds up or you say that this is all. A sentence copied from an example doesn't pass.
+- **A page that is thin doesn't pass.** `tools/build_resume.py` ends with an error, and refuses `--publish`, when the page is under 85% full, when a line
+  wraps, when more than two lines are short or when a word stands alone. Everything true is on the page already? `--allow-short` takes a roomier layout.
+- The AI asks with a list to tick: people remember what they did when they see it.
+- A cleaner look with six spacings, and cover letters in the same look: `--letter`.
+
+### Better first lists
+- The search uses your town, not the whole region around it. "Houston, TX" is understood, and "New York" means the city. Titles that you typed come first,
+  before other jobs at an employer you like.
+- Few jobs? The list says which other titles came up often, and searches again when you say yes.
+- Answer the way you talk: "5 too far", "1 and 3 yes", "2 already applied". "No nights" and "staffing agencies" do what they say. Warnings also show in
+  the short list.
+- The first scan looks 30 days back. An AI can read the full ads after a test run.
+
+### Fewer clicks and questions
+- One command sets everything up, in the folder you opened. "Continue" works from there. With "All of it", jobs come first.
+- The start of the day puts interviews, offers and deadlines first.
+- Text in an ad that is aimed at an AI is shown to you, and not followed.
+
 ## 2.0.0 (December 2026)
 
 For everyone now: any kind of work, with or without an AI. Your settings file, your job-hunt folder and your schedule keep working: download the

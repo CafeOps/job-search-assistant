@@ -26,7 +26,7 @@ class Queue(Case):
         jobs = [fresh(i) for i in range(1, 5)]          # 4 picks, 2 per email
         body, first, _ = self.scan(jobs)
         self.assertEqual(body.count("Link: "), 2)
-        self.assertIn("ALSO A MATCH (2, in full in the next emails", body)      # nothing is hidden while it waits
+        self.assertIn("ALSO A MATCH (2, in full next time", body)      # nothing is hidden while it waits
         self.assertIn("- Line Cook Team 3 - Acme", body)
         body, second, _ = self.scan([], now=LATER)      # the first email failed, so the same two come again
         self.assertEqual(body.count("Link: "), 2)
@@ -102,7 +102,8 @@ class Memory(Case):
         for path, content in before.items():
             self.assertEqual(path.read_bytes(), content, path.name)
         new = {p.name for p in self.folder.rglob("*") if p.is_file()} - {p.name for p in before}
-        self.assertEqual(new, {preview.name, preview.with_suffix(".html").name, preview.with_suffix(".json").name, "2027-02-10.jsonl.gz"})   # the last one is for --try
+        ad = next(p for p in self.store.picks.glob("*.txt") if "Team 2" in p.name)
+        self.assertEqual(new, {preview.name, preview.with_suffix(".html").name, preview.with_suffix(".json").name, ad.name, "2027-02-10.jsonl.gz"})   # the texts: for an AI and for --try
 
     def test_looks_back_further_after_days_off(self):
         s, ago = settings(), lambda days: {"last_scan": "x", "searched": {"linkedin": (NOW - dt.timedelta(days=days)).isoformat()}}
@@ -115,10 +116,10 @@ class Memory(Case):
         self.assertEqual(scan_module.look_back(s, {"last_scan": "2027-02-06 15:00"}, NOW, "linkedin"), 4 * 24 + 12)
 
     def test_the_first_scan_looks_far_back(self):
-        self.assertEqual(scan_module.look_back(settings(), {}, NOW, "linkedin"), 14 * 24)
+        self.assertEqual(scan_module.look_back(settings(), {}, NOW, "linkedin"), 30 * 24)
         self.assertEqual(scan_module.look_back(settings(first_scan_days=0), {}, NOW, "linkedin"), 48)
         added_later = {"last_scan": "x", "searched": {"linkedin": NOW.isoformat()}}
-        self.assertEqual(scan_module.look_back(settings(), added_later, NOW, "watchlist"), 14 * 24)
+        self.assertEqual(scan_module.look_back(settings(), added_later, NOW, "watchlist"), 30 * 24)
 
     def test_a_new_employer_is_read_a_month_back(self):
         status = {"last_scan": "x", "searched": {"linkedin": NOW.isoformat(), "watchlist: Acme": (NOW - dt.timedelta(days=1)).isoformat()}}
@@ -177,7 +178,26 @@ class Reading(Case):
         jobs = [linkedin_job(n, title=f"Office Clerk {n}") for n in range(5)] + [linkedin_job(9)]
         body, _, _ = self.scan(jobs, max_detail_fetches=1)
         self.assertEqual(self.opened, ["Line Cook"])
-        self.assertIn("5 more listings are waiting to be opened. The next scans", body)
+        self.assertIn("5 more listings have other titles than yours.", body)
+        body, _, _ = self.scan([linkedin_job(n, title=f"Line Cook {n}", company=f"Co {n}") for n in range(20, 23)], max_detail_fetches=1, dry=True)
+        self.assertIn("with a title from your list were not opened in this test. The daily scans open them", body)
+
+    def test_a_title_from_the_same_field_goes_before_any_other(self):
+        s = settings(keywords=["office manager"], wanted_titles=["office manager"])
+        jobs = [{**linkedin_job(n, t, company=f"Co {n}", chosen=n == 1), "age_hours": n} for n, t in
+                enumerate(["Pharmacy Assistant", "River Engineer", "Quality Analyst", "Administrative Assistant", "Medical Office Manager", "Office Manager"])]
+        self.assertEqual([j["id"][-1] for j in scan_module.reading_order(jobs, s, set())], ["4", "5", "3", "1", "0", "2"])
+
+    def test_the_title_that_was_typed_comes_first_in_the_list(self):
+        found = [job(jid="1", title="Lead Nurse", company="A"), job(jid="2", title="Practice Nurse", company="B", published=(NOW - dt.timedelta(hours=20)).isoformat())]
+        body, _, _ = self.scan(found, keywords=["practice nurse"], wanted_titles=["practice nurse", "nurse"], skills=[], title_exclude_seniority=[])
+        self.assertLess(body.index("Practice Nurse"), body.index("Lead Nurse"))
+
+    def test_an_employer_they_like_does_not_beat_the_title_they_want(self):
+        found = [job(jid="3", title="Plant Operator", company="City Hall", chosen=True), job(jid="4", title="Line Cook", company="Bolt"), job(jid="5", title="Line Cook", company="City Hall", chosen=True)]
+        body, _, _ = self.scan(found, keywords=["line cook"], wanted_titles=["line cook"], min_skills_other_titles=0, max_picks=3)
+        self.assertLess(body.index("1. Line Cook - City Hall"), body.index("2. Line Cook - Bolt"))
+        self.assertIn("3. Plant Operator - City Hall", body)      # an employer they like, another job
 
     def test_one_long_list_cannot_use_up_the_budget(self):
         jobs = [linkedin_job(n, company=f"Co {n}") for n in range(6)] + [job(src="workday", jid="w", company="Dream Employer", desc="")]
@@ -306,7 +326,7 @@ class Digest(Case):
         body, _, _ = self.scan([at(1, "Office Assistant", "Welcome visitors.", "Law Firm"), at(2, "Program Coordinator", "Do the scheduling."),
                                 at(3, "Program Coordinator", "Do the scheduling.", "Another College"), at(4, "Event Coordinator", "Plan weddings."),
                                 at(5, "Assistant, Associate or Full Professor - Surgery", "Teach.")], **mine)
-        self.assertLess(body.index("1. Program Coordinator - Lakeside University"), body.index("2. Office Assistant - Law Firm"))
+        self.assertLess(body.index("1. Office Assistant - Law Firm"), body.index("2. Program Coordinator - Lakeside University"))       # a title from their list goes first
         self.assertIn("much the same kind of work at an employer you named", body)
         self.assertIn("MORE AT THE EMPLOYERS YOU NAMED (1, with another title than yours):\n- Event Coordinator - Lakeside University", body)
         self.assertNotIn("3. ", body)
@@ -389,19 +409,19 @@ class Digest(Case):
         run(NOW)
         run(NOW + dt.timedelta(days=1))
         self.assertLessEqual(self.last.hours, 48)
-        self.assertIn("You changed what you look for, so this one looked back 14 days", run(NOW + dt.timedelta(days=2), keywords=["nurse"]))
+        self.assertIn("You changed what you look for, so this one looked back 30 days", run(NOW + dt.timedelta(days=2), keywords=["nurse"]))
         run(NOW + dt.timedelta(days=3), keywords=["nurse"])
         self.assertLessEqual(self.last.hours, 48)
 
     def test_the_first_look_also_asks_for_the_newest(self):
-        two_weeks, two_days = f"f_TPR=r{14 * 24 * 3600}", f"f_TPR=r{48 * 3600}"
+        a_month, two_days = f"f_TPR=r{30 * 24 * 3600}", f"f_TPR=r{48 * 3600}"
         web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("jobPosting/", posting()).add("seeMoreJobPostings", "")
-        web.add(two_weeks, "".join(card(n, f"Line Cook {n}", day="2027-02-01") for n in range(1, 61))).add(two_days, card(99, "Line Cook Today", day="2027-02-10"))
+        web.add(a_month, "".join(card(n, f"Line Cook {n}", day="2027-02-01") for n in range(1, 61))).add(two_days, card(99, "Line Cook Today", day="2027-02-10"))
         run = lambda days: self.scan(web=web, now=NOW + dt.timedelta(days=days), linkedin={"searches": [{"location": "Chicago"}]}, max_detail_fetches=3)[0]
         self.assertIn("Line Cook Today", run(0))        # not among the 60 that LinkedIn likes best
         asked = len(web.asked)
         run(1)
-        self.assertFalse([u for u in web.asked[asked:] if two_weeks in u])         # after that the last two days are enough
+        self.assertFalse([u for u in web.asked[asked:] if a_month in u])         # after that the last two days are enough
 
     def test_a_changed_search_that_fails_is_caught_up_later(self):
         web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("seeMoreJobPostings", "")
@@ -415,7 +435,7 @@ class Digest(Case):
         self.assertLessEqual(waiting, {j["id"] for j in self.store.unread()})       # nothing that waited is lost
         web.add("/jobs/search?", card(9, day="2027-02-12")).add("seeMoreJobPostings", "").add("jobPosting/", posting())
         run(2, keywords=["line cook", "chef"], wanted_titles=["cook", "chef"])
-        self.assertEqual(self.last.hours, 14 * 24)          # and the days before the failure are searched after all
+        self.assertEqual(self.last.hours, 30 * 24)          # and the days before the failure are searched after all
 
     def test_what_waits_is_judged_by_the_new_place(self):
         places_ = lambda town: {"location_words": [], "linkedin": {"enabled": False, "searches": [{"location": town, "distance": 25}]}}

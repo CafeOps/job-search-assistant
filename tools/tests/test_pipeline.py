@@ -24,6 +24,12 @@ class Pipeline(unittest.TestCase):
         self.assertNotIn("Alderbridge", text + str(coming) + str(quiet))      # rejected, so finished
         self.assertIn("Meridian Vale", coming[0])
 
+    def test_an_interview_goes_before_an_old_application(self):
+        text = pipeline.report(ROWS, dt.date(2027, 2, 8))
+        self.assertTrue(text.startswith("FIRST\n- 2027-02-10 Bayfield"))
+        self.assertLess(text.index("Bayfield"), text.index("Northwind"))
+        self.assertEqual(text.count("Bayfield"), 1)
+
     def test_only_real_applications_count(self):
         sent, answers, by = pipeline.numbers(ROWS)
         self.assertEqual((sent, answers), (5, 1))       # outreach, rate-first, ready and pay check are not applications
