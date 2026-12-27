@@ -43,6 +43,8 @@ class Answers(unittest.TestCase):
         self.assertIsNone(judge("United Kingdom", "This is a fully remote role within the UK."))
         self.assertEqual(judge("Leeds, England", "On the ward."), "location")
         self.assertEqual([len(start.make_settings({**NURSE, "remote": x})["linkedin"]["searches"]) for x in ("no", "sure", "yes please")], [1, 2, 2])
+        for typed in ("local only", "no, only near me"):
+            self.assertEqual(start.make_settings({**NURSE, "remote": typed})["linkedin"]["searches"][0]["location"], NURSE["place"], typed)
 
     def test_what_ordinary_people_type_for_a_job(self):
         ads = {"nurses": ["Staff Nurse", "Registered Nurses (Ward 4)"], "nursing": ["Staff Nurse", "RN - Med Surg"], "cleaning jobs": ["Cleaner", "Cleaning Operative"],
@@ -55,9 +57,13 @@ class Answers(unittest.TestCase):
                 self.assertIsNone(rules.rejudge(job(title=title, desc="Join us.", location="Leeds, England"), s), f"{typed}: {title}")
         self.assertEqual(start.search_words(["Registered Nurse", "nurses", "cleaning jobs"]), ["Registered Nurse", "nurse", "cleaner", "housekeeper"])
         self.assertEqual(start.title_words(["health and safety officer"])[0], "health and safety officer")       # one job, not two
+        self.assertEqual([start.search_words([x]) for x in ("Nurse / RN", "DevOps", "analytics")], [["Nurse", "RN"], ["devops"], ["analytics"]])
+        s = Settings(start.make_settings({**NURSE, "titles": "HR", "skip_titles": ""}))
+        self.assertIsNotNone(rules.rejudge(job(title="Cleaner (20 hrs)", desc="Clean.", location="Leeds, England"), s))
 
     def test_distance_and_hours_in_words(self):
         self.assertEqual([start.in_miles(x) for x in ("1 hour", "half an hour", "45 minutes", "30 km", "25", "", "any distance")], [30, 15, 22, 19, 25, 25, 100])
+        self.assertEqual([start.in_miles(x) for x in ("1 hr 30 min", "an hour and a half", "20 miles (kingston)")], [45, 45, 20])
         types = lambda hours: start.make_settings({**NURSE, "hours": hours})["exclude_types"][3:]
         self.assertEqual([types(x) for x in ("full-time or part-time", "full-time", "part time", "both")], [[], ["part-time"], ["full-time"], []])
         self.assertEqual(start.least_pay("35 thousand"), (35000, 16.83))
@@ -73,6 +79,9 @@ class Answers(unittest.TestCase):
         self.assertEqual(judge("Salary: \u00a320,000 a year"), "under hourly floor")
         self.assertIsNone(judge("Salary: \u00a334,500 a year. 37.5 hours per week."))         # 17.69 an hour
         self.assertEqual(judge("Salary: \u00a334,500 a year. 40 hours per week."), "under hourly floor")
+        weekly = Settings(start.make_settings({**NURSE, "hours": "both", "pay": "450 a week"}))
+        for text, want in (("Salary of \u00a314,026 per annum, 20 hours per week.", None), ("Salary of \u00a39,000 per annum, 20 hours per week.", "under pay floor")):
+            self.assertEqual(rules.rejudge(job(title="Nurse", desc=text, location="Leeds, England"), weekly), want, text)
         yearly = Settings(start.make_settings({**NURSE, "hours": "both", "pay": "40k"}))
         self.assertIsNone(rules.rejudge(job(title="Nurse", desc="\u00a322 per hour, 20 hours per week", location="Leeds, England"), yearly))
 
@@ -239,11 +248,12 @@ class Conversation(Case):
 
     def test_a_question_about_any_linkedin_job(self):
         web = self.web().add("jobPosting/4000000009", '<h2 class="top-card-layout__title">Ward Clerk</h2>' + posting("<p>Answer the phone on the ward.</p>"))
-        self.talk(web, "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "", "", "", "7", "https://www.linkedin.com/jobs/view/4000000009/?x=1",
+        self.talk(web, "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "", "", "", "7", "https://www.linkedin.com/jobs/search/?currentJobId=4000000009&geoId=1",
                   "8 years on a ward", "8")
         question = (self.folder / "ask-an-ai.txt").read_text(encoding="utf-8")
         self.assertIn("Ward Clerk", question)
         self.assertIn("Answer the phone on the ward.", question)
+        self.assertIn("https://www.linkedin.com/jobs/view/4000000009/\n", question)
 
     def test_a_question_for_any_ai_chat(self):
         said, _ = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "", "", "7", "1", "8 years on a ward", "8")

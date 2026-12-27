@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from linkedin_jobs import mentions
 
 from ..jobs import make_job, parse_when, text
+from ..places import town_of
 from .base import Source, SourceError, collect, fetch_json, fetch_xml, read_page
 
 PROVINCES = {"alberta": "AB", "british columbia": "BC", "manitoba": "MB", "new brunswick": "NB", "newfoundland and labrador": "NL",
@@ -74,7 +75,7 @@ class NhsJobs(Official):
 
     def ask(self, word, place, ctx):
         distance = next((p.get("distance") for p in ctx.settings.searches() if str(p["location"]) == place and p.get("distance")), 15)
-        q = {"keyword": word, "limit": 100, **({"location": place.split(",")[0], "distance": distance} if place else {})}
+        q = {"keyword": word, "limit": 100, **({"location": town_of(place), "distance": distance} if place else {})}       # LinkedIn's "Manchester Area" is unknown there
 
         def make(v):
             towns = [text(x.text) for x in v.iter("location")]

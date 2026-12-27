@@ -209,10 +209,13 @@ class Levels(unittest.TestCase):
         self.assertEqual(titled("Data Support Volunteer"), "job type you don't want")
         self.assertEqual(titled("Cook, Part-Time", exclude_types=["part-time"]), "job type you don't want")
         self.assertIsNone(titled("Cook (full-time or part-time)", exclude_types=["part-time"]))
+        ticked = lambda text: rules.judge(job(type="Internship", desc="Grill and Pastry. " + text), settings(exclude_types=["internship"]))
+        self.assertIsNone(ticked("Clean kitchens, 16 hours a week."))         # small employers tick it by mistake
+        self.assertEqual(ticked("This is a paid internship."), "job type you don't want")
         said = lambda text: rules.judge(job(desc="Grill and Pastry. " + text, type=""), settings(exclude_types=["part-time", "volunteer"]))
         for text in ("This is a part-time position.", "Part time only.", "Employment type: Part-time", "This is an unpaid volunteer role."):
             self.assertEqual(said(text), "job type you don't want", text)
-        for text in ("Employment Type: Full-time or part-time", "We offer part-time and full-time roles.", "Lead our volunteer team."):
+        for text in ("Employment Type: Full-time or part-time", "We offer part-time and full-time roles.", "Lead our volunteer team.", "Dental cover is for part-time only."):
             self.assertIsNone(said(text), text)
 
     def test_the_text_can_name_the_job_when_the_title_does_not(self):
@@ -240,7 +243,7 @@ class Levels(unittest.TestCase):
         self.assertIsNone(rules.judge(job(desc="Grill Pastry Sauces. This job is only open to current residents of Illinois."), settings()))
 
     def test_internship_is_not_internal(self):
-        self.assertEqual(rules.judge(job(type="Internship"), settings()), "job type you don't want")
+        self.assertEqual(rules.judge(job(type="Internship", title="Kitchen Intern Cook"), settings()), "job type you don't want")
         self.assertIsNone(rules.judge(job(type="Internal transfer"), settings()))
 
 

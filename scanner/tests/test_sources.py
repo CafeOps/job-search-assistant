@@ -270,6 +270,9 @@ class PublicServices(unittest.TestCase):
         s = settings(job_banks=["nhs-jobs", "teaching-vacancies"], keywords=["porter"], linkedin={"searches": [{"location": "Leeds, England", "distance": 10}]})
         j, = SOURCES["nhs-jobs"].find(context(Web().add("search_xml", nhs), s))
         self.assertEqual((j["title"], j["location"], j["published_at"], j["in_range"]), ("Porter", "Leeds, LS1 3EB", "2027-02-09T11:45:28", True))
+        web = Web().add("search_xml", nhs)
+        SOURCES["nhs-jobs"].find(context(web, settings(job_banks=["nhs-jobs"], keywords=["porter"], linkedin={"searches": [{"location": "Leeds Area, United Kingdom", "distance": 10}]})))
+        self.assertIn("location=Leeds&", web.asked[0])          # "Leeds Area" is unknown there, and it would search somewhere else
         school = {"data": [{"title": t, "url": f"https://t/{n}", "datePosted": "2027-02-09", "description": "<p>School</p>", "hiringOrganization": {"name": "Hill School"},
                             "jobLocation": {"address": {"addressLocality": "Leeds"}}} for n, t in enumerate(["Site Porter", "Teacher of Science"])]}
         found = SOURCES["teaching-vacancies"].find(context(Web().add("page=1", school).add("page=2", {"data": []}), s))

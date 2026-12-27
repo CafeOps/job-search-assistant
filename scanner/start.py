@@ -35,7 +35,7 @@ from engine.scan import Scan  # noqa: E402
 from engine.settings import Settings, load_config, shown, with_short_forms, words  # noqa: E402
 from engine.sources import BOARDS, SourceError  # noqa: E402
 from engine.store import Busy, Store, write_text  # noqa: E402
-from linkedin_jobs import LinkedIn, PoliteClient, job_number  # noqa: E402
+from linkedin_jobs import LinkedIn, PoliteClient, job_link, job_number  # noqa: E402
 from rate_jobs import LocalModel, NoAnswer  # noqa: E402
 
 CURRENCY = {"united states": "USD", "canada": "CAD", "united kingdom": "GBP", "australia": "AUD", "new zealand": "NZD", "singapore": "SGD",
@@ -84,12 +84,13 @@ def in_miles(answer):
     """'25', '30 km', or a time: an hour is about 30 miles."""
     answer = str(answer or "").lower()
     n = number(answer)
-    if re.search(r"hour|\bhrs?\b|min", answer):
-        hours = (n or 30) / 60 if "min" in answer and "hour" not in answer else n or (0.5 if "half" in answer else 1)
-        return round(max(5, min(100, hours * 30)))
+    if re.search(r"hour|\bhrs?\b|\d\s*h\b|\d\s*min", answer):
+        h, m = re.search(r"(\d+(?:\.\d+)?)\s*h", answer), re.search(r"(\d+)\s*min", answer)
+        hours = (float(h.group(1)) if h else 0) + (int(m.group(1)) / 60 if m else 0) or (0.5 if re.search(r"half (?:an )?hour", answer) else 1)
+        return round(max(5, min(100, (hours + 0.5 * ("and a half" in answer)) * 30)))
     if n is None and re.search(r"any|no limit|matter|far", answer):
         return 100
-    return max(1, round((n or 25) / 1.609) if re.search(r"\bk|km|kilo", answer) else int(n or 25))
+    return max(1, round((n or 25) / 1.609) if re.search(r"\d\s*k\b|\d\s*km|kilomet", answer) else int(n or 25))
 
 
 def answers_from(cfg):
@@ -104,6 +105,11 @@ def answers_from(cfg):
             "pay": str(cfg.get("pay_floor") or block.get("hourly_floor") or ""), "skip_employers": commas("exclude_companies"),
             "employers": ", ".join((cfg.get("linkedin") or {}).get("employers") or []), "skip_titles": commas("title_exclude_words"),
             "skills": commas("skills"), "warn": commas("watch_for"), "country": str(cfg.get("remote_country") or "")}
+
+
+def only_remote(a):
+    """"Only remote", "remote only", "fully remote". But "local only" is the opposite."""
+    return bool(re.search(r"^\s*only\W*$|only (?:\w+ )?(?:remote|from home|at home)|(?:remote|from home|at home) only|fully remote|100\s?% remote", str(a.get("remote") or ""), re.I))
 
 
 def least_pay(answer):
@@ -128,8 +134,8 @@ def from_answers(a):
     """The settings that the answers decide on."""
     titles, country = several(a["titles"]), a.get("country") or a["place"].split(",")[-1].strip()
     searches = [{"location": a["place"], "distance": in_miles(a.get("miles"))}]
-    if yes(a.get("remote")) or "only" in str(a.get("remote")).lower():
-        searches = [*([] if "only" in a["remote"].lower() else searches), {"location": country, "remote": True}]
+    if yes(a.get("remote")) or only_remote(a):
+        searches = [*([] if only_remote(a) else searches), {"location": country, "remote": True}]
     (pay_year, pay_hour), hours = least_pay(a.get("pay")), str(a.get("hours") or "").lower()
     full, part = "full" in hours and "part" not in hours, "part" in hours and "full" not in hours       # "full-time or part-time" is both
     types = [t for t in ("internship", "seasonal", "volunteer") if t[:6] not in a["titles"].lower()]
@@ -166,7 +172,7 @@ def make_settings(a, old=None):
 
 def about_text(a):
     """The answers, as something an AI can read about the user."""
-    facts = {**a, "place": f"Only remote work in {a.get('country')}" if "only" in str(a.get("remote")).lower() else
+    facts = {**a, "place": f"Only remote work in {a.get('country')}" if only_remote(a) else
              f"{a.get('place')}. Anywhere within {in_miles(a.get('miles'))} miles of it is fine" + (", and remote work" if yes(a.get("remote")) else "")}
     labels = (("Jobs I want", "titles"), ("My experience", "experience"), ("Where", "place"), ("Least pay", "pay"), ("Hours", "hours"),
               ("My skills and licences", "skills"), ("I don't want", "skip_titles"), ("I would rather not have", "warn"))
@@ -381,7 +387,7 @@ class Talk:
             state, _, d = LinkedIn(self.client).read(number_)
             if state != "ok":
                 return self.say("  This job is closed." if state == "closed" else "  LinkedIn doesn't show this job right now. Try again in a minute.")
-            x, text = {**d, "link": answer.split("?")[0]}, d["description"]
+            x, text = {**d, "link": job_link(number_)}, d["description"]
         else:
             x = picks.get(int(answer)) if answer.isdigit() else None
             if x is None:

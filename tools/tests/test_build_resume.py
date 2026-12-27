@@ -138,8 +138,8 @@ class BuildResume(unittest.TestCase):
 
     def test_banned_words_without_quotes(self):
         with tempfile.TemporaryDirectory() as t:
-            (Path(t) / "VOICE.md").write_text('## Added by the user\n- rockstar, guru, AI\n- "ninja"\n', encoding="utf-8")
-            self.assertLessEqual({"rockstar", "guru", "ai", "ninja"}, set(build_resume.read_profile(Path(t))["banned"]))
+            (Path(t) / "VOICE.md").write_text('## Added by the user\n- rockstar, guru, AI\n- Avoid "ninja" and "KPI"\n', encoding="utf-8")
+            self.assertLessEqual({"rockstar", "guru", "ai", "ninja", "kpi"}, set(build_resume.read_profile(Path(t))["banned"]))
 
     def test_help_exits_clean(self):
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_resume.py"), "--help"],

@@ -419,6 +419,7 @@ def read_profile(folder):
     words = re.findall(r'"([^"]+)"', banned_block + added)
     bare = re.findall(r"^\s*[-*]\s+([^\"\n(]+?)\s*$", added, re.M)      # "- rockstar, ninja" without quotes counts too
     own = [w.strip() for line in bare for w in (line.split(",") if all(len(w.split()) < 4 for w in line.split(",")) else [line])]
+    own += re.findall(r'"([^"]+)"', added)
     words += own
     words += [w for w in re.split(r",\s*|\n", re.sub(r'"[^"]*"', "", banned_block)) if re.fullmatch(r"[a-z][a-z -]+", w.strip())]
     for w in (x.strip(" ,.;:").lower() for x in words):

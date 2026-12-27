@@ -185,11 +185,15 @@ def _skills(j, s):
 
 _KIND = r"(?:full|part)[\s-]?time|temporary|casual|seasonal|internship|volunteer|permanent"
 _TYPE_SAID = re.compile(rf"\b(?:job|employment|position|contract) type\W{{1,3}}((?:{_KIND})[^\n.;]{{0,30}})|\bthis is an? (?:[\w-]+,? ){{0,2}}?({_KIND}) "
-                        rf"(?:job|role|position|opportunity)|\b({_KIND}) only\b", re.I)
+                        rf"(?:job|role|position|opportunity)|(?:^|[\n.;:!*\u2022]\s*)({_KIND}) only\b", re.I)
 
 
 def type_said(j):
-    """The employment type. Not every site has a field for it, and then the text often says it: "This is a part-time position"."""
+    """The employment type. Not every site has a field for it, and then the text often says it: "This is a part-time position".
+    Small employers tick "Internship" on LinkedIn for ordinary jobs, so that only counts when the ad speaks of one."""
+    if re.fullmatch(r"\s*internship\s*", str(j.get("type") or ""), re.I) and not re.search(
+            r"\bintern|\bplacement|\bco-?op\b|\bstudent|\btrainee|\bgraduate", f"{j['title']} {j.get('desc') or ''}", re.I):
+        return ""
     m = None if j.get("type") else _TYPE_SAID.search(j.get("desc") or "")
     return j.get("type") or (next(filter(None, m.groups())) if m else "")
 
@@ -240,12 +244,15 @@ def _pay(j, s):
     if not p:
         return "no pay posted" if s.require_pay else None
     # Contracts are held to the hourly floor, and so is every job when that is the only floor. Then the rate counts and not the year,
-    # so part-time hours don't make it look low. With both floors, a permanent job paid by the hour has to meet one of them.
-    by_rate = p["high"] * PER_YEAR["hour"] if p["period"] == "hour" else 0
-    hourly = bool(s.hourly_floor and (contracts.is_contract(j) or not s.pay_floor or by_rate / PER_YEAR["hour"] >= s.hourly_floor))
-    low, high = ((p["low"] * PER_YEAR["hour"], by_rate) if hourly and by_rate else (p["annual_low"], p["annual_high"]))
-    if hourly and not by_rate:      # a yearly salary: what an hour of it pays depends on the hours, and 37.5 is common when nothing is said
-        low, high = (x * 40 / (week_hours(j) or 37.5) for x in (low, high))
+    # so part-time hours don't make it look low. With both floors, a permanent job has to meet one of them.
+    week = week_hours(j)
+    rate = p["high"] if p["period"] == "hour" else p["annual_high"] / 52 / week if week else 0       # 14,026 a year for 20 hours a week is 13.49 an hour
+    hourly = bool(s.hourly_floor and (contracts.is_contract(j) or not s.pay_floor or rate >= s.hourly_floor))
+    low, high = p["annual_low"], p["annual_high"]
+    if hourly and p["period"] == "hour":
+        low, high = p["low"] * PER_YEAR["hour"], p["high"] * PER_YEAR["hour"]
+    elif hourly:                    # what an hour of a yearly salary pays depends on the hours, and 37.5 is common when nothing is said
+        low, high = (x * 40 / (week or 37.5) for x in (low, high))
     label = pay_label(p, s.currency)
     j.update(pay=label, pay_annual_high=high, pay_comparable=p["comparable"], pay_hourly_basis=hourly, pay_open_top=p["open_top"])
     if not p["comparable"]:

@@ -10,7 +10,7 @@ from pathlib import Path
 from helpers import HERE, Case
 
 SCANNER = HERE.parent
-QUIET = {"keywords": [], "linkedin": {"enabled": False}, "watchlist": []}
+QUIET = {"keywords": [], "linkedin": {"enabled": False}, "watchlist": [], "check_updates": False}
 
 
 class Commands(Case):

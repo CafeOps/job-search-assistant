@@ -335,6 +335,11 @@ class Digest(Case):
         self.assertTrue(near("Leeds, England, United Kingdom", "Bradford, England, United Kingdom", "Bradford, West Yorkshire"))
         self.assertTrue(near("Toronto, Ontario, Canada", "Oshawa, Ontario, Canada", "Oshawa, ON, CA"))
         self.assertFalse(near("Toronto, Ontario, Canada", "Ontario, Canada", "Ontario, Canada"))      # a province is not a town
+        self.assertTrue(near("Chicago, Illinois, United States", "Chicago, IL", "Chicago | Hybrid"))
+        self.assertTrue(near("Toronto, Ontario, Canada", "Toronto, Ontario, Canada", "Toronto, CA"))        # CA is Canada here
+        self.assertFalse(near("Chicago, Illinois, United States", "Evanston, IL", "Evanston, WY 82930"))
+        for odd in ("", "A|B|C, IL", ", ,", "2 Locations"):
+            near("Chicago, Illinois, United States", "Chicago, IL", odd)     # whatever a site writes, the scan goes on
 
     def test_a_newer_version_is_mentioned_and_asked_for_once_a_week(self):
         web = Web().add("main/VERSION", "99.1.0\n")

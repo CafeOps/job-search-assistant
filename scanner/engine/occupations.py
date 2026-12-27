@@ -151,9 +151,16 @@ def kin_of(titles):
     return set().union(*(group for group in _KIN if group & mine))
 
 
+_A_JOB = re.compile(r"(?:er|or|ist|ant|ent|ian|ary|ess|man|ive|rse|ook|hef|aid|ide|erk|ech|eer|uard|elp)$")        # driver, janitor, nurse, cook: "devops" is not a plural
+
+
+def _bare(job):
+    return re.sub(r"\s+(?:jobs?|positions?|roles?|vacanc(?:y|ies))$", "", job.strip().lower())
+
+
 def one_of(job):
     """'Nurses', 'truck driver jobs' -> 'nurse', 'truck driver'."""
-    job = re.sub(r"\s+(?:jobs?|positions?|roles?|vacanc(?:y|ies))$", "", job.strip().lower())
+    job = _bare(job)
     if job.split()[-1:] and job.split()[-1] in _ENDS_IN_S:
         return job
     job = re.sub(r"(?<=\w\w)ies$", "y", re.sub(r"(ss|sh|ch|x)es$", r"\1", job))
@@ -170,7 +177,7 @@ def jobs_in(answers):
     """'cook/chef', 'cook or chef', 'cook and chef' -> cook, chef. But a 'health and safety officer' is one job."""
     known, out = (lambda x: bool(field(x)) or one_of(x) in OTHER_NAMES), []
     for a in answers:
-        for part in re.split(r"\s+or\s+|\s*/\s*(?=\w{3})", a.strip()):
+        for part in re.split(r"\s+or\s+|(?<=\w\w)\s*/\s*(?=\w\w)", a.strip()):
             both = re.split(r"\s+(?:and|&)\s+", part)
             out += both if len(both) > 1 and all(map(known, both)) else [part]
     return [x for x in out if x.strip()]
@@ -180,7 +187,8 @@ def search_words(answers):
     """What to look for on the job sites. A title stays as the user typed it, a field becomes jobs."""
     out = []
     for job in jobs_in(answers):
-        out += field(job)[0] if field(job) else [job.strip() if one_of(job) == job.strip().lower() else one_of(job)]
+        plain = _bare(job)
+        out += field(job)[0] if field(job) else [job.strip() if plain == job.strip().lower() and one_of(job) == plain else one_of(job) if _A_JOB.search(one_of(job)) else plain]
     return list(dict.fromkeys(out))
 
 
@@ -191,7 +199,8 @@ def title_words(answers):
         if field(job):
             out += field(job)[1]
             continue
-        job = one_of(job)
+        plain, job = _bare(job), one_of(job)
+        job = job if _A_JOB.search(job) or job in OTHER_NAMES else plain
         parts = job.split()
         out.append(job)
         if job in OTHER_NAMES:

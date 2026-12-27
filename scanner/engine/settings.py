@@ -107,7 +107,7 @@ class Settings:
         self.title_seniority = words(with_short_forms(self._list("title_exclude_seniority")))
         self.title_words = words(with_short_forms(self._list("title_exclude_words")))
         self.title_exceptions = words(self._list("title_exceptions"))
-        self.lane = words([x for t in self._list("lane_title_words") for x in (str(t), f"{t}s")])       # "Cleaners wanted" too
+        self.lane = words([x for t in self._list("lane_title_words") for x in ((str(t), f"{t}s") if len(str(t)) > 3 else (t,))])      # "Cleaners wanted" too
         self.kin = kin_of([*self.keywords, *self._list("lane_title_words")])
         self.roles = {role for t in self.keywords for role in roles(str(t))}
         self.named = {norm_company(str(x)) for x in (*(self.linkedin.get("employers") or []), *(w.get("company") for w in self.watchlist)) if x}

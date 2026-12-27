@@ -83,6 +83,7 @@ _ABBR = ("alabama AL alaska AK arizona AZ arkansas AR california CA colorado CO 
          "washington WA west-virginia WV wisconsin WI wyoming WY alberta AB british-columbia BC manitoba MB new-brunswick NB newfoundland-and-labrador NL "
          "nova-scotia NS ontario ON prince-edward-island PE quebec QC saskatchewan SK").split()
 REGION_CODE = {name.replace("-", " "): code for name, code in zip(_ABBR[::2], _ABBR[1::2])}
+_PROVINCES = ("AB", "BC", "MB", "NB", "NL", "NS", "ON", "PE", "QC", "SK")
 
 
 def same_region(j, s):
@@ -100,7 +101,7 @@ def same_region(j, s):
 def state_in(place):
     """The state or province in an address: 'Chicago, IL, US' -> 'IL', 'Toronto, Ontario, Canada' -> 'ON'. '' when it names none."""
     for part in (p.strip() for p in place.split(",")[1:]):
-        code = REGION_CODE.get(part.lower(), part)
+        code = REGION_CODE.get(part.lower(), part[:2] if re.match(r"[A-Z]{2}(?:\W|$)", part) else "")       # "WY 82930" too
         if code in REGION_CODE.values():
             return code
     return ""
@@ -116,14 +117,16 @@ def mark_near(jobs, s, memory):
     towns = found | set(memory.get("towns", []) if memory.get("area") == area else [])
     memory.update(area=area, towns=sorted(towns))
     for j in jobs:
-        town, state = key(j["location"]).split("|")
-        if town and not j.get("in_range") and (f"{town}|{state}" in towns or f"{town}|" in towns or (not state and any(t.startswith(f"{town}|") for t in towns))):
+        town, state = key(j["location"]).rsplit("|", 1)
+        states = {t.rsplit("|", 1)[1] for t in towns if t.rsplit("|", 1)[0] == town}
+        in_canada = state == "CA" and states & set(_PROVINCES)      # "Toronto, CA" is a country, "Fresno, CA" is a state
+        if town and states and not j.get("in_range") and (not state or state in states or "" in states or in_canada):
             j["in_range"] = True
 
 
 def town_of(location):
     """'Leeds, England' -> 'Leeds'. LinkedIn also has areas: 'Greater Toronto Area, Canada', 'New York City Metropolitan Area'."""
-    first = location.split(",")[0].strip()
+    first = re.split(r"[,|(]", location)[0].strip()         # "Chicago | Hybrid" too
     bare = re.sub(r"^Greater\s+|\s+(?:City )?(?:Metropolitan|Metro) Area$|\s+Area$|\s+Metroplex$", "", first, flags=re.I).strip()
     return bare or first
 
