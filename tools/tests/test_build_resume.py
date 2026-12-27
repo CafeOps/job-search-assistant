@@ -101,6 +101,17 @@ class BuildResume(unittest.TestCase):
                         build_resume.main()
                 self.assertEqual((live / "John_Smith_Resume.pdf").read_bytes(), b"approved" if pages == 2 else b"new")
 
+    def test_a_word_file_nobody_has_seen_as_a_page_is_not_published(self):
+        with tempfile.TemporaryDirectory() as t:
+            live, draft = Path(t) / "resume" / "live", Path(t) / "resume" / "draft"
+            live.mkdir(parents=True)
+            draft.mkdir()
+            (live / "John_Smith_Resume.pdf").write_bytes(b"approved")
+            (draft / "John_Smith_Resume.docx").write_bytes(b"unchecked")
+            with mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": t}), mock.patch.object(sys, "argv", ["x", str(SAMPLE), "--publish"]), self.assertRaises(SystemExit):
+                build_resume.main()
+            self.assertEqual([f.name for f in live.iterdir()], ["John_Smith_Resume.pdf"])
+
     def test_an_honest_short_resume_with_years_only_passes(self):
         doc = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Stylist | 2013 to Present\n- Cut and colour\n### Junior | 2010 to 2013\n- Washed hair\n")
         prof = build_resume.read_profile(None)

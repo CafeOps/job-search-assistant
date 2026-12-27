@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 
 from linkedin_jobs import says_remote
@@ -36,6 +37,11 @@ def look_back(s, status, now, source=""):
         return s.max_age_hours
     since = (now - last).total_seconds() / 3600 + 12
     return int(min(max(s.max_age_hours, since), max(s.max_age_hours, s.catch_up_days * 24)))
+
+
+def search_mark(s):
+    """What is searched for, and where. After a change here the last scan says nothing about what was missed."""
+    return hashlib.sha1(json.dumps([sorted(map(str, s.keywords)), s.searches()], sort_keys=True).encode()).hexdigest()[:10]
 
 
 def set_pace(client, s):
@@ -255,8 +261,12 @@ class Scan:
         ctx = Context(s, self.client, self.report, self.now, None, lookups, self.progress)
         ctx.alerts_folder = store.alerts
         windows = {}
-        ctx.window = lambda name: windows.setdefault(name, look_back(s, status, self.now, name))
-        jobs = self.with_leftovers(find_jobs(ctx, ctx.window))
+        changed = status.get("search_mark") not in (None, search_mark(s))
+        ctx.window = lambda name: windows.setdefault(name, look_back(s, {} if changed else status, self.now, name))
+        jobs = find_jobs(ctx, ctx.window)
+        self.waited = set()
+        if not changed:         # what was left from another search is not what is wanted now
+            jobs = self.with_leftovers(jobs)
         mark_near(jobs, s, lookups.setdefault("near", {}))
         for j in jobs:
             j["chosen"] = bool(j.get("chosen") or norm_company(j["company"]) in s.named)
@@ -279,7 +289,7 @@ class Scan:
         tips = insights.weekly(history, store, s, self.now)
         update = newer.check(self.client, status, self.day) if s.check_updates and not self.dry else status.get("update")
         body = digest(self.day.isoformat(), batch_id, batch, near, unread, self.counts, len(jobs), self.report, s,
-                      queue[len(batch):], self.hours, tips, first=self.first, expired=box["expired"], update=newer.line(update))
+                      queue[len(batch):], self.hours, tips, first=self.first, expired=box["expired"], update=newer.line(update), changed=changed)
         self.quiet = s.skip_empty and not (batch or near or self.report.problems or tips or self.first) and self.emailed_lately(status)
         name = f"preview-{self.day}" if self.dry else f"{self.day}"
         path = store.out / f"{name}.txt"
@@ -321,7 +331,7 @@ class Scan:
         before = status.get("searched") if isinstance(status.get("searched"), dict) else {}
         store.update_status(last_scan=self.now.astimezone().strftime("%Y-%m-%d %H:%M"), last_scan_utc=self.now.isoformat(),
                             picks=len(batch), total=total, health=list(self.report.problems), last_batch=batch_id,
-                            unread=len(unread), settings=rules_now,
+                            unread=len(unread), settings=rules_now, search_mark=search_mark(self.s),
                             searched={**before, **{n: self.now.isoformat() for n in windows if n not in self.report.incomplete}})
 
     def log_lines(self, total, batch, batch_id, old_rules, new_rules, seconds):

@@ -98,6 +98,11 @@ class Rating(Case):
         self.assertEqual((m.model, m.ollama), ("open", False))
         m = rate_jobs.LocalModel(model="on-the-disk", ask=ask)       # asked for by name
         self.assertEqual((m.model, m.ollama), ("on-the-disk", True))
+        remote = lambda url, data=None, timeout=0: ({"data": [{"id": "big-cloud", "state": "loaded"}]} if url.endswith("/api/v0/models") else
+                                                    {"data": [{"id": "big-cloud"}, {"id": "small"}]} if url.endswith("/v1/models") else ask("nowhere"))
+        self.assertEqual(rate_jobs.LocalModel(ask=remote).model, "small")        # never one that runs on somebody else's computer
+        m.ollama, m.ask = False, lambda url, data=None, timeout=0: {"choices": [None]}
+        self.assertEqual(m.answer("x"), "")
 
     def test_a_quote_in_two_pieces(self):
         text = "Minimum of 2 years experience in a kitchen. A food safety certificate is needed."

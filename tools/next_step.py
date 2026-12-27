@@ -19,7 +19,7 @@ STEPS = [("setup", "stage 1, the computer check", "AGENTS.md"),
          ("resume", "stage 5, the resume", "docs/03-resume-rules.md"),
          ("scan", "stage 6, the daily scan", "docs/06-daily-scan.md"),
          ("email", "stage 6, the daily email", "docs/09-tool-setup.md")]
-UNFINISHED = ("", "not started", "not set up", "listed", "phase", "draft", "config drafted", "dry run", "configured",
+UNFINISHED = ("", "not started", "not set up", "needs", "in progress", "waiting", "pending", "to do", "listed", "phase", "draft", "config drafted", "dry run", "configured",
               "test received", "scheduled")
 PERSONA_RUNNING = ("sweep", "interview", "coverage")     # an optional track: it only counts once it has begun
 
@@ -47,7 +47,9 @@ def next_step(text):
 
 def describe(data):
     file = Path(data) / "PROGRESS.md"
-    if not file.exists() and (Path(data) / "scanner-config.json").exists():
+    config = Path(data) / "scanner-config.json"
+    fresh = not file.exists() or all(v.startswith("not s") for k, v in statuses(file.read_text(encoding="utf-8", errors="replace")).items() if k in dict((s[0], 1) for s in STEPS))
+    if fresh and config.exists() and '"_answers"' in config.read_text(encoding="utf-8", errors="replace"):
         return ("Next: this user already finds jobs with scanner/start.py. Keep scanner-config.json as it is and don't ask again what it answers. Then "
                 "start at stage 0 in AGENTS.md for the rest.")
     if not file.exists():

@@ -22,6 +22,9 @@ def text(s):
 def make_job(source, board, job_id, title, company, location, published="", link="", desc="", updated="", **extra):
     """desc keeps its line breaks: "No relocation" in one bullet says nothing about "25% travel" in the next."""
     full = f"{source}:{board}:{job_id}" if board else f"{source}:{job_id}"
+    if extra.get("extra_loc"):      # some sites send {"name": "Boston"} where others send "Boston"
+        name = lambda x: x if isinstance(x, str) else name(x.get("name") or x.get("location") or "") if isinstance(x, dict) else ""
+        extra["extra_loc"] = [text(name(x)) for x in extra["extra_loc"] if name(x)]
     return {"source": source, "id": full, "title": text(title), "company": text(company),
             "location": text(location), "published_at": str(published or ""), "updated_at": str(updated or ""),
             "link": str(link or ""), "desc": paragraphs(desc), "flags": [], **extra}
@@ -162,9 +165,10 @@ def merge_duplicates(cands, rank):
         group.sort(key=lambda j: (rank(j["source"]), not j.get("desc")))
         mine = []
         for j in group:
-            # A long title is a name of its own, whatever two sites call the place.
+            # A long title is a name of its own when one site is vague about the place ("Hybrid", "Head office"). But Boston is not Chicago.
             named = len(norm_title(j["title"]).split()) >= 5
-            twin = next((k for k in mine if k["source"] != j["source"] and (named or same_place(k, j))), None)
+            vague = lambda x: "," not in str(x.get("location"))
+            twin = next((k for k in mine if k["source"] != j["source"] and (same_place(k, j) or (named and (vague(k) or vague(j))))), None)
             if twin is None:
                 mine.append(j)
                 continue

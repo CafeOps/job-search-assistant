@@ -5,7 +5,7 @@ from urllib.parse import quote
 from linkedin_jobs import paragraphs
 
 from ..jobs import make_job, parse_when
-from .base import Board, SourceError, collect, fetch_json, newest_first
+from .base import Board, SourceError, collect, fetch_json, listed, newest_first
 
 API = "https://{}/hcmRestApi/resources/latest/"
 PAGE = 100
@@ -36,7 +36,7 @@ class Oracle(Board):
                 finder = f"siteNumber={site},limit={PAGE},offset={offset},sortBy=POSTING_DATES_DESC" + (f",keyword=%22{quote(' '.join(str(word).split()))}%22" if word else "")
                 data = fetch_json(ctx, API.format(host) + "recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations"
                                                           f"&finder=findReqs;{finder}")
-                rows = ((data.get("items") or [{}])[0]).get("requisitionList") or []
+                rows = ((listed(data, "items") or [{}])[0]).get("requisitionList") or []
                 limit = (ctx.now.date().toordinal() - ctx.hours / 24 - 1)
                 old = lambda r: (lambda when: bool(when) and when.toordinal() < limit)(parse_when(r.get("PostedDate"))[0])
                 yield collect(ctx, name, rows, make), len(rows) < PAGE or all(old(r) for r in rows)

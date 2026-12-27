@@ -47,7 +47,7 @@ class Answers(unittest.TestCase):
             self.assertEqual(start.make_settings({**NURSE, "remote": typed})["linkedin"]["searches"][0]["location"], NURSE["place"], typed)
 
     def test_what_ordinary_people_type_for_a_job(self):
-        ads = {"nurses": ["Staff Nurse", "Registered Nurses (Ward 4)"], "nursing": ["Staff Nurse", "RN - Med Surg"], "cleaning jobs": ["Cleaner", "Cleaning Operative"],
+        ads = {"RN": ["Registered Nurse"], "finance": ["Financial Analyst", "Accountant"], "nurses": ["Staff Nurse", "Registered Nurses (Ward 4)"], "nursing": ["Staff Nurse", "RN - Med Surg"], "cleaning jobs": ["Cleaner", "Cleaning Operative"],
                "admin": ["Administrator", "Office Assistant", "Receptionist"], "office work": ["Office Administrator"], "driving": ["HGV Drivers", "Delivery Driver"],
                "cook/chef": ["Chef de Partie", "Line Cook"], "cook and chef": ["Sous Chef", "Cook"], "truck drivers": ["Lorry Driver"], "waitress": ["Waiting Staff"],
                "warehouse work": ["Picker Packer"], "childcare": ["Nursery Practitioner"], "IT": ["Service Desk Analyst"], "sales": ["Sales Executive"], "engineering": ["Mechanical Engineer"]}
@@ -84,6 +84,12 @@ class Answers(unittest.TestCase):
             self.assertEqual(rules.rejudge(job(title="Nurse", desc=text, location="Leeds, England"), weekly), want, text)
         yearly = Settings(start.make_settings({**NURSE, "hours": "both", "pay": "40k"}))
         self.assertIsNone(rules.rejudge(job(title="Nurse", desc="\u00a322 per hour, 20 hours per week", location="Leeds, England"), yearly))
+        few = job(title="Nurse", desc="\u00a322 per hour, 10 hours per week", location="Leeds, England")
+        self.assertIsNone(rules.rejudge(few, yearly))
+        self.assertIn("pays less than you asked for", " ".join(few["flags"]))
+        part = job(title="Nurse", type="Part-time", desc="\u00a322 to \u00a324.50 per hour", location="Leeds, England")
+        rules.rejudge(part, yearly)
+        self.assertEqual(part["pay"], "\u00a322.00 to \u00a324.50 an hour")          # no hours, so no made-up year
 
     def test_the_word_that_counts(self):
         fits = lambda wanted, title: rules.by_listing(job(title=title), Settings({"wanted_titles": start.title_words([wanted])})) is None and bool(
@@ -227,6 +233,18 @@ class Conversation(Case):
         report = said[said.index("HOW YOUR JOB SEARCH"):said.index("What if you")]
         for name in ("min_skills", "jobscan.py", "exclude_types", "hourly_floor", "linkedin.pages"):
             self.assertNotIn(name, report)
+
+    def test_a_place_that_linkedin_does_not_know(self):
+        web = self.web().add("typeaheadType=GEO", [])
+        self.talk(web, "registered nurse", "", "Smallville, Ireland", "", "", "", "", "", "", "", "", "", "", "", "8")
+        saved = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["linkedin"]["searches"][0]["location"], "Smallville, Ireland")
+
+    def test_applied_twice_is_one_application(self):
+        t = start.Talk(self.store, client(), say=lambda line: None)
+        x = {"company": "Diner", "title": "Line Cook", "source": "linkedin"}
+        t.applications([x])
+        self.assertIn("1 applications sent", t.applications([x]))
 
     def test_a_plain_yes_keeps_the_words(self):
         for typed in ("yes", "ok", "Enter", "that's fine"):

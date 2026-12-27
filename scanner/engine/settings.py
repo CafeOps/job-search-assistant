@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .jobs import norm_company, norm_title
 from .occupations import kin_of, roles
+from .pay import number
 from .places import town_of
 
 # Every setting the scanner knows. A key that isn't here is probably a typing mistake.
@@ -89,7 +90,13 @@ class Settings:
         self.raw = cfg = standard(cfg if isinstance(cfg, dict) else {})
         self.problems = []
         self.keywords = self._list("keywords")
-        self.linkedin = self._dict("linkedin")
+        self.linkedin = {**self._dict("linkedin")}
+        for key in ("employers", "searches"):       # "Acme" instead of ["Acme"] is clear enough
+            v = self.linkedin.get(key)
+            if v is not None and not isinstance(v, list):
+                self.linkedin[key] = [v] if isinstance(v, (str, dict)) and v else []
+                if not isinstance(v, (str, dict)):
+                    self._wrong(f"linkedin.{key}", v, "a list")
         self.job_alerts = self._dict("job_alerts")
         self.job_banks = self._list("job_banks")
         self.watchlist = [w for w in self._list("watchlist") if isinstance(w, dict)]
@@ -202,7 +209,7 @@ class Settings:
         if v is None or v == "":
             return default
         if isinstance(v, str):
-            v = v.replace(",", "").replace("$", "").strip()
+            v = number(v) if re.search(r"\d", v) else v        # "90,000", "$90,000" and "17,50"
         try:
             if isinstance(v, bool):
                 raise ValueError

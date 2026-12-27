@@ -229,6 +229,13 @@ def _find(j, home, prefer, avoid):
     return None
 
 
+def rate_label(p, home="USD"):
+    """Part-time without its hours: a year's pay would be a guess, so the hour is shown."""
+    code = p["currency"] or home
+    sign = SYMBOL.get(code) or (f"{code} " if code in PER_DOLLAR else "$")
+    return " to ".join(dict.fromkeys(f"{sign}{n:,.2f}" for n in (p["low"], p["high"]))) + " an hour" + ("" if p["comparable"] else f" ({code}, not compared with your floor)")
+
+
 def pay_label(p, home="USD"):
     code = p["currency"] or home
     sign = SYMBOL.get(code) or (f"{code} " if code in PER_DOLLAR else "$")

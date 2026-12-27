@@ -11,6 +11,7 @@ import email.utils
 import html
 import imaplib
 import re
+import ssl
 from pathlib import Path
 
 UTC = dt.timezone.utc
@@ -48,8 +49,13 @@ def message_text(raw):
     return sent, email.utils.parseaddr(str(m["From"]))[1].lower(), body
 
 
+def secure(host, timeout):
+    """A connection to a mail server that proved who it is. Python doesn't ask for that by itself."""
+    return imaplib.IMAP4_SSL(host, timeout=timeout, ssl_context=ssl.create_default_context())
+
+
 class ImapBox:
-    def __init__(self, address, host, password, connect=imaplib.IMAP4_SSL, folder="INBOX"):
+    def __init__(self, address, host, password, connect=secure, folder="INBOX"):
         self.address, self.host, self.password, self.connect, self.folder = address, host, password, connect, folder
 
     def messages(self, senders, days):
@@ -108,7 +114,10 @@ class FolderBox:
 def open_box(settings, folder):
     """The mailbox the settings ask for."""
     cfg = settings.job_alerts
-    if str(cfg.get("read_from") or "mailbox").lower() == "folder":
+    where = str(cfg.get("read_from") or "mailbox").strip().lower()
+    if where not in ("mailbox", "folder"):
+        raise MailError(f"job_alerts.read_from is '{where}'. It can be mailbox or folder, so nothing was opened")
+    if where == "folder":
         return FolderBox(folder)
     address = str(cfg.get("address") or settings.email.get("from") or "").strip()
     if not address:

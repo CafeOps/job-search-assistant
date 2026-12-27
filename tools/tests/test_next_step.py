@@ -52,8 +52,11 @@ class NextStep(unittest.TestCase):
 
     def test_someone_who_started_without_an_ai(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "scanner-config.json").write_text("{}", encoding="utf-8")
+            (Path(d) / "scanner-config.json").write_text('{"_answers": {}}', encoding="utf-8")
             self.assertIn("already finds jobs", next_step.describe(d))
+            (Path(d) / "PROGRESS.md").write_text(FRESH, encoding="utf-8")       # the empty profile files are there now, and nothing has begun
+            self.assertIn("already finds jobs", next_step.describe(d))
+        self.assertIn("resume", next_step.next_step("\n".join(f"- {k}: {'needs review' if k == 'resume' else v}" for k, v in DONE.items()))[0])
 
     def test_the_five_questions_are_not_the_whole_interview(self):
         done = "- setup: done\n- harvest: skipped (quick start)\n- intake: quick start (five questions)\n- rules: deferred\n- resume: no prior resume\n- scan: {}\n- email: not wanted\n"

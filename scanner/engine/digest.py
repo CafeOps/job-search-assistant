@@ -79,7 +79,7 @@ def _waiting(jobs, s):
     return [f"ALSO A MATCH ({len(jobs)}, in full in the next emails. max_picks decides how many come at a time):", *_some(jobs, SHOWN_WAITING), ""]
 
 
-def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting=(), hours=None, tips=(), first=False, expired=0, update=""):
+def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting=(), hours=None, tips=(), first=False, expired=0, update="", changed=False):
     lines = []
     if report.problems:
         lines += ["SCAN PROBLEMS (fix these, the results below may be incomplete):", *(f"- {p}" for p in report.problems), ""]
@@ -87,7 +87,7 @@ def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting
         lines += [update, ""]
     lines += [f"Job scan {day}: {len(picks)} pick{'' if len(picks) == 1 else 's'}.", ""]
     if hours and hours > s.max_age_hours + 12:
-        lines += [f"{'This is the first scan' if first else 'Some of your sources were not read for a while'}, so this one looked back "
+        lines += [f"{'This is the first scan' if first else 'You changed what you look for' if changed else 'Some of your sources were not read for a while'}, so this one looked back "
                   f"{hours / 24:.0f} days.", ""]
     if picks:
         lines += ["Each pick is a first match on your settings. Read the full posting before you act.", ""]

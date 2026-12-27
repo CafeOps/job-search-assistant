@@ -6,6 +6,7 @@ from helpers import NOW, Case, Web, card, job, posting, settings
 
 from engine import network, newer, places
 from engine import scan as scan_module
+from engine.jobs import merge_duplicates
 from engine.page import page
 from engine.store import load
 
@@ -357,6 +358,24 @@ class Digest(Case):
         self.assertNotIn("<script>", text)        # strangers wrote the words, so nothing in them is code
         self.assertIn('<a href="https://x.example/1?a=1&amp;b=2" target="_blank" rel="noreferrer">1. &lt;script&gt;x&lt;/script&gt; - Q &amp; A</a>', text)
         self.assertIn('rel="noreferrer">Cook - Bolt (Leeds)</a>   [closed]', text)
+
+    def test_a_long_title_in_two_cities_is_two_jobs(self):
+        title = "Registered Nurse Medical Surgical Unit"
+        both = [job(title, "City Hospital", "Boston, MA", jid="1"), job(title, "City Hospital", "Chicago, IL", src="linkedin", jid="2", in_range=True)]
+        self.assertEqual([j["location"] for j in merge_duplicates(both, lambda source: source == "linkedin")[0]], ["Boston, MA", "Chicago, IL"])
+        both[0]["location"] = "Hybrid"          # one site is vague about the place: then it is one job
+        self.assertEqual(len(merge_duplicates(both, lambda source: source == "linkedin")[0]), 1)
+
+    def test_after_a_changed_search_it_looks_far_back_again(self):
+        web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("/jobs/search?", card(1)).add("seeMoreJobPostings", "").add("jobPosting/", posting())
+        run = lambda now, **over: self.scan(web=web, now=now, linkedin={"searches": [{"location": "Chicago"}]}, **over)[0]
+        run(NOW)
+        run(NOW + dt.timedelta(days=1))
+        self.assertLessEqual(self.last.hours, 48)
+        self.assertIn("You changed what you look for, so this one looked back 14 days", run(NOW + dt.timedelta(days=2), keywords=["nurse"]))
+
+    def test_places_in_another_shape_than_usual(self):
+        self.assertEqual(job(extra_loc=[{"location": {"name": "Boston"}}, "Leeds", {"name": "Cork"}, None, 7])["extra_loc"], ["Boston", "Leeds", "Cork"])
 
     def test_a_second_scan_on_one_day_keeps_the_first_list(self):
         self.scan([fresh(1)])

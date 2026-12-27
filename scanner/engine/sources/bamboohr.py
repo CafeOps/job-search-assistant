@@ -3,7 +3,7 @@ from __future__ import annotations
 from linkedin_jobs import paragraphs
 
 from ..jobs import make_job
-from .base import Board, SourceError, collect, fetch_json
+from .base import Board, SourceError, collect, fetch_json, listed
 
 
 class BambooHR(Board):
@@ -18,7 +18,7 @@ class BambooHR(Board):
             return make_job(self.name, slug, p["id"], p.get("jobOpeningName"), entry.get("company") or slug,
                             ", ".join(x for x in (place.get("city"), place.get("state")) if x), "", f"https://{slug}.bamboohr.com/careers/{p['id']}",
                             type=p.get("employmentStatusLabel") or "", remote_search=bool(p.get("isRemote")))
-        return collect(ctx, entry.get("company") or slug, fetch_json(ctx, f"https://{slug}.bamboohr.com/careers/list").get("result"), make)
+        return collect(ctx, entry.get("company") or slug, listed(fetch_json(ctx, f"https://{slug}.bamboohr.com/careers/list"), "result"), make)
 
     def read(self, job, ctx):
         slug, number = job["id"].split(":")[1:3]

@@ -97,9 +97,12 @@ OPENER="$(command -v open || true)"
 if [ "$MAIL" = "none" ] && [ "$OPEN_LIST" = "True" ] && [ -n "$OPENER" ]; then     # set by scanner/start.py: the list opens on the screen
   PAGE="${DIGEST%.txt}.html"
   [ -f "$PAGE" ] || PAGE="$DIGEST"
-  "$OPENER" "$PAGE" >/dev/null 2>&1
-  "$PY" "$ROOT/scanner/jobscan.py" --mark-sent "$BATCH" >>"$LOG" 2>&1
-  log "opened $DIGEST on the screen"
+  if "$OPENER" "$PAGE" >/dev/null 2>&1; then
+    "$PY" "$ROOT/scanner/jobscan.py" --mark-sent "$BATCH" >>"$LOG" 2>&1
+    log "opened $DIGEST on the screen"
+  else
+    log "could not open $PAGE. Its jobs stay queued and come again next time"
+  fi
   exit 0
 fi
 # Digest-only mode: stop here. Nothing is emailed and nothing is acknowledged, so the picks stay queued.

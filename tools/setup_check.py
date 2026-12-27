@@ -239,6 +239,10 @@ def main(argv=None):
                      "or sharing the kit can never touch them. Pick another folder, for example Job Hunt in your home folder.")
         data = paths.set_data_dir(argv[i + 1])
         print(f"Data folder set to: {data}")
+        new = [t for t in sorted((ROOT / "templates" / "profile").iterdir()) if t.is_file() and not (data / t.name).exists()]
+        for t in new:
+            shutil.copy(t, data / t.name)
+        print(f"Empty profile files added: {len(new)}. Files that were already there were left alone.")
         if paths.in_cloud_sync(data):
             print("WARNING: this folder is inside a cloud-synced location (OneDrive, iCloud, Dropbox or Google "
                   "Drive). Your personal files will sync to that service. Tell the user; move it only if they ask.")

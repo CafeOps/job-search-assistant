@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ..jobs import make_job
-from .base import Board, collect, fetch_json
+from .base import Board, collect, fetch_json, listed
 
 
 class Ashby(Board):
@@ -20,4 +20,4 @@ class Ashby(Board):
                             salary_box=(p.get("compensation") or {}).get("compensationTierSummary") or "",
                             country_hint=address.get("addressCountry") or "")
         data = fetch_json(ctx, f"https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true")
-        return collect(ctx, entry.get("company") or slug, data.get("jobs"), make)
+        return collect(ctx, entry.get("company") or slug, listed(data, "jobs"), make)

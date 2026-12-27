@@ -48,7 +48,7 @@ After stage 0, ask: "What would help most right now?
 
 | Stage | What to do | Done when (status line in PROGRESS.md) |
 |---|---|---|
-| 0. Python and data folder | Find a working Python (below) and ask where to keep their job-hunt files. Suggest a folder in their home folder: `C:\Users\<name>\Job Hunt` or `~/Job Hunt`. On many Windows PCs `Documents` is inside OneDrive: warn if they pick a synced folder. Run `<python> tools/setup_check.py --data-dir "<folder>"`, then copy `templates/profile/*` into it. Say: "Next time, open the folder `<kit folder>` in this app and say continue." | folder exists, `setup:` line written |
+| 0. Python and data folder | Find a working Python (below) and ask where to keep their job-hunt files. Suggest a folder in their home folder: `C:\Users\<name>\Job Hunt` or `~/Job Hunt`. On many Windows PCs `Documents` is inside OneDrive: warn if they pick a synced folder. Run `<python> tools/setup_check.py --data-dir "<folder>"`: it adds the empty profile files and leaves existing files alone. Say: "Next time, open the folder `<kit folder>` in this app and say continue." | folder exists, `setup:` line written |
 | 1. Computer check | Run `<python> tools/setup_check.py`. It records what this computer and your tool can do in `<data>/SETUP.md` (`--check` only prints the report). Fix what the chosen route needs, asking before each install. | `setup: done` |
 | 2. Harvest | `docs/02-document-harvest.md` | `harvest: done (N files)` or `harvest: skipped` |
 | 3. Intake | `docs/01-intake-interview.md` | `intake: confirmed` |

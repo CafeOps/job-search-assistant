@@ -234,8 +234,14 @@ REMOTE_NO = re.compile(
     r"\b(?:\d|two|three|four|five)\+? days? (?:a|per|/) ?week (?:in|on|at)[- ]", re.I)
 
 
+NOT_REMOTE = re.compile(r"\b(?:not|non|no)[\s-]+remote\b|(?:remote(?: work(?:ing)?)?|work(?:ing)? from home|\bwfh)\b[^.\n]{0,25}\b(?:is|are) not (?:available|offered|possible|"
+                        r"an option|allowed|permitted)", re.I)
+
+
 def says_remote(title, place, text):
     """Does the posting itself say it is remote? -> True, False, or None when it doesn't say."""
+    if NOT_REMOTE.search(f"{title} | {place}\n{text or ''}"):
+        return False
     if re.search(r"\bremote\b|work from home|\bwfh\b", f"{title} | {place}", re.I) and not re.search(r"hybrid", title, re.I):
         return True
     if REMOTE_NO.search(text or ""):

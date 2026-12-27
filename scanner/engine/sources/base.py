@@ -126,9 +126,12 @@ def fetch_xml(ctx, url):
     if "<!ENTITY" in body[:5000]:       # a feed has no use for these, and they can be used to do harm
         raise SourceError("the feed has a form that is not read, for safety")
     try:
-        return ET.fromstring(body.lstrip("\ufeff").encode("utf-8"))
+        root = ET.fromstring(body.lstrip("\ufeff").encode("utf-8"))
     except ET.ParseError:
         raise SourceError("the answer was not a job feed") from None
+    if root.tag.lower().endswith("html"):
+        raise SourceError("a web page came back instead of a job feed, so the site may have changed")
+    return root
 
 
 def page_text(page):
@@ -172,6 +175,13 @@ def read_page(job, ctx, label, address=None):
         return "ok"
     ctx.report.could_not_read(label, f"HTTP {status}" if status != 200 else "the page has no text without a browser")
     return "failed"
+
+
+def listed(data, key):
+    """The list of jobs inside an answer. Without it the site has changed, and that is not the same as "no openings"."""
+    if not isinstance(data, dict) or key not in data:
+        raise SourceError("the answer looks different than usual, so the site may have changed")
+    return data[key]
 
 
 def collect(ctx, label, records, make):

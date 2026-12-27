@@ -260,7 +260,11 @@ class Talk:
                 return typed
             if hit and (hit["name"].lower() == typed.lower() or yes(self.one(f"Is this the place: {hit['name']}? (yes or no)", usual="yes"))):
                 return hit["name"]
-            typed = self.one("Which place then?", "Town, region, country", empty_ok=False)
+            again = self.one("Which place then?" if hit else "LinkedIn doesn't know that place. Is there a bigger town near it?",
+                             "Town, region, country" + ("" if hit else ". Enter keeps what you typed"), usual="" if hit else typed, empty_ok=False)
+            if not hit and again == typed:
+                return typed
+            typed = again
 
     def employers(self, names, cfg):
         """Each employer from its own job site when that can be read, and from LinkedIn when it is there."""
@@ -410,6 +414,7 @@ class Talk:
         a = self.answers(before)
         cfg = make_settings(a, {**old, "_answers": before} if old else None)
         self.say("")
+        write_text(file, json.dumps(cfg, indent=1, ensure_ascii=False))         # the answers are safe, whatever happens next
         self.keep_about_true(before, a)
         if not old or a["employers"] != before.get("employers"):
             cfg = self.employers(several(a["employers"]), cfg)
@@ -451,13 +456,16 @@ class Talk:
                 write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
                 self.applications(applied)
             break
-        self.store.mark_latest()        # the user has just read it
+        shown_batch = re.search(r"^Batch: (\S+)", body, re.M)
+        if shown_batch:                 # exactly the list on the screen: a scheduled scan may have made a newer one meanwhile
+            self.store.mark_sent(shown_batch.group(1))
 
     def applications(self, applied=()):
         """PIPELINE.md, the same list that an AI assistant keeps. -> what is due and how it goes, as text."""
         file, bar = self.store.folder.parent / "PIPELINE.md", lambda x: str(x).replace("|", "/")
         text = file.read_text(encoding="utf-8") if file.exists() else (HERE.parent / "templates" / "profile" / "PIPELINE.md").read_text(encoding="utf-8")
-        rows = [f"| {dt.date.today()} | {bar(x['company'])} | {bar(x['title'])} |  | Applied. Source: {x.get('source', 'other')} |  | APPLIED |" for x in applied]
+        rows = [f"| {dt.date.today()} | {bar(x['company'])} | {bar(x['title'])} |  | Applied. Source: {x.get('source', 'other')} |  | APPLIED |" for x in applied
+                if f"| {bar(x['company'])} | {bar(x['title'])} |" not in text]
         if rows:
             write_text(file, text.rstrip() + "\n" + "\n".join(rows) + "\n")
         rows = pipeline.read(text)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import html
 
 from ..jobs import make_job
-from .base import Board, collect, fetch_json
+from .base import Board, collect, fetch_json, listed
 
 
 class Greenhouse(Board):
@@ -20,4 +20,4 @@ class Greenhouse(Board):
             return make_job(self.name, slug, p["id"], p.get("title"), entry.get("company") or slug,
                             (p.get("location") or {}).get("name", ""), p.get("first_published"), p.get("absolute_url"),
                             html.unescape(p.get("content") or ""), updated=p.get("updated_at"))
-        return collect(ctx, entry.get("company") or slug, data.get("jobs"), make)
+        return collect(ctx, entry.get("company") or slug, listed(data, "jobs"), make)

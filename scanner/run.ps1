@@ -89,7 +89,8 @@ if (@('smtp', 'claude', 'codex', 'none') -notcontains $mode) { Fail "unknown mai
 # Digest-only mode: stop here. Nothing is emailed and nothing is acknowledged, so the picks stay queued.
 if ($mode -eq 'none' -and $cfg -and $cfg.email.open_list -eq $true) {     # set by scanner\start.py: the list opens on the screen
   $page = [IO.Path]::ChangeExtension("$digest", 'html')
-  Start-Process -FilePath $(if (Test-Path -LiteralPath $page) { $page } else { $digest })
+  try { Start-Process -FilePath $(if (Test-Path -LiteralPath $page) { $page } else { $digest }) -ErrorAction Stop }
+  catch { Log "could not open $page. Its jobs stay queued and come again next time"; exit 0 }
   & $py @pyArgs $scan --mark-sent $batch 2>&1 | Out-File -FilePath $log -Append -Encoding utf8
   Log "opened $digest on the screen"
   exit 0

@@ -154,13 +154,16 @@ def eligible(j, s):
     where = location_text(j)
     home = s.remote_country if s.remote_country in COUNTRIES else None
     abroad = bool(home and countries_in(where) and home not in countries_in(where))     # London, Ontario is not London, England
+    if home == "australia" and re.search(r",\s*(?:WA|SA|NT)\b", where):         # Perth, WA is not in Washington
+        abroad = False
     if s.places and s.places.search(where) and not abroad:
         return True, None
     if j.get("in_range") and not s.strict_places and not abroad:
         searched = s.places_listed and j.get("source") in ("linkedin", "nhs-jobs")     # else it is an employer that the user picked by hand
         return True, "inside your search distance, but the town is not in your list" if searched else None
-    remote = s.allow_remote and (j.get("remote_search") or REMOTE_RE.search(where) or REMOTE_RE.search(j.get("title", "")))
-    if j.get("desc") and not remote and says_remote(j.get("title", ""), j.get("location", ""), j["desc"]) is False:
+    said = says_remote(j.get("title", ""), j.get("location", ""), j.get("desc") or "")
+    remote = s.allow_remote and said is not False and (j.get("remote_search") or REMOTE_RE.search(where) or REMOTE_RE.search(j.get("title", "")))
+    if not remote and said is False:
         return False, None                              # listed for a whole country, but the text says on-site or hybrid
     if not remote and s.allow_remote and s.remote_country and (j.get("location") or "").strip().lower() == s.remote_country:
         return True, "listed for the whole country, so probably remote: check the posting"

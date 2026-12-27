@@ -6,7 +6,7 @@ from helpers import NOW, job, settings
 from engine import contracts, places, rules, signals
 from engine.jobs import (cities, job_key, merge_duplicates, ms_to_iso, norm_company, norm_title, old_key, parse_when,
                          resolve_dates)
-from engine.settings import words
+from engine.settings import Settings, words
 from engine.sources import rank
 
 TODAY = NOW.date()
@@ -101,6 +101,15 @@ class Places(unittest.TestCase):
         self.assertEqual(self.ok("Remote", canada, remote_search=True, country_hint="CA"), (True, None))
         self.assertFalse(self.ok("Remote", canada, remote_search=True, country_hint="US")[0])
         self.assertEqual(self.ok("Remote, ON", canada), (True, None))
+
+    def test_perth_wa_is_not_in_washington(self):
+        s = settings(location_words=["perth"], remote_country="Australia")
+        self.assertTrue(places.eligible(job(location="Perth, WA"), s)[0])
+
+    def test_one_word_where_a_list_belongs(self):
+        s = Settings({"linkedin": {"employers": "Acme", "searches": 1}, "contracts": {"hourly_floor": "17,50"}, "pay_floor": "$38,000"})
+        self.assertEqual((s.linkedin["employers"], s.linkedin["searches"], s.hourly_floor, s.pay_floor), (["Acme"], [], 17.5, 38000))
+        self.assertIn("linkedin.searches", " ".join(s.problems))
 
     def test_country_names(self):
         self.assertIn("united states", places.countries_in("Austin, TX"))

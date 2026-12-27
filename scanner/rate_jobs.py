@@ -104,7 +104,7 @@ class LocalModel:
     def _others(self, place):
         """LM Studio lists every model on the disk. The one that is loaded comes first."""
         try:
-            loaded = [m["id"] for m in self.ask(place + "/api/v0/models", timeout=5)["data"] if m.get("state") == "loaded"]
+            loaded = [m["id"] for m in self.ask(place + "/api/v0/models", timeout=5)["data"] if m.get("state") == "loaded" and not m["id"].endswith("cloud")]
         except (NoAnswer, AttributeError, KeyError, TypeError):
             loaded = []
         return loaded, [m["id"] for m in self.ask(place + "/v1/models", timeout=5)["data"] if not m["id"].endswith("cloud")]
@@ -116,7 +116,7 @@ class LocalModel:
                                                   "options": {"temperature": 0, "num_ctx": CONTEXT, "num_predict": MOST_WORDS}})
             return (r.get("message") or {}).get("content") or ""
         r = self.ask(self.url + "/v1/chat/completions", {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": MOST_WORDS})
-        return ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        return (((r.get("choices") or [{}])[0] or {}).get("message") or {}).get("content") or ""
 
 
 def shorten(s, limit):

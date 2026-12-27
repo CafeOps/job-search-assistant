@@ -7,6 +7,7 @@ import re
 
 _TABLE = """
 nurse: rn, lpn, rgn
+nursing assistant: cna, certified nursing assistant, patient care technician, care assistant, healthcare assistant, personal support worker
 registered nurse: nurse, rn, staff nurse
 staff nurse: nurse, rn, registered nurse
 licensed practical nurse: lpn, lvn, practical nurse
@@ -105,7 +106,8 @@ customer service, customer support, call centre, call center: customer service r
 teaching, education: teacher | teacher, teaching, tutor, instructor, educator, lecturer
 childcare, child care, daycare: childcare worker, early childhood educator | childcare, child care, daycare, nursery, early childhood, nanny
 security: security guard | security guard, security officer, security
-accounting, bookkeeping, finance, accounts: accounting clerk, bookkeeper | accountant, accounting, bookkeeper, bookkeeping, accounts, payroll, finance
+accounting, bookkeeping, accounts: accounting clerk, bookkeeper | accountant, accounting, bookkeeper, bookkeeping, accounts, payroll, finance
+finance, banking: finance, financial analyst | finance, financial, accountant, accounting, bank, banking, credit, payroll, investment
 hr, human resources: human resources | human resources, hr, recruiter, talent acquisition
 it, computers, tech support: it support | it support, help desk, helpdesk, service desk, desktop support, it technician, network, systems administrator
 law, legal: legal assistant | legal, paralegal, law clerk, lawyer
@@ -122,6 +124,14 @@ roofing: roofer | roofer, roofing
 baking, bakery: baker | baker, bakery, pastry
 """
 OTHER_NAMES = {name.strip(): [x.strip() for x in others.split(",")] for name, _, others in (line.partition(":") for line in _TABLE.strip().splitlines())}
+# "RN" is typed by registered nurses, so a short form also brings the full names.
+FULL_NAMES = {}
+for _name, _others in OTHER_NAMES.items():
+    for _other in _others:
+        if len(_other) <= 4:
+            FULL_NAMES.setdefault(_other, []).append(_name)
+FULL_NAMES.update(psw=["personal support worker", "caregiver"], csr=["customer service representative", "customer service"], ta=["teaching assistant"],
+                  ea=["educational assistant", "executive assistant"])
 FIELDS = {}
 for _line in _FIELD_TABLE.strip().splitlines():
     _names, _, _rest = _line.partition(":")
@@ -205,6 +215,8 @@ def title_words(answers):
         out.append(job)
         if job in OTHER_NAMES:
             out += OTHER_NAMES[job]
+        elif job in FULL_NAMES:
+            out += FULL_NAMES[job]
         elif len(parts) > 1 and parts[-1] not in VAGUE:
             out.append(parts[-1])                                                   # "pediatric nurse" also keeps "Nurse, Children's Ward"
         elif len(parts) > 1 and parts[-1] in SIBLINGS:

@@ -542,6 +542,8 @@ def main():
         ready = sorted(f for f in draft.glob(f"{base}.*") if f.suffix in (".docx", ".pdf"))
         if not ready:
             die(f"There is no draft called {base} in {draft}.")
+        if not any(f.suffix == ".pdf" for f in ready):
+            die("There is no PDF next to the Word file, so nobody has seen the page. Save one from Word, Google Docs or Pages, or build again.")
         if (draft / f"{base}.failed").exists():
             die("This draft did not pass the checks. Fix resume.md and build again.")
         moved = publish(ready, live, base, keep_history)

@@ -67,7 +67,8 @@ def employer_list(ctx, folder):
         status, body = ctx.client.get(LIST)
         if status == 200 and body.startswith("ats,"):
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(body, encoding="utf-8", newline="")
+            with open(file, "w", encoding="utf-8", newline="") as f:
+                f.write(body)
         elif not file.exists():
             raise SourceError(f"the list of employers could not be downloaded (HTTP {status})")
     return [r for r in csv.DictReader(io.StringIO(file.read_text(encoding="utf-8"))) if r.get("ats") in BOARDS and r.get("name")]

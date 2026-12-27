@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ..jobs import make_job
-from .base import Board, collect, fetch_json
+from .base import Board, collect, fetch_json, listed
 
 
 class Pinpoint(Board):
@@ -20,4 +20,4 @@ class Pinpoint(Board):
                             ", ".join(x for x in (place.get("city"), place.get("province")) if x) or place.get("name"), "", p.get("url"), text,
                             type=p.get("employment_type_text") or "", remote_search=p.get("workplace_type") == "remote",
                             salary_struct=pay if pay["min"] else None)
-        return collect(ctx, entry.get("company") or slug, fetch_json(ctx, f"https://{slug}.pinpointhq.com/postings.json").get("data"), make)
+        return collect(ctx, entry.get("company") or slug, listed(fetch_json(ctx, f"https://{slug}.pinpointhq.com/postings.json"), "data"), make)

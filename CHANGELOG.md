@@ -39,7 +39,8 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - Pay is read right for part-time hours, `30,000pa`, `59 500 $`, `15,50`, single figures, other currencies, and next to a bonus or a night premium.
 - "Staff" in "staff nurse" is not a level. A posting that says "we are looking for a nurse" counts, whatever its title.
 - Ten openings with one title at one hospital are ten jobs. A repost is recognised by its text.
-- What a scan had no time to open, the next ones open. A site that fails halfway keeps what it gave.
+- What a scan had no time to open, the next ones open. A site that fails halfway keeps what it gave, and a site that changed says so.
+- After you change what you look for, or where, it looks two weeks back again.
 - Bank, casual, supply and cover work is recognised as temporary. "Contract administrator" is not.
 
 ### Shows why, and learns

@@ -5,7 +5,7 @@ from urllib.parse import quote
 from linkedin_jobs import paragraphs
 
 from ..jobs import make_job, parse_when
-from .base import Board, SourceError, collect, fetch_json, newest_first
+from .base import Board, SourceError, collect, fetch_json, listed, newest_first
 
 API = "https://api.smartrecruiters.com/v1/companies/{}/postings"
 PAGE = 100
@@ -32,7 +32,7 @@ class SmartRecruiters(Board):
             offset = 0
             while True:
                 data = fetch_json(ctx, f"{API.format(slug)}?limit={PAGE}&offset={offset}" + (f"&q={quote(str(word))}" if word else ""))
-                found = collect(ctx, name, data.get("content"), make)
+                found = collect(ctx, name, listed(data, "content"), make)
                 oldest = parse_when(found[-1]["published_at"])[0] if found else None
                 yield found, len(found) < PAGE or bool(oldest and (ctx.now - oldest).total_seconds() / 3600 > ctx.hours)
                 offset += PAGE

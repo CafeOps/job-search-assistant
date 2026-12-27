@@ -4,7 +4,8 @@
 
 - Runs on your own computer, from source you can read. No account with us, no server of ours, no tracking.
 - Reads public job pages: LinkedIn, the job services and the employers you choose. LinkedIn sees your search words and the place.
-- Reads your mailbox only if you turn on `job_alerts`: read only, and only mail from LinkedIn's alert addresses.
+- Reads your mailbox only if you turn on `job_alerts`: read only, only mail from LinkedIn's alert addresses, and only from a mail server whose
+  certificate is right.
 - Keeps your email app password in your computer's own password store (Windows Credential Manager, macOS Keychain).
 - Keeps your files in a folder you choose, outside the kit. The scan's log stays there too.
 - Asks GitHub once a week for the number of the newest version, nothing else. `"check_updates": false` in the settings turns that off.

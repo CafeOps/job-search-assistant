@@ -1,6 +1,7 @@
 import datetime as dt
 import unittest
 from email.message import EmailMessage
+from unittest import mock
 
 from helpers import NOW, Case, Web, card, client, job, posting, settings
 
@@ -107,6 +108,12 @@ class Alerts(Case):
         original, mailbox.saved_password = mailbox.saved_password, lambda address: None
         self.addCleanup(setattr, mailbox, "saved_password", original)
         s = settings(job_alerts={"enabled": True}, email={"from": "sam@gmail.com"})
+        with self.assertRaisesRegex(mailbox.MailError, "can be mailbox or folder"):        # a typing mistake never opens the real mailbox
+            mailbox.open_box(settings(job_alerts={"enabled": True, "read_from": "files", "address": "sam@gmail.com"}), self.store.alerts)
+        made = {}
+        with mock.patch.object(mailbox.imaplib, "IMAP4_SSL", lambda host, **more: made.update(more)):
+            mailbox.secure("imap.example.com", 30)
+        self.assertTrue(made["ssl_context"].check_hostname)          # Python's own default doesn't check who answers
         with self.assertRaisesRegex(mailbox.MailError, "no saved app password"):
             mailbox.open_box(s, self.store.alerts)
 
@@ -263,6 +270,24 @@ class PublicServices(unittest.TestCase):
         self.assertIn("fprov=SK", web.asked[0])
         self.assertEqual(SOURCES["canada-job-bank"].read(j, ctx), "ok")
         self.assertIn("Prepare meals", j["desc"])
+
+    def test_no_job_system_stays_silent_when_its_answer_changed(self):
+        entry = {"company": "Acme", "slug": "acme/x", "host": "acme.example", "site": "x", "url": "https://acme.example/feed"}
+        for name, board in BOARDS.items():
+            for body in ({"something": "else"}, "<html><body>We moved</body></html>"):
+                ctx = context(Web().add("", body))
+                try:
+                    board.find_at(dict(entry), ctx)
+                except Exception:       # the watchlist turns every error into a problem line
+                    continue
+                ctx.report.finish()
+                self.assertTrue(ctx.report.problems, f"{name}: {body}")
+
+    def test_a_changed_answer_is_not_no_openings(self):
+        web = Web().add("/boards/acme/jobs", {"openings": [{"id": 1, "title": "Nurse"}]})
+        with self.assertRaisesRegex(SourceError, "may have changed"):
+            BOARDS["greenhouse"].find_at({"company": "Acme", "slug": "acme"}, context(web))
+        self.assertEqual(BOARDS["greenhouse"].find_at({"company": "Acme", "slug": "acme"}, context(Web().add("/boards/acme/jobs", {"jobs": []}))), [])
 
     def test_nhs_jobs_and_teaching_vacancies(self):
         nhs = """<nhsJobs><vacancyDetails><id>1</id><reference>E1-26</reference><title>Porter</title><employer>Leeds Trust</employer><type>Permanent</type>

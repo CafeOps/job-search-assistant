@@ -13,7 +13,7 @@ Posted: 2026-12-16 (1 week ago, Be among the first 25 applicants)
 Asks for: Must be able to acquire food safety certification
 
 2. Cook, Part-Time, Permanent - Lakeside Retirement Living
-Pay: $40,914 to $47,258 a year (listed as $19.67 - $22.72)
+Pay: $19.67 to $22.72 an hour
 Asks for: Minimum of 2 years of experience in a high-volume kitchen | A high-school diploma or a GED
 
 3. Line cook - Corner Dessert Bar
@@ -80,8 +80,8 @@ py linkedin_jobs.py nurse --location "Leeds, England" --read 5 --out jobs.txt
 ```
 
 Open `jobs.txt`, or paste it into any AI chat and ask which jobs fit you. With a local AI,
-[rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/main/scanner/rate_jobs.py) does the asking: it checks that what the model
-says is really in the posting.
+[rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/main/scanner/rate_jobs.py) does the asking: it checks that the words
+the model quotes are really in the posting.
 
 ## Where the jobs come from
 

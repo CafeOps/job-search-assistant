@@ -6,7 +6,7 @@ import re
 from linkedin_jobs import paragraphs
 
 from ..jobs import make_job, text
-from .base import Board, SourceError, collect, fetch_json, newest_first
+from .base import Board, SourceError, collect, fetch_json, listed, newest_first
 
 PAGE = 20
 
@@ -56,7 +56,7 @@ class Workday(Board):
             while total is None or offset < total:
                 data = fetch_json(ctx, f"{base}/jobs", {"limit": PAGE, "offset": offset, "searchText": word, "appliedFacets": {}})
                 if total is None:       # later pages often report 0, so only the first count is trusted
-                    total = int(data.get("total") or 0)
+                    total = int(listed(data, "total") or 0)
                 posts = data.get("jobPostings") or []
                 ages = [days_ago(p.get("postedOn")) for p in posts]
                 yield collect(ctx, name, posts, make), not posts or all(a is not None and a * 24 > ctx.hours + 24 for a in ages)

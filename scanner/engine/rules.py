@@ -7,7 +7,7 @@ import re
 from . import contracts, signals
 from .jobs import job_key, norm_company, norm_title, old_key, same_place, text_mark, title_key
 from .occupations import roles
-from .pay import PER_YEAR, find_pay, pay_label, week_hours
+from .pay import PER_YEAR, find_pay, pay_label, rate_label, week_hours
 from .places import eligible, place_unknown, same_region
 
 KEY_DAYS = 60            # a job sent once isn't sent again under a new id for this many days
@@ -253,7 +253,10 @@ def _pay(j, s):
         low, high = p["low"] * PER_YEAR["hour"], p["high"] * PER_YEAR["hour"]
     elif hourly:                    # what an hour of a yearly salary pays depends on the hours, and 37.5 is common when nothing is said
         low, high = (x * 40 / (week or 37.5) for x in (low, high))
-    label = pay_label(p, s.currency)
+    part_time = re.search(r"part[\s-]?time", f"{type_said(j)} {j['title']}", re.I) and not re.search(r"full[\s-]?time", f"{type_said(j)} {j['title']}", re.I)
+    label = rate_label(p, s.currency) if p["period"] == "hour" and part_time and not week else pay_label(p, s.currency)
+    if hourly and s.pay_floor and week and p["comparable"] and p["annual_high"] < s.pay_floor and not contracts.is_contract(j):
+        j["flags"].append(f"At {week:g} hours a week a year of this pays less than you asked for.")
     j.update(pay=label, pay_annual_high=high, pay_comparable=p["comparable"], pay_hourly_basis=hourly, pay_open_top=p["open_top"])
     if not p["comparable"]:
         j["flags"].append(f"Pay is in {p['currency']}: not compared with your floor.")

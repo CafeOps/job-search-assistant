@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ..jobs import make_job
-from .base import Board, collect, fetch_json
+from .base import Board, collect, fetch_json, listed
 
 
 class Recruitee(Board):
@@ -18,4 +18,4 @@ class Recruitee(Board):
                             p.get("careers_url"), f"{p.get('description') or ''} {p.get('requirements') or ''}",
                             remote_search=bool(p.get("remote")), country_hint=p.get("country") or "",
                             salary_struct={**pay, "interval": pay.get("period")} if pay.get("min") else None)
-        return collect(ctx, entry.get("company") or slug, fetch_json(ctx, f"https://{slug}.recruitee.com/api/offers/").get("offers"), make)
+        return collect(ctx, entry.get("company") or slug, listed(fetch_json(ctx, f"https://{slug}.recruitee.com/api/offers/"), "offers"), make)
