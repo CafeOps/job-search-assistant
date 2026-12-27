@@ -58,7 +58,9 @@ def status(row):
 
 
 def answered(row):
-    """Did this application lead to a call or an interview? A later no doesn't undo that: "REJECTED after interview" counts."""
+    """Did this application lead to a call or an interview? A later no doesn't undo that: "REJECTED after interview, no offer" counts."""
+    if re.search(r"\bafter (?:\w+ ){0,2}(?:interview|phone screen|call|offer)", row.get("status", ""), re.I):
+        return True
     return status(row) in ANSWERED or bool(re.search(r"\b(?:interview|phone screen|call|offer)", row.get("status", ""), re.I)
                                            and not re.search(r"\b(?:no|without|before(?: the| an| a)?) (?:interview|call|phone|offer)", row.get("status", ""), re.I))
 

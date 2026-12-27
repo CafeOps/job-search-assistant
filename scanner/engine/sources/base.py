@@ -179,7 +179,7 @@ def read_page(job, ctx, label, address=None):
 
 def listed(data, key):
     """The list of jobs inside an answer. Without it the site has changed, and that is not the same as "no openings"."""
-    if not isinstance(data, dict) or key not in data:
+    if not isinstance(data, dict) or data.get(key) is None:
         raise SourceError("the answer looks different than usual, so the site may have changed")
     return data[key]
 

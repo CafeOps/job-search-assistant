@@ -11,7 +11,7 @@ from . import insights, network, newer, opinion, rules
 from .digest import digest
 from .jobs import UTC, absorb, job_key, merge_duplicates, norm_company, parse_when, resolve_dates, text_mark, title_key
 from .page import page
-from .places import REMOTE_RE, mark_near
+from .places import REMOTE_RE, area_of, mark_near
 from .report import Report
 from .runlog import RunLog
 from .sources import SOURCES, Context, SourceError, rank, source_for
@@ -128,10 +128,15 @@ class Scan:
 
     # ---------- the steps ----------
 
-    def with_leftovers(self, jobs):
-        """Add the listings that earlier scans found but did not get to. They don't have to be found again."""
+    def with_leftovers(self, jobs, changed=False):
+        """Add the listings that earlier scans found but did not get to. They don't have to be found again.
+        After a changed search only the titles that are still wanted stay, and their place is judged anew."""
         found, self.waited = {j["id"]: j for j in jobs}, set()
         for old in self.store.unread():
+            if changed:
+                old = {**old, "in_range": False}
+                if self.s.lane and not self.s.lane.search(old["title"]):
+                    continue
             self.waited.add(old["id"])
             j = found.get(old["id"])
             if j is None:
@@ -233,10 +238,11 @@ class Scan:
                 bool(self.s.lane and not self.s.lane.search(j["title"])), bool(j.get("temporary")),
                 bool(self.s.places and not self.s.places.search(j["location"])), -len(j.get("stack_hits", [])), j["age_hours"])
 
-    def queue_left(self):
-        """Picks that were not emailed yet, judged again: the settings may have changed. -> (outbox, jobs still good)."""
+    def queue_left(self, moved=False):
+        """Picks that were not emailed yet, judged again: the settings may have changed. moved: the user searches around another place now.
+        -> (outbox, jobs still good)."""
         box, sent = self.store.outbox(self.now, self.s.outbox_days), self.store.seen()["ids"]
-        waiting = [j for j in box["jobs"] if j["id"] not in sent]
+        waiting = [{**j, "in_range": False} if moved else j for j in box["jobs"] if j["id"] not in sent]
         texts = {p["id"]: p["desc"] for p in self.store.saved_postings()} if waiting else {}
         carried = [j for j in waiting if not rules.recheck_queued(j, self.s, texts.get(j["id"], ""))]
         if len(waiting) > len(carried):
@@ -256,17 +262,16 @@ class Scan:
         if failed:
             self.report.problem(f"The scan or email of {failed['at']} failed ({failed['reason']}). Any picks it had are in this one.",
                                 "the last run failed")
-        box, carried = self.queue_left()
         lookups = load(store.lookups_file, {})
+        box, carried = self.queue_left(moved=(lookups.get("near") or {}).get("area") not in (None, area_of(s)))
         ctx = Context(s, self.client, self.report, self.now, None, lookups, self.progress)
         ctx.alerts_folder = store.alerts
         windows = {}
-        changed = status.get("search_mark") not in (None, search_mark(s))
-        ctx.window = lambda name: windows.setdefault(name, look_back(s, {} if changed else status, self.now, name))
-        jobs = find_jobs(ctx, ctx.window)
-        self.waited = set()
-        if not changed:         # what was left from another search is not what is wanted now
-            jobs = self.with_leftovers(jobs)
+        marks = status.get("searched_for") if isinstance(status.get("searched_for"), dict) else {}
+        other = lambda name: marks.get(name) not in (None, search_mark(s))      # the last good answer of this source was about something else
+        changed = any(map(other, marks))
+        ctx.window = lambda name: windows.setdefault(name, look_back(s, {} if other(name) else status, self.now, name))
+        jobs = self.with_leftovers(find_jobs(ctx, ctx.window), changed)
         mark_near(jobs, s, lookups.setdefault("near", {}))
         for j in jobs:
             j["chosen"] = bool(j.get("chosen") or norm_company(j["company"]) in s.named)
@@ -331,7 +336,8 @@ class Scan:
         before = status.get("searched") if isinstance(status.get("searched"), dict) else {}
         store.update_status(last_scan=self.now.astimezone().strftime("%Y-%m-%d %H:%M"), last_scan_utc=self.now.isoformat(),
                             picks=len(batch), total=total, health=list(self.report.problems), last_batch=batch_id,
-                            unread=len(unread), settings=rules_now, search_mark=search_mark(self.s),
+                            unread=len(unread), settings=rules_now,
+                            searched_for={**(status.get("searched_for") or {}), **{n: search_mark(self.s) for n in windows if n not in self.report.incomplete}},
                             searched={**before, **{n: self.now.isoformat() for n in windows if n not in self.report.incomplete}})
 
     def log_lines(self, total, batch, batch_id, old_rules, new_rules, seconds):

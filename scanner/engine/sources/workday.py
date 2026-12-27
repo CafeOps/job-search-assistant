@@ -55,9 +55,9 @@ class Workday(Board):
             offset, total = 0, None
             while total is None or offset < total:
                 data = fetch_json(ctx, f"{base}/jobs", {"limit": PAGE, "offset": offset, "searchText": word, "appliedFacets": {}})
+                posts = listed(data, "jobPostings")
                 if total is None:       # later pages often report 0, so only the first count is trusted
-                    total = int(listed(data, "total") or 0)
-                posts = data.get("jobPostings") or []
+                    total = int(data.get("total") or len(posts))
                 ages = [days_ago(p.get("postedOn")) for p in posts]
                 yield collect(ctx, name, posts, make), not posts or all(a is not None and a * 24 > ctx.hours + 24 for a in ages)
                 offset += PAGE

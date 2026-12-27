@@ -49,7 +49,7 @@ def describe(data):
     file = Path(data) / "PROGRESS.md"
     config = Path(data) / "scanner-config.json"
     fresh = not file.exists() or all(v.startswith("not s") for k, v in statuses(file.read_text(encoding="utf-8", errors="replace")).items() if k in dict((s[0], 1) for s in STEPS))
-    if fresh and config.exists() and '"_answers"' in config.read_text(encoding="utf-8", errors="replace"):
+    if fresh and config.exists() and (not file.exists() or '"_answers"' in config.read_text(encoding="utf-8", errors="replace")):
         return ("Next: this user already finds jobs with scanner/start.py. Keep scanner-config.json as it is and don't ask again what it answers. Then "
                 "start at stage 0 in AGENTS.md for the rest.")
     if not file.exists():

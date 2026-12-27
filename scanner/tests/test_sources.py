@@ -288,6 +288,10 @@ class PublicServices(unittest.TestCase):
         with self.assertRaisesRegex(SourceError, "may have changed"):
             BOARDS["greenhouse"].find_at({"company": "Acme", "slug": "acme"}, context(web))
         self.assertEqual(BOARDS["greenhouse"].find_at({"company": "Acme", "slug": "acme"}, context(Web().add("/boards/acme/jobs", {"jobs": []}))), [])
+        entry, post = {"company": "Acme", "host": "a.example", "slug": "a/x"}, {"title": "Cook", "externalPath": "/job/1", "locationsText": "Leeds", "postedOn": "Posted Today"}
+        self.assertEqual(len(BOARDS["workday"].find_at(entry, context(Web().add("/jobs", {"jobPostings": [post]})))), 1)        # no count, but a job
+        with self.assertRaises(SourceError):
+            BOARDS["workday"].find_at(entry, context(Web().add("/jobs", {"total": 20, "openings": [post]})))
 
     def test_nhs_jobs_and_teaching_vacancies(self):
         nhs = """<nhsJobs><vacancyDetails><id>1</id><reference>E1-26</reference><title>Porter</title><employer>Leeds Trust</employer><type>Permanent</type>

@@ -52,6 +52,8 @@ class NextStep(unittest.TestCase):
 
     def test_someone_who_started_without_an_ai(self):
         with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "scanner-config.json").write_text('{"keywords": ["nurse"]}', encoding="utf-8")       # written by hand
+            self.assertIn("already finds jobs", next_step.describe(d))
             (Path(d) / "scanner-config.json").write_text('{"_answers": {}}', encoding="utf-8")
             self.assertIn("already finds jobs", next_step.describe(d))
             (Path(d) / "PROGRESS.md").write_text(FRESH, encoding="utf-8")       # the empty profile files are there now, and nothing has begun

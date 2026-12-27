@@ -414,12 +414,17 @@ class Talk:
         a = self.answers(before)
         cfg = make_settings(a, {**old, "_answers": before} if old else None)
         self.say("")
-        write_text(file, json.dumps(cfg, indent=1, ensure_ascii=False))         # the answers are safe, whatever happens next
+        return self.finish(file, cfg, before, not old or a["employers"] != before.get("employers"))
+
+    def finish(self, file, cfg, before, look_up=True):
+        """The part of the setup that asks other sites. The answers are saved first, so an interruption loses nothing."""
+        a = cfg["_answers"]
+        write_text(file, json.dumps({**cfg, "_unfinished": True}, indent=1, ensure_ascii=False))
         self.keep_about_true(before, a)
-        if not old or a["employers"] != before.get("employers"):
+        if look_up:
             cfg = self.employers(several(a["employers"]), cfg)
             a["employers"] = ", ".join(self.named)       # not the town that was typed, but the employers that were picked from it
-        cfg = self.local_ai(a, cfg)
+        cfg = {k: v for k, v in self.local_ai(a, cfg).items() if k != "_unfinished"}
         write_text(file, json.dumps(cfg, indent=1, ensure_ascii=False))
         self.say(f"\nSaved in {file}\nIt looks for titles with: {', '.join(cfg['wanted_titles'])}")
         return cfg
@@ -464,10 +469,11 @@ class Talk:
         """PIPELINE.md, the same list that an AI assistant keeps. -> what is due and how it goes, as text."""
         file, bar = self.store.folder.parent / "PIPELINE.md", lambda x: str(x).replace("|", "/")
         text = file.read_text(encoding="utf-8") if file.exists() else (HERE.parent / "templates" / "profile" / "PIPELINE.md").read_text(encoding="utf-8")
-        rows = [f"| {dt.date.today()} | {bar(x['company'])} | {bar(x['title'])} |  | Applied. Source: {x.get('source', 'other')} |  | APPLIED |" for x in applied
-                if f"| {bar(x['company'])} | {bar(x['title'])} |" not in text]
+        rows = [f"| {dt.date.today()} | {bar(x['company'])} | {bar(x['title'])} |  | Applied. Source: {x.get('source', 'other')}. {bar(x['link'])} |  | APPLIED |"
+                for x in applied if bar(x["link"]) not in text]
         if rows:
-            write_text(file, text.rstrip() + "\n" + "\n".join(rows) + "\n")
+            text = text.rstrip() + "\n" + "\n".join(rows) + "\n"
+            write_text(file, text)
         rows = pipeline.read(text)
         return pipeline.report(rows, dt.date.today()) if rows else "No applications yet. Tell me after a list, like \"3 applied\", and it lands here."
 
@@ -511,9 +517,9 @@ class Talk:
     def menu(self, file):
         self.file = file
         cfg = {shown(k): v for k, v in load_config(file).items()} if file.exists() else None
-        if cfg is None:
-            self.say("Hello! Let's find you some jobs.")
-            cfg = self.setup(file)
+        if cfg is None or cfg.get("_unfinished"):
+            self.say("Your answers are still here. The last step was not finished, so that comes first." if cfg else "Hello! Let's find you some jobs.")
+            cfg = self.finish(file, cfg, cfg["_answers"]) if cfg else self.setup(file)
             self.search(cfg, first=True)
         while True:
             choice = self.one("What now?", "1 look for new jobs   2 show the last list   3 change my answers   4 how is my search doing?   "

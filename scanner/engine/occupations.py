@@ -59,20 +59,59 @@ secretary: administrative assistant, office assistant
 executive assistant: personal assistant, administrative assistant
 customer service representative: customer service, customer support, call centre, call center, contact centre, client service
 bookkeeper: bookkeeping, accounts assistant, accounting clerk
-accountant: accounting
+accountant: accounting, cpa
+financial analyst: finance analyst, fp&a, financial planning, investment analyst
+accounts payable: ap clerk, ap specialist, ap analyst, ap administrator, invoice processing
 accounts payable officer: accounts payable, accounts assistant
+accounts receivable: ar clerk, ar specialist, ar analyst, collections
+auditor: audit
+bank teller: teller, personal banker, banking associate, banking advisor
+financial advisor: financial adviser, financial planner, wealth advisor, investment advisor
+controller: comptroller, finance manager, accounting manager
+tax accountant: tax analyst, tax preparer, tax specialist
+credit analyst: credit risk, credit adjudicator, lending
+loan officer: mortgage specialist, mortgage agent, lending
+underwriter: underwriting
+claims adjuster: claims examiner, claims representative, claims specialist, claims analyst
+risk analyst: risk management, risk specialist
+compliance officer: compliance analyst, compliance specialist, aml, anti-money laundering
+insurance agent: insurance broker, insurance advisor
 payroll officer: payroll
 recruiter: talent acquisition
 sales representative: sales rep, account executive
 project manager: project lead, project coordinator
 data analyst: reporting analyst, business intelligence, bi analyst, analytics
-business analyst: process analyst
+business analyst: process analyst, systems analyst
+policy analyst: policy advisor, policy officer
 software developer: software engineer, developer, programmer
 software engineer: software developer, developer, programmer
-it support: help desk, helpdesk, service desk, desktop support, it technician
+it support: help desk, helpdesk, service desk, desktop support, it technician, technical support, it specialist, it analyst
+help desk: helpdesk, service desk, it support, desktop support, it technician, technical support
+systems administrator: system administrator, sysadmin, server administrator, windows administrator, linux administrator, infrastructure administrator, infrastructure analyst
+sysadmin: systems administrator, system administrator, server administrator, infrastructure administrator, infrastructure analyst
+network administrator: network engineer, network technician, network analyst, network specialist
+network engineer: network administrator, network technician, network analyst, network specialist
+security analyst: cyber security, cybersecurity, information security, soc analyst
+cloud engineer: cloud administrator, cloud specialist, devops, site reliability
+database administrator: dba, database analyst, database engineer
+qa tester: quality assurance, test analyst, software tester, qa analyst
+web developer: front end developer, frontend developer, full stack, web designer
 paralegal: legal assistant, law clerk
 lawyer: solicitor, attorney, counsel
 hairdresser: hair stylist, stylist, barber
+marketing coordinator: marketing specialist, marketing assistant, digital marketing, social media
+graphic designer: visual designer, designer
+writer: copywriter, content writer, technical writer
+lab technician: laboratory technician, laboratory assistant, lab assistant
+veterinary technician: vet tech, veterinary assistant
+paramedic: emt, emergency medical
+event coordinator: event planner, events
+flight attendant: cabin crew
+real estate agent: realtor, real estate sales
+librarian: library technician, library assistant
+logistics coordinator: supply chain coordinator, shipping coordinator, transportation coordinator, dispatcher
+buyer: procurement, purchasing
+quality inspector: quality control, qc inspector, quality assurance inspector
 gardener: landscaper, landscaping, groundskeeper
 farm worker: farm hand, farm labourer, farm laborer
 carer: care assistant, caregiver, healthcare assistant, support worker, personal support worker, care worker
@@ -107,7 +146,7 @@ teaching, education: teacher | teacher, teaching, tutor, instructor, educator, l
 childcare, child care, daycare: childcare worker, early childhood educator | childcare, child care, daycare, nursery, early childhood, nanny
 security: security guard | security guard, security officer, security
 accounting, bookkeeping, accounts: accounting clerk, bookkeeper | accountant, accounting, bookkeeper, bookkeeping, accounts, payroll, finance
-finance, banking: finance, financial analyst | finance, financial, accountant, accounting, bank, banking, credit, payroll, investment
+finance, banking: finance, financial analyst, accounting clerk, bookkeeper | finance, financial, accountant, accounting, bookkeeper, bookkeeping, accounts, bank, banking, credit, payroll, investment
 hr, human resources: human resources | human resources, hr, recruiter, talent acquisition
 it, computers, tech support: it support | it support, help desk, helpdesk, service desk, desktop support, it technician, network, systems administrator
 law, legal: legal assistant | legal, paralegal, law clerk, lawyer
@@ -137,7 +176,9 @@ for _line in _FIELD_TABLE.strip().splitlines():
     _names, _, _rest = _line.partition(":")
     for _name in _names.split(","):
         FIELDS[_name.strip()] = tuple([x.strip() for x in part.split(",")] for part in _rest.split("|"))
-_ENDS_IN_S = {"sales", "logistics", "operations", "communications", "resources", "services", "accounts", "electronics", "arts", "sciences", "bus", "gas"}
+# Not plurals. Words on -ics ("analytics", "logistics") and -ops ("devops") aren't either, but mechanics and paramedics are.
+_ENDS_IN_S = {"sales", "operations", "communications", "resources", "services", "accounts", "arts", "sciences", "bus", "gas", "hvacs"}
+_PEOPLE_ON_ICS = ("mechanics", "medics", "critics", "clerics")
 # Words that say little alone. "Data analyst" must not become "data", or the data entry jobs come in.
 VAGUE = {"worker", "assistant", "manager", "officer", "operator", "associate", "specialist", "coordinator", "representative", "staff", "member",
          "helper", "agent", "lead", "supervisor", "technician", "administrator", "analyst", "consultant", "engineer", "aide", "clerk", "attendant"}
@@ -161,9 +202,6 @@ def kin_of(titles):
     return set().union(*(group for group in _KIN if group & mine))
 
 
-_A_JOB = re.compile(r"(?:er|or|ist|ant|ent|ian|ary|ess|man|ive|rse|ook|hef|aid|ide|erk|ech|eer|uard|elp)$")        # driver, janitor, nurse, cook: "devops" is not a plural
-
-
 def _bare(job):
     return re.sub(r"\s+(?:jobs?|positions?|roles?|vacanc(?:y|ies))$", "", job.strip().lower())
 
@@ -171,7 +209,8 @@ def _bare(job):
 def one_of(job):
     """'Nurses', 'truck driver jobs' -> 'nurse', 'truck driver'."""
     job = _bare(job)
-    if job.split()[-1:] and job.split()[-1] in _ENDS_IN_S:
+    last = (job.split() or [""])[-1]
+    if last in _ENDS_IN_S or last.endswith("ops") or (last.endswith("ics") and not last.endswith(_PEOPLE_ON_ICS)):
         return job
     job = re.sub(r"(?<=\w\w)ies$", "y", re.sub(r"(ss|sh|ch|x)es$", r"\1", job))
     return re.sub(r"(?<=[^\Wsu])s$", "", job)
@@ -187,7 +226,8 @@ def jobs_in(answers):
     """'cook/chef', 'cook or chef', 'cook and chef' -> cook, chef. But a 'health and safety officer' is one job."""
     known, out = (lambda x: bool(field(x)) or one_of(x) in OTHER_NAMES), []
     for a in answers:
-        for part in re.split(r"\s+or\s+|(?<=\w\w)\s*/\s*(?=\w\w)", a.strip()):
+        one_job = re.match(r"\w{1,3}\s*/\s*\w{1,3}\s+\w", a.strip())        # "AP/AR clerk", "UI/UX designer". But "Nurse / RN" is two
+        for part in re.split(r"\s+or\s+" if one_job else r"\s+or\s+|(?<=\w\w)\s*/\s*(?=\w\w)", a.strip()):
             both = re.split(r"\s+(?:and|&)\s+", part)
             out += both if len(both) > 1 and all(map(known, both)) else [part]
     return [x for x in out if x.strip()]
@@ -197,8 +237,7 @@ def search_words(answers):
     """What to look for on the job sites. A title stays as the user typed it, a field becomes jobs."""
     out = []
     for job in jobs_in(answers):
-        plain = _bare(job)
-        out += field(job)[0] if field(job) else [job.strip() if plain == job.strip().lower() and one_of(job) == plain else one_of(job) if _A_JOB.search(one_of(job)) else plain]
+        out += field(job)[0] if field(job) else [job.strip() if one_of(job) == job.strip().lower() else one_of(job)]
     return list(dict.fromkeys(out))
 
 
@@ -209,8 +248,7 @@ def title_words(answers):
         if field(job):
             out += field(job)[1]
             continue
-        plain, job = _bare(job), one_of(job)
-        job = job if _A_JOB.search(job) or job in OTHER_NAMES else plain
+        job = one_of(job)
         parts = job.split()
         out.append(job)
         if job in OTHER_NAMES:

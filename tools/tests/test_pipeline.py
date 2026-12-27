@@ -33,7 +33,8 @@ class Pipeline(unittest.TestCase):
         r = rows("| 2027-01-25 | Acme | Clerk | | Applied. | | SUBMITTED? |", "| 2027-01-20 | Bolt | Clerk | | Applied. | | WITHDRAWN after interview |")
         self.assertIn("find out whether it really went out", pipeline.look(r, dt.date(2027, 1, 26))[0][0])
         self.assertEqual(pipeline.numbers(r)[:2], (1, 1))
-        self.assertEqual(pipeline.numbers(rows("| 2027-01-20 | Bolt | Clerk | | Applied. | | REJECTED before interview |"))[:2], (1, 0))
+        for status, answered in (("REJECTED before interview", 0), ("REJECTED after interview, no offer", 1), ("REJECTED after phone screen, before the interview", 1)):
+            self.assertEqual(pipeline.numbers(rows(f"| 2027-01-20 | Bolt | Clerk | | Applied. | | {status} |"))[:2], (1, answered), status)
 
     def test_working_days(self):
         self.assertEqual(pipeline.working_days(dt.date(2027, 2, 5), dt.date(2027, 2, 8)), 1)    # Friday to Monday

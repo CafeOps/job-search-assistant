@@ -121,6 +121,8 @@ class Search(unittest.TestCase):
                 ("Data Analyst", "Halifax", "#LI-Remote", True), ("Data Analyst", "Halifax", "You can work from home.", True),
                 ("Data Analyst", "Halifax", "Hybrid: 3 days a week in the office, remote work otherwise.", False),
                 ("Cook", "Halifax", "Work must be completed at the physical location. There is no option to work remotely.", False),
+                ("Clerk (Remote)", "Halifax", "Fully remote. No remote work experience required.", True), ("Clerk (Remote)", "Halifax", "Helps non-remote teams.", True),
+                ("Clerk", "Halifax", "This is a remote job. No remote experience needed.", True), ("Clerk", "Halifax", "There is no remote work.", False),
                 ("Cook (Not Remote)", "Halifax", "", False), ("Cook", "Halifax", "Working from home is not available.", False),
                 ("Data Analyst", "Halifax", "This is not a remote role.", False), ("Data Analyst", "Halifax", "#LI-Onsite", False),
                 ("IT Technician", "Halifax", "Provide remote support to users and manage remote desktop tools.", None),

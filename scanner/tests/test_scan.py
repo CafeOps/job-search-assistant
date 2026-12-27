@@ -363,8 +363,10 @@ class Digest(Case):
         title = "Registered Nurse Medical Surgical Unit"
         both = [job(title, "City Hospital", "Boston, MA", jid="1"), job(title, "City Hospital", "Chicago, IL", src="linkedin", jid="2", in_range=True)]
         self.assertEqual([j["location"] for j in merge_duplicates(both, lambda source: source == "linkedin")[0]], ["Boston, MA", "Chicago, IL"])
-        both[0]["location"] = "Hybrid"          # one site is vague about the place: then it is one job
-        self.assertEqual(len(merge_duplicates(both, lambda source: source == "linkedin")[0]), 1)
+        kept = lambda title, one, two: len(merge_duplicates([job(title, "City Hospital", one, jid="1"), job(title, "City Hospital", two, src="linkedin", jid="2")],
+                                                            lambda source: source == "linkedin")[0])
+        self.assertEqual([kept(title, place, "Chicago, IL") for place in ("Hybrid", "Head office", "", "Boston", "Chicago")], [1, 1, 1, 2, 1])      # vague: one job
+        self.assertEqual(kept("Clerk", "Portland, OR", "Portland, ME"), 2)
 
     def test_after_a_changed_search_it_looks_far_back_again(self):
         web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("/jobs/search?", card(1)).add("seeMoreJobPostings", "").add("jobPosting/", posting())
@@ -373,6 +375,28 @@ class Digest(Case):
         run(NOW + dt.timedelta(days=1))
         self.assertLessEqual(self.last.hours, 48)
         self.assertIn("You changed what you look for, so this one looked back 14 days", run(NOW + dt.timedelta(days=2), keywords=["nurse"]))
+        run(NOW + dt.timedelta(days=3), keywords=["nurse"])
+        self.assertLessEqual(self.last.hours, 48)
+
+    def test_a_changed_search_that_fails_is_caught_up_later(self):
+        web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("seeMoreJobPostings", "")
+        web.add("/jobs/search?", card(1) + card(2, "Grill Cook") + card(3, "Prep Cook")).add("jobPosting/", posting())
+        run = lambda days, **over: self.scan(web=web, now=NOW + dt.timedelta(days=days), linkedin={"searches": [{"location": "Chicago"}]}, max_detail_fetches=1, **over)
+        run(0)
+        waiting = {j["id"] for j in self.store.unread()}
+        self.assertEqual(len(waiting), 2)
+        web.add("/jobs/search?", "", status=429).add("seeMoreJobPostings", "", status=429).add("jobPosting/", "", status=429)
+        run(1, keywords=["line cook", "chef"], wanted_titles=["cook", "chef"])
+        self.assertLessEqual(waiting, {j["id"] for j in self.store.unread()})       # nothing that waited is lost
+        web.add("/jobs/search?", card(9, day="2027-02-12")).add("seeMoreJobPostings", "").add("jobPosting/", posting())
+        run(2, keywords=["line cook", "chef"], wanted_titles=["cook", "chef"])
+        self.assertEqual(self.last.hours, 14 * 24)          # and the days before the failure are searched after all
+
+    def test_what_waits_is_judged_by_the_new_place(self):
+        places_ = lambda town: {"location_words": [], "linkedin": {"enabled": False, "searches": [{"location": town, "distance": 25}]}}
+        self.scan([fresh(1, location="Evanston, IL", src="linkedin", in_range=True)], **places_("Chicago, Illinois, United States"))
+        body, _, _ = self.scan([], now=LATER, **places_("Boston, Massachusetts, United States"))
+        self.assertIn("1 dropped from queue", body)
 
     def test_places_in_another_shape_than_usual(self):
         self.assertEqual(job(extra_loc=[{"location": {"name": "Boston"}}, "Leeds", {"name": "Cork"}, None, 7])["extra_loc"], ["Boston", "Leeds", "Cork"])

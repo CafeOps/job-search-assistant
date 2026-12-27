@@ -116,7 +116,10 @@ class LocalModel:
                                                   "options": {"temperature": 0, "num_ctx": CONTEXT, "num_predict": MOST_WORDS}})
             return (r.get("message") or {}).get("content") or ""
         r = self.ask(self.url + "/v1/chat/completions", {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": MOST_WORDS})
-        return (((r.get("choices") or [{}])[0] or {}).get("message") or {}).get("content") or ""
+        try:
+            return r["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError):
+            return ""
 
 
 def shorten(s, limit):

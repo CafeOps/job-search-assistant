@@ -228,23 +228,22 @@ REMOTE_YES = re.compile(
     r"\bwork(?:ing)? from (?:home|anywhere)\b|\bhome[- ]based (?:role|position|job)|\b(?:location|workplace|work type|work arrangement)\W{1,3}remote\b|"
     r"\bthis (?:is a|role is|position is|job is) (?:\w+ ){0,3}remote\b", re.I)
 REMOTE_NO = re.compile(
-    r"#li-(?:hybrid|onsite)|\b(?:not|no|isn't|cannot|can't|unable to) (?:\w+ ){0,5}remote(?:ly)?\b|\bhybrid[- ](?:work|role|position|job|schedule|model|"
+    r"#li-(?:hybrid|onsite)|\b(?:not|no|isn't|cannot|can't|unable to) (?:\w+ ){0,5}remote(?:ly)?\b(?!(?: work(?:ing)?)? experience)|\bhybrid[- ](?:work|role|position|job|schedule|model|"
     r"arrangement|environment|setup|basis|opportunity)|\b(?:is|be|model|type|arrangement|location|workplace|style)\W{1,3}(?:a )?hybrid\b|\(hybrid\)|"
     r"\b(?:fully |100% )?(?:on-?site|in[- ](?:office|person)) (?:role|position|job|only|5 days|five days)|"
     r"\b(?:\d|two|three|four|five)\+? days? (?:a|per|/) ?week (?:in|on|at)[- ]", re.I)
 
 
-NOT_REMOTE = re.compile(r"\b(?:not|non|no)[\s-]+remote\b|(?:remote(?: work(?:ing)?)?|work(?:ing)? from home|\bwfh)\b[^.\n]{0,25}\b(?:is|are) not (?:available|offered|possible|"
-                        r"an option|allowed|permitted)", re.I)
+NOT_OFFERED = re.compile(r"(?:remote(?: work(?:ing)?)?|work(?:ing)? from home|\bwfh)\b[^.\n]{0,25}\b(?:is|are) not (?:available|offered|possible|an option|allowed|permitted)", re.I)
 
 
 def says_remote(title, place, text):
     """Does the posting itself say it is remote? -> True, False, or None when it doesn't say."""
-    if NOT_REMOTE.search(f"{title} | {place}\n{text or ''}"):
+    if re.search(r"\b(?:not|non|no)[\s-]+remote\b", f"{title} | {place}", re.I):        # "Cook (Not Remote)"
         return False
     if re.search(r"\bremote\b|work from home|\bwfh\b", f"{title} | {place}", re.I) and not re.search(r"hybrid", title, re.I):
         return True
-    if REMOTE_NO.search(text or ""):
+    if REMOTE_NO.search(text or "") or NOT_OFFERED.search(text or ""):
         return False
     return True if REMOTE_YES.search(text or "") else None
 

@@ -209,7 +209,8 @@ class Settings:
         if v is None or v == "":
             return default
         if isinstance(v, str):
-            v = number(v) if re.search(r"\d", v) else v        # "90,000", "$90,000" and "17,50"
+            m = re.fullmatch(r"\s*[$\u00a3\u20ac]?\s*(\d[\d.,' ]*?)\s*(k?)\s*", v, re.I)        # "90,000", "$90k" and "17,5", but not "1e2"
+            v = number(re.sub(r"^(\d+),(\d)$", r"\1.\2", m.group(1))) * (1000 if m.group(2) else 1) if m else v
         try:
             if isinstance(v, bool):
                 raise ValueError

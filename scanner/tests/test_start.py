@@ -47,7 +47,10 @@ class Answers(unittest.TestCase):
             self.assertEqual(start.make_settings({**NURSE, "remote": typed})["linkedin"]["searches"][0]["location"], NURSE["place"], typed)
 
     def test_what_ordinary_people_type_for_a_job(self):
-        ads = {"RN": ["Registered Nurse"], "finance": ["Financial Analyst", "Accountant"], "nurses": ["Staff Nurse", "Registered Nurses (Ward 4)"], "nursing": ["Staff Nurse", "RN - Med Surg"], "cleaning jobs": ["Cleaner", "Cleaning Operative"],
+        ads = {"accounts payable": ["AP Specialist"], "bank teller": ["Personal Banker"], "financial analyst": ["FP&A Analyst"], "auditors": ["Internal Audit Associate"],
+               "sysadmin": ["Systems Administrator"], "network administrator": ["Network Engineer"], "security analyst": ["Cybersecurity Specialist"],
+               "project manager": ["Project Coordinator"], "help desk": ["Service Desk Analyst"], "underwriter": ["Underwriting Assistant"],
+               "RN": ["Registered Nurse"], "finance": ["Financial Analyst", "Accountant", "Bookkeeper"], "nurses": ["Staff Nurse", "Registered Nurses (Ward 4)"], "nursing": ["Staff Nurse", "RN - Med Surg"], "cleaning jobs": ["Cleaner", "Cleaning Operative"],
                "admin": ["Administrator", "Office Assistant", "Receptionist"], "office work": ["Office Administrator"], "driving": ["HGV Drivers", "Delivery Driver"],
                "cook/chef": ["Chef de Partie", "Line Cook"], "cook and chef": ["Sous Chef", "Cook"], "truck drivers": ["Lorry Driver"], "waitress": ["Waiting Staff"],
                "warehouse work": ["Picker Packer"], "childcare": ["Nursery Practitioner"], "IT": ["Service Desk Analyst"], "sales": ["Sales Executive"], "engineering": ["Mechanical Engineer"]}
@@ -57,7 +60,9 @@ class Answers(unittest.TestCase):
                 self.assertIsNone(rules.rejudge(job(title=title, desc="Join us.", location="Leeds, England"), s), f"{typed}: {title}")
         self.assertEqual(start.search_words(["Registered Nurse", "nurses", "cleaning jobs"]), ["Registered Nurse", "nurse", "cleaner", "housekeeper"])
         self.assertEqual(start.title_words(["health and safety officer"])[0], "health and safety officer")       # one job, not two
-        self.assertEqual([start.search_words([x]) for x in ("Nurse / RN", "DevOps", "analytics")], [["Nurse", "RN"], ["devops"], ["analytics"]])
+        self.assertEqual([start.search_words([x]) for x in ("Nurse / RN", "DevOps", "analytics", "AP/AR clerk")], [["Nurse", "RN"], ["DevOps"], ["analytics"], ["AP/AR clerk"]])
+        self.assertEqual([start.title_words([x])[0] for x in ("warehouse associates", "financial analysts", "paramedics", "coaches", "RNs")],
+                         ["warehouse associate", "financial analyst", "paramedic", "coach", "rn"])
         s = Settings(start.make_settings({**NURSE, "titles": "HR", "skip_titles": ""}))
         self.assertIsNotNone(rules.rejudge(job(title="Cleaner (20 hrs)", desc="Clean.", location="Leeds, England"), s))
 
@@ -87,6 +92,9 @@ class Answers(unittest.TestCase):
         few = job(title="Nurse", desc="\u00a322 per hour, 10 hours per week", location="Leeds, England")
         self.assertIsNone(rules.rejudge(few, yearly))
         self.assertIn("pays less than you asked for", " ".join(few["flags"]))
+        most = job(title="Nurse", type="Part-time", desc="Pay: up to \u00a322 per hour", location="Leeds, England")
+        rules.rejudge(most, yearly)
+        self.assertEqual(most["pay"], "up to \u00a322.00 an hour")
         part = job(title="Nurse", type="Part-time", desc="\u00a322 to \u00a324.50 per hour", location="Leeds, England")
         rules.rejudge(part, yearly)
         self.assertEqual(part["pay"], "\u00a322.00 to \u00a324.50 an hour")          # no hours, so no made-up year
@@ -241,10 +249,21 @@ class Conversation(Case):
         self.assertEqual(saved["linkedin"]["searches"][0]["location"], "Smallville, Ireland")
 
     def test_applied_twice_is_one_application(self):
-        t = start.Talk(self.store, client(), say=lambda line: None)
-        x = {"company": "Diner", "title": "Line Cook", "source": "linkedin"}
+        t = start.Talk(start.Store(self.folder / "scan"), client(), say=lambda line: None)
+        x = {"company": "Diner", "title": "Line Cook", "source": "linkedin", "link": "https://x/1"}
         t.applications([x])
         self.assertIn("1 applications sent", t.applications([x]))
+        self.assertIn("2 applications sent", t.applications([{**x, "link": "https://x/2"}]))         # another opening with the same title
+
+    def test_a_setup_that_was_interrupted_goes_on(self):
+        web = self.web().add("companies.csv", "ats,name,slug,url,options\nlever,Leeds Zoo,lz,https://jobs.lever.co/lz,\n").add("postings/", [])
+        first = ("registered nurse", "", "Leeds", "yes", "", "", "", "", "", "Leeds Zoo", "", "", "", "")
+        with mock.patch.object(start.Talk, "employers", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.talk(web, *first)
+        said, _ = self.talk(web, "", "8")           # nothing is asked again
+        self.assertIn("Your answers are still here", said)
+        saved = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
+        self.assertEqual(([w["slug"] for w in saved["watchlist"]], "_unfinished" in saved), (["lz"], False))
 
     def test_a_plain_yes_keeps_the_words(self):
         for typed in ("yes", "ok", "Enter", "that's fine"):
@@ -306,7 +325,7 @@ class Conversation(Case):
         self.assertEqual((cfg["currency"], cfg["remote_country"]), ("USD", "United States"))
         self.assertIn("1. Line Cook - Diner", said)
         self.assertEqual(cfg["exclude_postings"], ["Diner | Line Cook | https://www.linkedin.com/jobs/view/1/"])     # applied: never offered again
-        self.assertIn("| Diner | Line Cook |  | Applied. Source: linkedin |", (self.folder / "PIPELINE.md").read_text(encoding="utf-8"))
+        self.assertIn("| Diner | Line Cook |  | Applied. Source: linkedin. https://www.linkedin.com/jobs/view/1/ |", (self.folder / "PIPELINE.md").read_text(encoding="utf-8"))
         self.assertIn("1 applications sent", said)
 
     def test_an_employer_without_openings_today_is_kept(self):

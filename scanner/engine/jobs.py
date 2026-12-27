@@ -10,6 +10,8 @@ import re
 
 from linkedin_jobs import paragraphs
 
+from .places import countries_in, state_in
+
 UTC = dt.timezone.utc
 
 
@@ -130,6 +132,18 @@ def same_place(a, b):
     return not ca or not cb or any(x == y or f" {x} " in f" {y} " or f" {y} " in f" {x} " for x in ca for y in cb)
 
 
+def vague(j):
+    """A place that says nothing about the town: "Hybrid", "Head office", "Ontario"."""
+    place = str(j.get("location") or "")
+    return "," not in place and bool(not place or countries_in(place) or re.search(r"hybrid|remote|office|\bhq\b|head|location|multiple|various|on-?site|campus|flexible|home|anywhere|wide", place, re.I))
+
+
+def other_state(a, b):
+    """Portland, OR and Portland, ME."""
+    one, two = state_in(str(a.get("location") or "")), state_in(str(b.get("location") or ""))
+    return bool(one and two and one != two)
+
+
 def title_key(j):
     return f"{norm_company(j['company'])}|{norm_title(j['title'])}"
 
@@ -167,8 +181,7 @@ def merge_duplicates(cands, rank):
         for j in group:
             # A long title is a name of its own when one site is vague about the place ("Hybrid", "Head office"). But Boston is not Chicago.
             named = len(norm_title(j["title"]).split()) >= 5
-            vague = lambda x: "," not in str(x.get("location"))
-            twin = next((k for k in mine if k["source"] != j["source"] and (same_place(k, j) or (named and (vague(k) or vague(j))))), None)
+            twin = next((k for k in mine if k["source"] != j["source"] and not other_state(k, j) and (same_place(k, j) or (named and (vague(k) or vague(j))))), None)
             if twin is None:
                 mine.append(j)
                 continue

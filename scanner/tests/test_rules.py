@@ -105,11 +105,21 @@ class Places(unittest.TestCase):
     def test_perth_wa_is_not_in_washington(self):
         s = settings(location_words=["perth"], remote_country="Australia")
         self.assertTrue(places.eligible(job(location="Perth, WA"), s)[0])
+        self.assertFalse(places.eligible(job(location="Perth, WA, United States"), s)[0])
+
+    def test_a_site_that_says_remote_is_believed(self):
+        s = settings(location_words=["chicago"])
+        text = "Work from anywhere in the US. We offer a hybrid work model for our office staff."
+        self.assertTrue(places.eligible(job(location="San Francisco, CA", desc=text, remote_search=True), s)[0])
+        self.assertFalse(places.eligible(job(location="San Francisco, CA", desc=text), s)[0])
 
     def test_one_word_where_a_list_belongs(self):
         s = Settings({"linkedin": {"employers": "Acme", "searches": 1}, "contracts": {"hourly_floor": "17,50"}, "pay_floor": "$38,000"})
         self.assertEqual((s.linkedin["employers"], s.linkedin["searches"], s.hourly_floor, s.pay_floor), (["Acme"], [], 17.5, 38000))
         self.assertIn("linkedin.searches", " ".join(s.problems))
+        floor = lambda typed: Settings({"pay_floor": typed})
+        self.assertEqual([floor(x).pay_floor for x in ("40k", "$38,000", "90,000", "17,5")], [40000, 38000, 90000, 17.5])
+        self.assertIn("pay_floor", " ".join(floor("forty").problems))
 
     def test_country_names(self):
         self.assertIn("united states", places.countries_in("Austin, TX"))
