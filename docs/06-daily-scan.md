@@ -22,7 +22,7 @@ seconds, waits when it is refused, and stops when LinkedIn keeps saying no. It r
 
 ## 1. Build the settings
 
-Start from the closest file in `examples/searches/` (twelve kinds of work, each a complete working file) and copy it to `<data>/scanner-config.json`,
+Start from the closest file in `examples/searches/` (fourteen kinds of work, each a complete working file) and copy it to `<data>/scanner-config.json`,
 never over one the intake already started. Then make it theirs. `scanner/config.example.json` shows every setting there is.
 
 **Which jobs to look for**

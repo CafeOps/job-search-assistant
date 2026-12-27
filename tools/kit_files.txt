@@ -56,6 +56,8 @@ examples/john-smith/scanner-config.json
 examples/searches/bookkeeping-australia.json
 examples/searches/care-work-england.json
 examples/searches/electrician-united-states.json
+examples/searches/finance-and-banking-canada.json
+examples/searches/it-support-and-systems-united-states.json
 examples/searches/nurse-england.json
 examples/searches/nurse-united-states.json
 examples/searches/office-and-reception-united-states.json

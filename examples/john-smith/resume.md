@@ -33,7 +33,7 @@ Office administrator with 5+ years in dental and physical therapy clinics. Runs 
 
 ## Education
 ### Associate in Arts | 2021
-**Harold Washington College** | Chicago, IL
+**Bramblewood City College** | Chicago, IL
 
 ## Certifications
 ### Microsoft Office Specialist: Excel Associate | 2024

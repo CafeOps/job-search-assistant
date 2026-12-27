@@ -35,7 +35,7 @@ Source: same interviews.
 
 ## Education
 Source: user, 2027-01-15.
-- Harold Washington College, Associate in Arts. Status: completed. Dates: Aug 2019 to May 2021.
+- Bramblewood City College, Associate in Arts. Status: completed. Dates: Aug 2019 to May 2021.
 
 ## Certifications (held only)
 Source: user, 2027-01-15.

@@ -60,10 +60,10 @@ executive assistant: personal assistant, administrative assistant
 customer service representative: customer service, customer support, call centre, call center, contact centre, client service
 bookkeeper: bookkeeping, accounts assistant, accounting clerk
 accountant: accounting, cpa
-financial analyst: finance analyst, fp&a, financial planning, investment analyst
+financial analyst: finance analyst, fp&a, financial planning and analysis, financial planning & analysis, investment analyst
 accounts payable: ap clerk, ap specialist, ap analyst, ap administrator, invoice processing
 accounts payable officer: accounts payable, accounts assistant
-accounts receivable: ar clerk, ar specialist, ar analyst, collections
+accounts receivable: ar clerk, ar specialist, ar analyst, collections specialist, collections officer, credit and collections
 auditor: audit
 bank teller: teller, personal banker, banking associate, banking advisor
 financial advisor: financial adviser, financial planner, wealth advisor, investment advisor
@@ -94,13 +94,13 @@ network engineer: network administrator, network technician, network analyst, ne
 security analyst: cyber security, cybersecurity, information security, soc analyst
 cloud engineer: cloud administrator, cloud specialist, devops, site reliability
 database administrator: dba, database analyst, database engineer
-qa tester: quality assurance, test analyst, software tester, qa analyst
+qa tester: test analyst, software tester, qa analyst, qa engineer, test engineer
 web developer: front end developer, frontend developer, full stack, web designer
 paralegal: legal assistant, law clerk
 lawyer: solicitor, attorney, counsel
 hairdresser: hair stylist, stylist, barber
 marketing coordinator: marketing specialist, marketing assistant, digital marketing, social media
-graphic designer: visual designer, designer
+graphic designer: visual designer, brand designer, digital designer
 writer: copywriter, content writer, technical writer
 lab technician: laboratory technician, laboratory assistant, lab assistant
 veterinary technician: vet tech, veterinary assistant

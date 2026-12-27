@@ -315,6 +315,8 @@ class LinkedIn:
         good = hits if kind == "GEO" else [h for h in hits if alike(name, h["displayName"])]
         best = (exact or good or [None])[0]
         self.lookups[key] = best and {"id": str(best["id"]), "name": best["displayName"]}
+        if best:        # "Acme Life" can be "Acmelife" there, and who asks for "Acmelife" may get nothing
+            self.lookups[f"{kind}:{' '.join(best['displayName'].lower().split())}"] = self.lookups[key]
         if hits and not best:
             self.closest[name] = hits[0]["displayName"]
         return self.lookups[key]

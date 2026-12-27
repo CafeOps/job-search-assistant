@@ -100,7 +100,7 @@ the model quotes are really in the posting.
 - **With Codex or Claude Code also:** rebuilds your resume from an interview with only true claims, says APPLY or SKIP on any posting, fills in applications
   (you approve every submit), and keeps track of what's due and who you know at a company
 
-Ready-made settings for twelve kinds of work, from nurse and electrician to warehouse, teaching and a first job, are in
+Ready-made settings for fourteen kinds of work, from nurse and electrician to finance, IT support, teaching and a first job, are in
 [examples/searches](examples/searches).
 
 ## Good to know

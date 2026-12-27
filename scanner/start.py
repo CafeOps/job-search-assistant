@@ -34,7 +34,7 @@ from engine.runlog import RunLog  # noqa: E402
 from engine.scan import Scan  # noqa: E402
 from engine.settings import Settings, load_config, shown, with_short_forms, words  # noqa: E402
 from engine.sources import BOARDS, SourceError  # noqa: E402
-from engine.store import Busy, Store, write_text  # noqa: E402
+from engine.store import Busy, Store, load, write_json, write_text  # noqa: E402
 from linkedin_jobs import LinkedIn, PoliteClient, job_link, job_number  # noqa: E402
 from rate_jobs import LocalModel, NoAnswer  # noqa: E402
 
@@ -277,6 +277,7 @@ class Talk:
             rows = []
             self.say(f"  {e}")
         towns, self.named = {town_of(x["location"]).lower() for x in Settings(cfg).searches()}, []
+        linkedin = LinkedIn(self.client, load(self.store.lookups_file, {}))         # the scan reads this file, so it need not ask again
         for typed in names:
             for name, entries in self.meant(typed, rows, ctx, typed.lower() in towns):
                 self.named.append(typed if "/" in typed else name)
@@ -289,11 +290,12 @@ class Talk:
                     watch.append(json.loads(entry))
                 else:
                     openings = None
-                hit = LinkedIn(self.client).company(name)
+                hit = linkedin.company(name)
                 if hit:
                     on_linkedin.append(hit["name"])
                 self.say(f"  {name}: " + (f"{openings} openings on its own job site" if openings is not None else f"found on LinkedIn as {hit['name']}" if hit else
                                           "not found. Check how the name is written, or leave it out"))
+        write_json(self.store.lookups_file, {k: v for k, v in linkedin.lookups.items() if v})
         # Employers that this script didn't add (by hand, or by an AI) stay where they are.
         ours = cfg.get("_added") or {"watchlist": [], "employers": []}
         cfg["watchlist"] = [w for w in cfg.get("watchlist") or [] if w not in ours["watchlist"] and w not in watch] + watch

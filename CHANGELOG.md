@@ -14,7 +14,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
   you can paste.
 - No favourite employers? Type your town and pick from the ones with that name.
 - Once a week it looks for a newer version of the kit and tells you.
-- Ready settings for twelve kinds of work in `examples/searches`. Skills are optional.
+- Ready settings for fourteen kinds of work in `examples/searches`. Skills are optional.
 - Settings have plain names: `wanted_titles`, `skills`, `must_mention`, `min_skills`, `min_skills_other_titles`. The old names still work.
 
 ### Finds more real jobs

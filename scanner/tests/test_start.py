@@ -58,6 +58,9 @@ class Answers(unittest.TestCase):
             s = Settings(start.make_settings({**NURSE, "titles": typed, "hours": "both", "skip_titles": ""}))
             for title in titles:
                 self.assertIsNone(rules.rejudge(job(title=title, desc="Join us.", location="Leeds, England"), s), f"{typed}: {title}")
+        for typed, title in (("financial analyst", "Financial Planner, Acme Financial Planning"), ("graphic designer", "Kitchen Designer"), ("qa tester", "Quality Assurance Technician, Bakery")):
+            s = Settings(start.make_settings({**NURSE, "titles": typed, "hours": "both", "skip_titles": ""}))
+            self.assertIsNotNone(rules.rejudge(job(title=title, desc="Join us.", location="Leeds, England"), s), f"{typed}: {title}")
         self.assertEqual(start.search_words(["Registered Nurse", "nurses", "cleaning jobs"]), ["Registered Nurse", "nurse", "cleaner", "housekeeper"])
         self.assertEqual(start.title_words(["health and safety officer"])[0], "health and safety officer")       # one job, not two
         self.assertEqual([start.search_words([x]) for x in ("Nurse / RN", "DevOps", "analytics", "AP/AR clerk")], [["Nurse", "RN"], ["DevOps"], ["analytics"], ["AP/AR clerk"]])
@@ -139,6 +142,8 @@ class ReadyMade(unittest.TestCase):
             "teacher-england": ("Year 4 Teacher", "Headteacher"), "warehouse-and-driving-canada": ("Warehouse Associate", "Warehouse Manager"),
             "retail-and-hospitality-ireland": ("Barista", "Area Sales Manager"), "office-and-reception-united-states": ("Receptionist", "Senior Office Coordinator"),
             "bookkeeping-australia": ("Bookkeeper", "Senior Payroll Officer"), "care-work-england": ("Care Assistant", "Care Home Manager"),
+            "finance-and-banking-canada": ("Accounts Payable Specialist", "Finance Director"),
+            "it-support-and-systems-united-states": ("Service Desk Technician", "IT Support Manager"),
             "software-and-data-remote": ("Data Analyst", "Senior Data Analyst"), "student-and-first-job": ("Marketing Intern", "Marketing Manager")}
 
     def test_each_kind_of_work(self):
@@ -303,6 +308,14 @@ class Conversation(Case):
         s = lambda **over: Settings(start.make_settings({**NURSE, "titles": "office administrator", "skip_titles": "senior, manager", **over}))
         self.assertEqual(rules.by_listing(job(title="Office Manager"), s()), "title you don't want")
         self.assertIsNone(rules.by_listing(job(title="Office Manager"), s(titles="office manager")))       # that one was typed
+
+    def test_the_scan_need_not_ask_for_an_employer_again(self):
+        web = Web().add("query=Acme+Life", [{"id": "7", "displayName": "Acmelife"}]).add("query=Acmelife", []).add("companies.csv", "ats,name,slug,url,options\n")
+        t = start.Talk(start.Store(self.folder / "scan"), client(web), say=lambda line: None)
+        cfg = t.employers(["Acme Life"], {"linkedin": {}})
+        self.assertEqual(cfg["linkedin"]["employers"], ["Acmelife"])         # how LinkedIn writes it, and it doesn't find that
+        remembered = json.loads((self.folder / "scan" / "lookups.json").read_text(encoding="utf-8"))
+        self.assertEqual(start.LinkedIn(client(web), remembered).company("Acmelife"), {"id": "7", "name": "Acmelife"})
 
     def test_a_name_that_several_employers_share(self):
         t = start.Talk(self.store, client(), ask=lambda prompt: "2", say=lambda line: None)

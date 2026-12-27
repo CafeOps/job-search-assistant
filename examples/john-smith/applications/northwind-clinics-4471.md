@@ -30,7 +30,7 @@ verification-code screen and ask.
 Remove extra rows autofill invents.
 
 ## Education
-- Harold Washington College, Associate in Arts, completed May 2021 (Aug 2019 to May 2021). Never mark an in-progress degree as completed.
+- Bramblewood City College, Associate in Arts, completed May 2021 (Aug 2019 to May 2021). Never mark an in-progress degree as completed.
 
 ## Certifications (only these)
 - Microsoft Office Specialist: Excel Associate, Microsoft. Earned 2024-10-18. Doesn't expire.

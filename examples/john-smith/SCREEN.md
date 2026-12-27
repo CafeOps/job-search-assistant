@@ -19,7 +19,7 @@ Last updated: 2027-02-06. Set by John: pay and benefits 2027-01-14, the rest 202
 - Legally able to work in: United States (sponsorship needed: no, now or later).
 - Notice period / earliest start: Two weeks after accepting a written offer and clearing required checks. No fixed date promised.
 - Non-compete or other-employer commitments: No known non-compete. Patient confidentiality continues. John leaves the current job before starting a replacement full-time role.
-- Degree status wording: Associate in Arts, Harold Washington College, completed May 2021.
+- Degree status wording: Associate in Arts, Bramblewood City College, completed May 2021.
 - Salary answer when asked: expectation $60,000 annual base, range $56,000 to $66,000, minimum $56,000. The $52,000 walk-away floor stays private.
 - How they heard about the job: The real recorded source. Default "LinkedIn" only when PIPELINE.md says LinkedIn.
 

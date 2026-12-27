@@ -1,0 +1,19 @@
+{
+  "keywords": ["help desk", "systems administrator", "network technician"],
+  "wanted_titles": ["help desk", "helpdesk", "service desk", "it support", "desktop support", "technical support", "systems administrator", "network administrator", "network technician"],
+  "title_exclude_words": ["senior", "manager", "director", "sales"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Denver, Colorado, United States", "distance": 25}]},
+  "skills": ["windows", "active directory", "microsoft 365", "ticketing", "networking", "linux"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["on-call", "travel", "security clearance"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": true,
+  "remote_country": "United States",
+  "currency": "USD",
+  "pay_floor": 45000.0,
+  "contracts": {"allowed": true, "hourly_floor": 21.5},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": []
+}
