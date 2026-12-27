@@ -14,7 +14,7 @@ class PathsTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp = Path(self._tmp.name)
-        env = {"APPDATA": str(self.tmp / "appdata"), "HOME": str(self.tmp / "home"),
+        env = {"APPDATA": str(self.tmp / "appdata"), "XDG_CONFIG_HOME": str(self.tmp / "config"), "HOME": str(self.tmp / "home"),
                "USERPROFILE": str(self.tmp / "home")}
         self._patch = mock.patch.dict(os.environ, env)
         self._patch.start()
