@@ -13,6 +13,19 @@ LABEL="com.jobsearchassistant.scan"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 DOMAIN="gui/$(id -u)"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
+take_out() {   # launchd can take some seconds to let go of a job that is running
+  launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
+  for _ in $(seq 1 40); do loaded || return 0; sleep 0.5; done
+  return 1
+}
+
+if [ "${1:-}" = "--uninstall" ]; then
+  take_out || { echo "Your Mac still holds on to the daily search. Try again in a minute." >&2; exit 1; }
+  rm -f "$PLIST"
+  echo "Removed $LABEL."
+  exit 0
+fi
 
 # Data folder, resolved to an ABSOLUTE path now and baked into the job.
 DATA="${DATA_DIR:-${JOBHUNT_DATA_DIR:-}}"
@@ -20,20 +33,14 @@ if [ -z "$DATA" ]; then
   SAVED="${XDG_CONFIG_HOME:-$HOME/.config}/job-search-assistant/config.json"
   [ -f "$SAVED" ] && DATA="$( (command -v python3 >/dev/null 2>&1 && python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("data_dir", ""))' "$SAVED" 2>/dev/null) || sed -n 's/.*"data_dir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$SAVED" | head -n 1 )"
 fi
-DATA="${DATA:-$ROOT/profile}"
-mkdir -p "$DATA"
-DATA="$(cd "$DATA" && pwd)"
-
-if [ "${1:-}" = "--uninstall" ]; then
-  launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-  rm -f "$PLIST"
-  echo "Removed $LABEL."
-  exit 0
-fi
+DATA="${DATA:-$ROOT/profile}"; DATA="${DATA%/}"
+case "$DATA" in /*) ;; *) DATA="$PWD/$DATA" ;; esac
+[ ! -d "$DATA" ] || DATA="$(cd "$DATA" && pwd)"
 
 if [ "${1:-}" = "--run-now" ]; then
   [ -f "$PLIST" ] || { echo "Not installed yet. Run this script without --run-now first." >&2; exit 1; }
-  launchctl kickstart -k "$DOMAIN/$LABEL"
+  loaded || { echo "Your Mac let go of the daily search. Run this script without --run-now, then try again." >&2; exit 1; }
+  launchctl kickstart "$DOMAIN/$LABEL" >/dev/null || true          # it says no when a search is running already. -k would kill that one
   echo "Started $LABEL through launchd. Read $DATA/scan/out/ (newest .log) and $DATA/scan/launchd.err.log in a minute."
   exit 0
 fi
@@ -49,11 +56,12 @@ blocked() (
 )
 WHY="Not scheduled: macOS blocks daily programs in Downloads, Desktop, Documents and iCloud Drive, and"
 MOVE="If the menu is open, stop it with 8. Then paste this line, which moves it to your home folder:"
+aside() { [ ! -e "$HOME/$1" ] || printf 'mv ~/%q ~/%q && ' "$1" "$1 (old, $(date +%F))"; }   # an older copy is there already
 if blocked "$ROOT"; then
   {
     echo "$WHY this kit is in there."
     echo "$MOVE"
-    printf '  mv ~/%q ~/\n' "${ROOT:$((${#HOME} + 1))}"
+    printf '  %smv ~/%q ~/\n' "$(aside "${ROOT##*/}")" "${ROOT:$((${#HOME} + 1))}"
     echo "From then on, start it with this line, and switch the daily search on again:"
     printf '  cd ~/%q && python3 scanner/start.py\n' "${ROOT##*/}"
   } >&2
@@ -68,6 +76,8 @@ elif blocked "$DATA"; then
   exit 1
 fi
 
+mkdir -p "$DATA"
+DATA="$(cd "$DATA" && pwd)"
 PYBIN="${PYTHON:-}"
 if [ -z "$PYBIN" ] && [ -f "$DATA/SETUP.md" ]; then
   PYBIN="$(sed -n 's/.*Python command to use for every kit command: *`\([^`]*\)`.*/\1/p' "$DATA/SETUP.md" | head -n 1)"
@@ -88,7 +98,7 @@ HOUR=$((10#${BASH_REMATCH[1]}))
 MINUTE=$((10#${BASH_REMATCH[2]}))
 
 # Escape the characters that are special in XML so paths with spaces, & or ' stay valid.
-xml() { local s="$1"; s="${s//&/&amp;}"; s="${s//</&lt;}"; s="${s//>/&gt;}"; printf '%s' "$s"; }
+xml() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }   # not ${s//</&lt;}: bash 5 reads that & differently
 
 mkdir -p "$DATA/scan" "$HOME/Library/LaunchAgents"
 cat >"$PLIST" <<PLISTEOF
@@ -108,7 +118,7 @@ cat >"$PLIST" <<PLISTEOF
   </array>
   <key>WorkingDirectory</key><string>$(xml "$ROOT")</string>
   <key>EnvironmentVariables</key>
-  <dict><key>MAIL</key><string>$MAIL</string><key>JOBHUNT_DATA_DIR</key><string>$(xml "$DATA")</string></dict>
+  <dict><key>MAIL</key><string>$MAIL</string><key>JOBHUNT_DATA_DIR</key><string>$(xml "$DATA")</string><key>JOBHUNT_SCHEDULED</key><string>1</string></dict>
   <key>StartCalendarInterval</key>
   <dict><key>Hour</key><integer>$HOUR</integer><key>Minute</key><integer>$MINUTE</integer></dict>
   <key>StandardOutPath</key><string>$(xml "$DATA/scan/launchd.out.log")</string>
@@ -118,9 +128,21 @@ cat >"$PLIST" <<PLISTEOF
 PLISTEOF
 
 plutil -lint "$PLIST" >/dev/null
-launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true   # replace an older copy
-launchctl bootstrap "$DOMAIN" "$PLIST"
+for try in 1 2 3; do
+  take_out || true                                          # replace an older one
+  launchctl enable "$DOMAIN/$LABEL" 2>/dev/null || true     # in case it was switched off in the System Settings
+  if SAID="$(launchctl bootstrap "$DOMAIN" "$PLIST" 2>&1)"; then break; fi
+  if [ "$try" = 3 ]; then
+    rm -f "$PLIST"
+    echo "$SAID" >&2
+    echo "Your Mac did not take the daily search. Look in System Settings, General, Login Items & Extensions: is \"bash\" switched off there?" >&2
+    echo "Switch it on, or restart the Mac, and try again." >&2
+    exit 1
+  fi
+  sleep 2
+done
 echo "Installed $LABEL: runs daily at $(printf '%02d:%02d' "$HOUR" "$MINUTE") with mail method ${MAIL:-from config (default smtp)}."
+echo "Your Mac may tell you that \"bash\" can run in the background now. That is this search, so leave it on."
 echo "Python:       $PYBIN"
 echo "Data folder:  $DATA"
 echo "Test it now:  bash scanner/install-launchagent.sh --run-now   (runs it through launchd, the same path as the schedule)"

@@ -24,9 +24,20 @@ def check(client, status, day):
     return {"asked": day.isoformat(), "newest": found.group(1) if found else old.get("newest", "")}
 
 
+def is_newer(kit):
+    """Is the copy in this folder newer than this one?"""
+    try:
+        return _parts((Path(kit) / "VERSION").read_text(encoding="utf-8")) > _parts(MINE)
+    except (OSError, ValueError):
+        return False
+
+
 def line(update):
     """-> one line for the user, or '' when this copy is the newest."""
     newest = (update or {}).get("newest", "")
     if not (MINE and newest and _parts(newest) > _parts(MINE)):
         return ""
-    return f"A newer version of this kit is out: {newest} (you have {MINE}). Download it again from {HOME} and your answers and lists stay."
+    stay = "your answers and lists stay"
+    if (_FILE.parent / "profile" / "scanner-config.json").exists():             # the first version kept them in here
+        stay = f"copy your folder {_FILE.parent / 'profile'} into the new one before you delete this one"
+    return f"A newer version of this kit is out: {newest} (you have {MINE}). Download it again from {HOME} and {stay}."

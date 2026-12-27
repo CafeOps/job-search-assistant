@@ -85,4 +85,8 @@ a small made-up answer to `scanner/tests/test_sources.py`.
 clock that never waits. `test_example.py` runs the example profile through the real scanner. If the digest's look changes, run it
 with `--write` and read the new sample.
 
+`tests.yml` runs them on Windows and Linux with every change. `tests-mac.yml` runs by itself every night on one of GitHub's Intel Macs, with the
+real launchd. Started by hand it can also ask for Apple silicon, but GitHub often has no such machine, and then the run ends red after 15 minutes without a test.
+After 60 days without a change GitHub switches the nightly run off: Actions, "tests on macOS", Enable workflow.
+
 For a bug: write the failing test first, then the fix. After adding a file: `git ls-files > tools/kit_files.txt`.

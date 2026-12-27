@@ -39,7 +39,7 @@ def read_lines(path):
         try:
             import docx  # python-docx
         except ImportError:
-            print("python-docx is not installed. Run: pip install python-docx")
+            print(f"python-docx is not installed. Run: {paths.pip_line('python-docx')}")
             print("Or run this script on the .md copy of the resume instead.")
             return None
         out = []

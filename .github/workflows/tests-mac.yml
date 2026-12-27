@@ -1,29 +1,54 @@
 name: tests on macOS
-# On its own, because GitHub often has no free Mac and then cancels the job. That is no failed test.
-# So only code starts it, a newer push takes the place of an older one, and one Python is enough: Windows and Linux test 3.9 too.
+# By itself every night, so nobody waits for it. On an Intel Mac, because GitHub has those. For a Mac with Apple silicon it often has no machine,
+# gives up after 15 minutes and calls that a failure, whatever the workflow says. By hand you can still ask for one.
 on:
-  push:
-    paths: ["scanner/**", "tools/**", "templates/**", "examples/**", ".github/workflows/tests-mac.yml"]
-  pull_request:
-    paths: ["scanner/**", "tools/**", "templates/**", "examples/**", ".github/workflows/tests-mac.yml"]
+  schedule:
+    - cron: "23 5 * * *"
   workflow_dispatch:
+    inputs:
+      machine:
+        description: Which Mac
+        type: choice
+        options: [macos-26-intel, macos-latest]
 permissions:
   contents: read
-concurrency:
-  group: macos-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  python:
-    strategy:
-      matrix:
-        python: ["3.x"]
-    runs-on: macos-latest
+  mac:
+    runs-on: ${{ inputs.machine || 'macos-26-intel' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.x"
       - name: Scanner tests (no network, nothing installed)
         run: python -m unittest discover -s scanner/tests
       - name: Tool tests
         run: python -m unittest discover -s tools/tests
+      - name: Both with the old Python that Apple gives away, and the scripts with its old bash
+        run: |
+          for f in scanner/*.sh tools/*.sh; do /bin/bash -n "$f"; done
+          /usr/bin/python3 -m unittest discover -s scanner/tests
+          /usr/bin/python3 -m unittest discover -s tools/tests
+      - name: The daily search with the real launchd, from the menu to the list on the screen
+        shell: bash
+        run: |
+          export JOBHUNT_DATA_DIR="$HOME/Job Hunt"
+          mkdir "$JOBHUNT_DATA_DIR" && cp -R . "$HOME/Kit & Co" && cd "$HOME/Kit & Co"
+          echo '{"keywords": [], "linkedin": {"enabled": false}, "watchlist": [], "check_updates": false}' > "$JOBHUNT_DATA_DIR/scanner-config.json"
+          printf '5\n07:00\n8\n' | python scanner/start.py | grep "Every day at 07:00"
+          bash scanner/install-launchagent.sh --run-now
+          for i in {1..90}; do grep -q "on the screen" "$JOBHUNT_DATA_DIR"/scan/out/*.log 2>/dev/null && break; sleep 1; done
+          cat "$JOBHUNT_DATA_DIR"/scan/launchd.err.log "$JOBHUNT_DATA_DIR"/scan/out/*.log
+          grep "opened .* on the screen" "$JOBHUNT_DATA_DIR"/scan/out/*.log
+          python scanner/jobscan.py --status | grep "Next run: *daily at 07:00$"
+          cp -R . "$HOME/New kit" && cd "$HOME/New kit"               # an update: the new copy sees the other one, and Enter takes it over
+          python scanner/jobscan.py --status | grep "starts the copy in .*Kit & Co"
+          printf '\n8\n' | python scanner/start.py | grep "Shall it start this one"
+          python scanner/jobscan.py --status | grep "Next run: *daily at 07:00$"
+          bash scanner/install-launchagent.sh --uninstall
+          python scanner/jobscan.py --status | grep "Next run: *not scheduled"
+      - name: A question for an AI chat lands on the clipboard
+        run: |
+          python -c "import sys; sys.path[:0] = ['scanner', 'tools']; import start; sys.exit(not start.to_clipboard('Café, 25 €'))"
+          [ "$(pbpaste)" = "Café, 25 €" ]

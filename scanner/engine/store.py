@@ -87,7 +87,7 @@ class Store:
             fd = os.open(self.lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
             age = (time.time() - self.lock_file.stat().st_mtime) / 3600 if self.lock_file.exists() else 0
-            if age < LOCK_STALE_HOURS:
+            if age < LOCK_STALE_HOURS and not self.killed():
                 raise Busy(f"Another scan is running (lock file {self.lock_file}). Try again later.") from None
             self.lock_file.unlink(missing_ok=True)      # left behind by a crash
             fd = os.open(self.lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -97,6 +97,18 @@ class Store:
             yield
         finally:
             self.lock_file.unlink(missing_ok=True)
+
+    def killed(self):
+        """The scan that made the lock file is gone without a goodbye. launchd ends one like that when the schedule changes. Not on Windows:
+        there os.kill is no question, it ends the program."""
+        try:
+            if os.name != "nt":
+                os.kill(int(self.lock_file.read_text().split()[0]), 0)
+        except ProcessLookupError:
+            return True
+        except (OSError, ValueError, IndexError):
+            pass
+        return False
 
     # ---------- what was sent, and what is waiting ----------
 

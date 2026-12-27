@@ -1,6 +1,10 @@
 import datetime as dt
 import json
+import os
+import subprocess
+import sys
 import unittest
+from unittest import mock
 
 from helpers import NOW, Case, Web, card, job, posting, settings
 
@@ -8,7 +12,7 @@ from engine import network, newer, places
 from engine import scan as scan_module
 from engine.jobs import merge_duplicates
 from engine.page import page
-from engine.store import load
+from engine.store import Busy, load
 
 LATER = NOW + dt.timedelta(minutes=5)
 
@@ -22,6 +26,19 @@ def linkedin_job(n, title="Line Cook", **over):
 
 
 class Queue(Case):
+    def test_the_lock_of_a_scan_that_was_killed(self):
+        self.store.folder.mkdir(exist_ok=True)
+        self.store.lock_file.write_text(f"{os.getpid()} now")
+        with self.assertRaises(Busy), self.store.lock():            # it is running. On Windows nobody asks: os.kill would end it
+            pass
+        ended = subprocess.Popen([sys.executable, "-c", ""])
+        ended.wait()
+        self.store.lock_file.write_text(f"{ended.pid} now")
+        if os.name != "nt":
+            with self.store.lock():
+                pass
+            self.assertFalse(self.store.lock_file.exists())
+
     def test_picks_wait_until_the_email_is_confirmed(self):
         jobs = [fresh(i) for i in range(1, 5)]          # 4 picks, 2 per email
         body, first, _ = self.scan(jobs)
@@ -384,6 +401,12 @@ class Digest(Case):
         self.scan(web=web, now=LATER, check_updates=True)
         self.assertEqual(sum("VERSION" in url for url in web.asked), 1)
         self.assertEqual(newer.line({"newest": newer.MINE}), "")
+        kit = self.folder / "kit"
+        (kit / "profile").mkdir(parents=True)
+        (kit / "profile" / "scanner-config.json").write_text("{}")
+        with mock.patch.object(newer, "_FILE", kit / "VERSION"):
+            self.assertIn("before you delete this one", newer.line({"newest": "99.0.0"}))        # the first version kept the answers in the kit
+        self.assertFalse(newer.is_newer(kit))                                                     # a copy without a number, or half in the Trash
 
     def test_the_list_as_a_page_with_links(self):
         _, _, path = self.scan([fresh(1), fresh(2)])

@@ -29,6 +29,13 @@ Tried out from start to finish by simulated job seekers in many trades, on Windo
 - Google Antigravity is tested from start to finish, next to ChatGPT (Codex) and Claude (Code).
 - No Word on Windows? LibreOffice makes the PDF, also when it is only in its usual folder.
 
+### On a Mac
+- Tried on real Macs, from the ZIP to the list that opens by itself, with the Python from python.org, Homebrew's and Apple's.
+- After an update the daily search no longer dies without a word: the menu sees that it still starts the copy before, and Enter switches it over (on Windows
+  too). The status says so as well, also when the Mac let go of it.
+- It waits for the Wi-Fi after the Mac wakes up, uses the Python that the menu runs with, and says why "bash" shows up in the background items.
+- Email and resumes also work with Homebrew's Python, and with the one that belongs to Linux: both refuse a plain `pip install`.
+
 ## 2.0.0 (December 2026)
 
 For everyone now: any kind of work, with or without an AI. Your settings file, your job-hunt folder and your schedule keep working: download the

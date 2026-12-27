@@ -203,7 +203,7 @@ def build_docx(doc, path, tier="normal", created=None, paper="letter"):
         from docx.oxml.ns import qn
         from docx.shared import Inches, Pt, RGBColor
     except ImportError:
-        die("python-docx is not installed. Ask the user, then run: <python> -m pip install python-docx")
+        die(f"python-docx is not installed. Ask the user, then run: {paths.pip_line('python-docx')}")
     t, navy, gray = LAYOUTS[tier], RGBColor(*ACCENT), RGBColor(0x40, 0x40, 0x40)
     d = docx.Document()
     s = d.sections[0]
@@ -1033,7 +1033,7 @@ def main():
         print("1. OPEN AND LOOK AT every page image (Claude Code: read the PNG. Codex: view the image. Antigravity: read_file):")
         print("\n".join(f"  {p}" for p in imgs))
     else:
-        print("No page image could be made. Ask the user's OK for '<python> -m pip install pypdfium2 pillow' and build "
+        print(f"No page image could be made. Ask the user's OK for '{paths.pip_line('pypdfium2', 'pillow')}' and build "
               "again, or open the PDF on screen, take a screenshot and look at it.")
     print("2. Read each line and ask \"so what?\". A half sentence that adds no fact goes (\"alongside leading the team\"). A short true line is better.\n"
           "3. Compare it with the closest example: <python> tools/compare.py --with first-job, hands-on, office or new-field. Then show the page to the user."

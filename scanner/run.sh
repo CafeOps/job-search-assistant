@@ -24,8 +24,10 @@ TODAY="$(date +%F)"
 PYTHON="${PYTHON:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
-    --python) PYTHON="${2:-}"; shift 2 ;;
-    --data-dir) JOBHUNT_DATA_DIR="${2:-}"; shift 2 ;;
+    --python|--data-dir)
+      [ $# -gt 1 ] || { echo "$1 needs a value." >&2; exit 2; }
+      if [ "$1" = "--python" ]; then PYTHON="$2"; else JOBHUNT_DATA_DIR="$2"; fi
+      shift 2 ;;
     *) shift ;;
   esac
 done
@@ -49,13 +51,22 @@ fail() {
 }
 
 PY="${PYTHON:-}"
-if [ -n "$PY" ] && [ "$("$PY" -c 'print(1)' 2>/dev/null)" != "1" ]; then fail "the Python given ($PY) does not run"; fi
+if [ -n "$PY" ] && [ "$("$PY" -c 'print(1)' 2>/dev/null)" != "1" ]; then log "$PY does not run any more, so another Python has to do"; PY=""; fi
 if [ -z "$PY" ]; then
   for c in python3 python; do
-    if command -v "$c" >/dev/null 2>&1 && [ "$("$c" -c 'print(1)' 2>/dev/null)" = "1" ]; then PY="$c"; break; fi
+    if command -v "$c" >/dev/null 2>&1 && [ "$("$c" -c 'import sys; print(int(sys.version_info >= (3, 9)))' 2>/dev/null)" = "1" ]; then PY="$c"; break; fi
   done
 fi
-[ -n "$PY" ] || fail "Python 3 was not found"
+[ -n "$PY" ] || fail "Python 3.9 or newer was not found"
+
+# A Mac that slept at the set time starts this the moment it wakes, some seconds before its Wi-Fi is back. launchd's job sets this name.
+if [ -n "${JOBHUNT_SCHEDULED:-}" ]; then
+  for try in 0 1 2 3 4 5 6 7 8 9 10 11; do
+    "$PY" -c 'import socket; socket.getaddrinfo("www.linkedin.com", 443)' 2>/dev/null && break
+    [ "$try" -gt 0 ] || log "no network yet, so this waits up to a minute"
+    sleep 5
+  done
+fi
 
 # 1. Scan. Any nonzero exit stops the run: no email, nothing acknowledged.
 SCAN_OUT="$("$PY" "$ROOT/scanner/jobscan.py" 2>&1)"; SCAN_RC=$?
@@ -77,7 +88,7 @@ e = {}
 if os.path.exists(sys.argv[1]):
     try:
         e = json.load(open(sys.argv[1], encoding="utf-8-sig")).get("email") or {}
-    except ValueError:
+    except (OSError, ValueError):
         pass
 for k, d in (("mode", ""), ("to", ""), ("subject_prefix", "Job picks"),
              ("claude_tool", "mcp__claude_ai_Gmail__send_message"), ("ai_model", ""), ("open_list", "")):
@@ -97,7 +108,7 @@ OPENER="$(command -v open || true)"
 if [ "$MAIL" = "none" ] && [ "$OPEN_LIST" = "True" ] && [ -n "$OPENER" ]; then     # set by scanner/start.py: the list opens on the screen
   PAGE="${DIGEST%.txt}.html"
   [ -f "$PAGE" ] || PAGE="$DIGEST"
-  if "$OPENER" "$PAGE" >/dev/null 2>&1; then
+  if "$OPENER" "$PAGE" >>"$LOG" 2>&1; then
     "$PY" "$ROOT/scanner/jobscan.py" --mark-sent "$BATCH" >>"$LOG" 2>&1
     log "opened $DIGEST on the screen"
   else

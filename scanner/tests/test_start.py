@@ -1,5 +1,7 @@
 import json
 import os
+import plistlib
+import sys
 import unittest
 from unittest import mock
 
@@ -181,6 +183,13 @@ class Conversation(Case):
     @staticmethod
     def ai():
         raise start.NoAnswer("none here")
+
+    def setUp(self):
+        super().setUp()
+        self.really = start.jobscan.daily_job              # never the daily search of the person who runs these tests
+        quiet = mock.patch.object(start.jobscan, "daily_job", lambda: None)
+        quiet.start()
+        self.addCleanup(quiet.stop)
 
     def test_a_short_list_offers_the_titles_that_came_up_a_lot(self):
         for typed, want in (("1", ["nurse", "carer"]), ("the support worker ones", ["nurse", "support worker"]), ("yes", ["nurse", "carer", "support worker"]), ("yes 2", ["nurse", "support worker"]),
@@ -397,6 +406,79 @@ class Conversation(Case):
         with mock.patch.object(start.paths, "is_chosen", lambda: False), mock.patch.object(start.paths, "data_dir", lambda: self.folder), \
                 mock.patch.object(start.paths, "set_data_dir", lambda p: p):
             self.assertEqual(start.data_folder(lambda prompt: folders.pop(0), lambda line: None).name, "mine")      # never inside the kit
+
+    def daily(self, job, *typed, platform="win32", email=None):
+        """The menu's question about another copy. -> (the commands that ran, what was said)"""
+        ran, said, typed = [], [], list(typed)
+        t = start.Talk(self.store, client(), ask=lambda prompt: typed.pop(0), say=said.append)
+        t.file, cfg = self.folder / "c.json", {**start.make_settings(NURSE), "email": email or {}}
+        with mock.patch.object(start.jobscan, "daily_job", lambda: job), mock.patch.object(start.sys, "platform", platform), \
+                mock.patch.object(start.subprocess, "run", lambda command, check: ran.append(command) or mock.Mock(returncode=0)):
+            t.other_copy(cfg)
+        self.assertEqual((typed, cfg["email"], t.file.exists()), ([], email or {}, False))        # the settings stay as they are
+        return ran, "\n".join(said)
+
+    def test_an_update_takes_the_daily_search_along(self):
+        old = self.folder / "old kit" / "scanner"
+        mine = self.folder / "Their Job Hunt"
+        mine.mkdir()
+        job = {"at": "06:45", "folder": old, "mail": "smtp", "data": str(mine)}
+        self.assertEqual(self.daily(None), ([], ""))                                       # it was never switched on
+        self.assertEqual(self.daily({**job, "folder": start.HERE}), ([], ""))              # it starts this copy
+        ran, said = self.daily(job, "", email={"smtp_host": "smtp.example.com", "to": "sam@example.com"})
+        self.assertEqual(ran[0][-6:], ["-Time", "06:45", "-Mail", "smtp", "-DataDir", str(mine)])         # two people can share a computer
+        self.assertIn("old kit, which is gone, so nothing runs. Shall it start this one?", said)
+        old.mkdir(parents=True)
+        (old / "jobscan.py").write_text("")
+        ran, said = self.daily(job, "no")
+        self.assertEqual((ran, "which is gone" in said), ([], False))
+        self.assertEqual(self.daily(job), ([], ""))                                        # a no counts, until that folder is gone or the next version comes
+        self.store.update_status(keep_copy=self.store.status()["keep_copy"].replace(str(start.HERE), "the version before"))
+        self.assertIn("Shall it start this one?", self.daily(job, "no")[1])
+        (old / "jobscan.py").unlink()
+        self.assertEqual(len(self.daily(job, "yes")[0]), 1)
+
+    def test_an_older_copy_never_takes_over(self):
+        there = self.folder / "newer kit" / "scanner"
+        there.mkdir(parents=True)
+        (there / "jobscan.py").write_text("")
+        (there.parent / "VERSION").write_text("99.0.0\n")
+        ran, said = self.daily({"at": "07:00", "folder": there, "mail": "", "data": ""})
+        self.assertEqual(ran, [])
+        self.assertIn("This is an older copy of the kit", said)
+
+    def test_the_mac_gets_the_python_that_can_do_the_job(self):
+        job = {"at": "07:00", "folder": self.folder / "gone" / "scanner", "mail": "", "data": str(self.folder / "gone too")}
+        for has_keyring, email, mine in ((False, {"mode": "none"}, True), (False, {"mode": "smtp"}, False), (True, {"mode": "smtp"}, True)):
+            with mock.patch.object(start.importlib.util, "find_spec", lambda name: has_keyring or None):
+                ran, _ = self.daily(job, "", platform="darwin", email=email)
+            self.assertEqual((ran[0][0], f"PYTHON={sys.executable}" in ran[0], ran[0][-1]), ("/usr/bin/env", mine, "07:00"), (has_keyring, email))
+            self.assertIn(f"DATA_DIR={self.store.folder.parent}", ran[0])
+
+    def test_what_a_mac_says_about_its_daily_search(self):
+        plist = self.folder / "Library" / "LaunchAgents" / "com.jobsearchassistant.scan.plist"
+        plist.parent.mkdir(parents=True)
+        run, here = self.folder / "kit" / "scanner" / "run.sh", start.jobscan.HERE
+        def says(folder, known=0):
+            plist.write_bytes(plistlib.dumps({"ProgramArguments": ["/bin/bash", str(folder / "run.sh")], "StartCalendarInterval": {"Hour": 7, "Minute": 5}, "EnvironmentVariables": {"MAIL": "none", "JOBHUNT_DATA_DIR": "/Users/sam/Job Hunt"}}))
+            with mock.patch.object(start.jobscan, "daily_job", self.really), mock.patch.object(start.Path, "home", lambda: self.folder), mock.patch.object(start.sys, "platform", "darwin"), \
+                    mock.patch.object(start.os, "getuid", lambda: 501, create=True), mock.patch.object(start.jobscan.subprocess, "run", lambda *a, **k: mock.Mock(returncode=known)):
+                self.assertEqual(self.really(), {"at": "07:05", "folder": folder, "mail": "none", "data": "/Users/sam/Job Hunt"})
+                return start.jobscan.next_run()
+        self.assertEqual(says(here), "daily at 07:05")
+        self.assertIn("this Mac let go of it", says(here, known=113))
+        self.assertIn("which is gone, so nothing runs", says(run.parent))
+        run.parent.mkdir(parents=True)
+        (run.parent / "jobscan.py").write_text("")
+        self.assertIn("(but it starts the copy in", says(run.parent))
+
+    def test_what_windows_says_about_its_daily_search(self):
+        folder = self.folder / "Kit & Co" / "scanner"
+        xml = ("<Task><Triggers><CalendarTrigger><StartBoundary>2026-12-27T18:30:00-05:00</StartBoundary></CalendarTrigger></Triggers><Actions><Exec><Arguments>-NoProfile -File &quot;"
+               + str(folder / "run.ps1").replace("&", "&amp;") + "&quot; -Mail claude -Python &quot;C:\\py.exe&quot; -DataDir &quot;D:\\Job Hunt&quot;</Arguments></Exec></Actions></Task>")
+        with mock.patch.object(start.sys, "platform", "win32"), mock.patch.object(start.jobscan.subprocess, "run", lambda *a, **k: mock.Mock(stdout=xml.encode("ascii", "replace"))), \
+                mock.patch.object(start.jobscan, "OEM", "utf-8"):
+            self.assertEqual(self.really(), {"at": "18:30", "folder": folder, "mail": "claude", "data": "D:\\Job Hunt"})
 
     def test_the_last_list_is_the_last_one_with_jobs(self):
         out = self.folder / "scan" / "out"

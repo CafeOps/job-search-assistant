@@ -30,7 +30,13 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import html
 import json
+import os
+import plistlib
+import re
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -51,6 +57,8 @@ from engine.store import Busy, Store  # noqa: E402
 from linkedin_jobs import PoliteClient  # noqa: E402
 
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip() if (ROOT / "VERSION").exists() else "dev"
+HERE = Path(__file__).resolve().parent
+TASK, OEM = "Job Search Assistant - daily scan", "oem"          # the name from install-task.ps1, and the letters that schtasks writes in
 
 
 def progress_printer(every=5.0, clock=time.monotonic):
@@ -75,21 +83,44 @@ def quick(cfg):
     return {**cfg, "keywords": s.keywords[:1], "linkedin": li, "max_detail_fetches": min(15, s.max_reads), "local_ai": {}}
 
 
+def daily_job():
+    """What really starts every day on this computer, asked from the system. -> its time, the scanner folder of that copy, its mail method and data folder, or None"""
+    with contextlib.suppress(Exception):
+        if sys.platform == "win32":
+            asked = subprocess.run(["schtasks", "/query", "/tn", TASK, "/xml"], capture_output=True, timeout=20)
+            text = html.unescape(asked.stdout.decode(OEM, "replace"))
+            mail, data = re.search(r" -Mail (\w+)", text), re.search(r' -DataDir "([^"]+)"', text)
+            return {"at": re.search(r"<StartBoundary>[^<T]*T(\d\d:\d\d)", text)[1], "folder": Path(re.search(r'-File "([^"]+)"', text)[1]).parent, "mail": mail[1] if mail else "", "data": data[1] if data else ""}
+        if sys.platform == "darwin":
+            job = plistlib.loads((Path.home() / "Library/LaunchAgents/com.jobsearchassistant.scan.plist").read_bytes())
+            at, more = job["StartCalendarInterval"], job.get("EnvironmentVariables", {})
+            return {"at": f"{at['Hour']:02d}:{at['Minute']:02d}", "folder": Path(job["ProgramArguments"][1]).parent, "mail": more.get("MAIL", ""), "data": more.get("JOBHUNT_DATA_DIR", "")}
+    return None
+
+
+def same_folder(a, b):
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def other_copy(job):
+    """-> what to say when the daily search doesn't start this copy of the kit, or ''"""
+    if not job or same_folder(job["folder"], HERE):
+        return ""
+    return f"it starts the copy in {job['folder'].parent}" + ("" if (job["folder"] / "jobscan.py").exists() else ", which is gone, so nothing runs")
+
+
 def next_run():
-    import shutil
-    import subprocess
+    job = daily_job()
+    other = other_copy(job)
+    other = f" (but {other}. Start the menu of this one to change that)" if other else ""
     with contextlib.suppress(Exception):
         if sys.platform == "win32":
             ps = shutil.which("powershell") or shutil.which("pwsh")
-            r = subprocess.run([ps, "-NoProfile", "-Command",
-                                "(Get-ScheduledTaskInfo -TaskName 'Job Search Assistant - daily scan').NextRunTime"],
-                               capture_output=True, text=True, timeout=20)
-            return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else "not scheduled (run scanner/install-task.ps1)"
-        plist = Path.home() / "Library/LaunchAgents/com.jobsearchassistant.scan.plist"
-        if plist.exists():
-            import plistlib
-            at = plistlib.loads(plist.read_bytes()).get("StartCalendarInterval", {})
-            return f"daily at {at.get('Hour', 0):02d}:{at.get('Minute', 0):02d}"
+            r = subprocess.run([ps, "-NoProfile", "-Command", f"(Get-ScheduledTaskInfo -TaskName '{TASK}').NextRunTime"], capture_output=True, text=True, timeout=20)
+            return r.stdout.strip() + other if r.returncode == 0 and r.stdout.strip() else "not scheduled (run scanner/install-task.ps1)"
+        if job:
+            known = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/com.jobsearchassistant.scan"], capture_output=True, timeout=10).returncode == 0
+            return f"daily at {job['at']}" + (other if known else " (but this Mac let go of it. Switch it on again)")
         r = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=10)
         line = next((x for x in r.stdout.splitlines() if "run.sh" in x and not x.startswith("#")), "")
         if line:

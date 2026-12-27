@@ -27,6 +27,17 @@ class PathsTests(unittest.TestCase):
         self._patch.stop()
         self._tmp.cleanup()
 
+    def test_a_python_that_refuses_packages(self):          # Homebrew's on a Mac, and the one that belongs to Linux
+        with mock.patch.object(paths.sysconfig, "get_path", lambda name: str(self.tmp)), mock.patch.multiple(paths.sys, prefix="/usr", base_prefix="/usr"):
+            self.assertEqual(paths.pip_install("pillow")[1:], ["-m", "pip", "install", "pillow"])
+            (self.tmp / "EXTERNALLY-MANAGED").write_text("")
+            self.assertEqual(paths.pip_install("pillow")[1:], ["-m", "pip", "install", "--user", "--break-system-packages", "pillow"])
+            for python, line in (("/opt/python3", "/opt/python3 -m pip install"), ("/My Apps/python3", ("& " if os.name == "nt" else "") + '"/My Apps/python3" -m pip install')):
+                with mock.patch.object(paths.sys, "executable", python):
+                    self.assertEqual(paths.pip_line("pillow", "pypdf"), line + " --user --break-system-packages pillow pypdf")
+            with mock.patch.object(paths.sys, "prefix", "/my/venv"):
+                self.assertEqual(paths.pip_install("pillow")[1:], ["-m", "pip", "install", "pillow"])
+
     def test_libre_office_in_its_usual_folder(self):          # its installer for Windows doesn't put it on the PATH
         program = self.tmp / "LibreOffice" / "program" / "soffice.exe"
         with mock.patch.object(paths.shutil, "which", lambda name: None), mock.patch.dict(os.environ, {"ProgramFiles": str(self.tmp), "ProgramFiles(x86)": ""}):

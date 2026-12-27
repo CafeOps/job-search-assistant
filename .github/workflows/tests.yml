@@ -60,3 +60,18 @@ jobs:
           if ($said -notmatch 'get their own folder') { Write-Output $said; exit 1 }
           python -c "import sys; sys.path[:0] = ['scanner', 'tools']; import start; sys.exit(not start.to_clipboard('Question for an AI chat'))"
           if ($LASTEXITCODE -ne 0 -or (Get-Clipboard | Out-String) -notmatch 'Question for an AI chat') { Write-Output 'The clipboard did not get it'; exit 1 }
+      - name: The daily search with the real Task Scheduler, and an update that takes it along
+        shell: powershell
+        run: |
+          $env:JOBHUNT_DATA_DIR = "$HOME\Job Hunt"; mkdir $env:JOBHUNT_DATA_DIR | Out-Null
+          '{"keywords": [], "linkedin": {"enabled": false}, "watchlist": [], "check_updates": false}' | Set-Content "$env:JOBHUNT_DATA_DIR\scanner-config.json" -Encoding ascii
+          Copy-Item . "$HOME\Kit & Co" -Recurse; Copy-Item . "$HOME\New kit" -Recurse
+          function Status { python scanner\jobscan.py --status | Select-String 'Next run' | Out-String }
+          function Menu($typed) { $typed | Set-Content "$HOME\typed.txt" -Encoding ascii; cmd /c "python scanner\start.py < ""$HOME\typed.txt""" | Out-String }
+          cd "$HOME\Kit & Co"; $said = Menu '5', '07:00', '8'
+          if ($said -notmatch 'Every day at 07:00' -or (Status) -notmatch '7:00' -or (Status) -match 'copy in') { Write-Output $said (Status); exit 1 }
+          cd "$HOME\New kit"; if ((Status) -notmatch 'starts the copy in .*Kit & Co') { Write-Output 'It does not see the other copy' (Status); exit 1 }
+          $said = Menu '', '8'
+          if ($said -notmatch 'Shall it start this one' -or (Status) -match 'copy in') { Write-Output $said (Status); exit 1 }
+          powershell -File scanner\install-task.ps1 -Uninstall
+          if ((Status) -notmatch 'not scheduled') { Write-Output (Status); exit 1 }

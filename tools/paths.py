@@ -14,6 +14,7 @@ import json
 import os
 import shutil
 import sys
+import sysconfig
 from pathlib import Path
 
 APP = "job-search-assistant"
@@ -86,6 +87,19 @@ def in_cloud_sync(path):
     except OSError:
         text = str(path).lower()
     return any(m in text for m in CLOUD_MARKERS)
+
+
+def pip_install(*names):
+    """The command that adds packages to this Python. Homebrew's Python on a Mac, and the one that belongs to Linux, refuse a plain
+    pip install ("externally managed"). There the packages go into the user's own folder, and the system's stay as they are."""
+    managed = sys.prefix == sys.base_prefix and (Path(sysconfig.get_path("stdlib")) / "EXTERNALLY-MANAGED").exists()
+    return [sys.executable, "-m", "pip", "install", *(["--user", "--break-system-packages"] if managed else []), *names]
+
+
+def pip_line(*names):
+    """The same as a line to copy. PowerShell needs an & in front of a path in quotes."""
+    python = sys.executable if " " not in sys.executable else ("& " if os.name == "nt" else "") + f'"{sys.executable}"'
+    return " ".join([python, *pip_install(*names)[1:]])
 
 
 def libre_office():

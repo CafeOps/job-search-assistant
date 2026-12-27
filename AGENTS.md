@@ -94,7 +94,7 @@ step 4 (`docs/persona/4-resume.md`) and the stage 5 pass. The user can stop it (
 or newer. A `python` under `WindowsApps` doesn't count: it opens the Microsoft Store, or belongs to an app like Codex, whose updates move it, and then the
 daily scan breaks without a word. `py -3` finds nothing, for example in a sandbox? Take the `python.exe` that `where.exe python` lists outside `WindowsApps`.
 None works? Ask the user, then install: Windows `winget install Python.Python.3.12` (or the python.org installer, nothing to tick), Mac
-`brew install python`. Use the one command that worked for everything.
+the python.org installer or `brew install python`. Use the one command that worked for everything.
 
 **Any time.** A pasted posting gets the screen in `docs/05-jd-screen.md`. An opinion on a pick ("2 no, too junior") goes into the
 scan's log: `scanner/jobscan.py --answer`. "Check my replies": `docs/11-replies.md`. An offer: `docs/10-offers.md`. Recruiters and outreach:

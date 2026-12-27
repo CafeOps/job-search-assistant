@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import importlib.util
 import json
 import os
 import re
@@ -25,7 +26,7 @@ for folder in (str(HERE.parent / "tools"), str(HERE)):
 import jobscan  # noqa: E402
 import paths  # noqa: E402
 import pipeline  # noqa: E402
-from engine import find_employer, insights, network  # noqa: E402
+from engine import find_employer, insights, network, newer  # noqa: E402
 from engine.jobs import norm_company  # noqa: E402
 from engine.occupations import another_job, search_words, title_words  # noqa: E402
 from engine.pay import number  # noqa: E402
@@ -510,10 +511,26 @@ class Talk:
     def no_daily(self):
         """Take the schedule away again."""
         command = {"win32": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "install-task.ps1"), "-Uninstall"],
-                   "darwin": ["bash", str(HERE / "install-launchagent.sh"), "--uninstall"]}.get(sys.platform)
+                   "darwin": ["/bin/bash", str(HERE / "install-launchagent.sh"), "--uninstall"]}.get(sys.platform)
         if not command:
             return self.say("  Type crontab -e and take out the line with run.sh.")
         self.say("  It is off." if subprocess.run(command, check=False).returncode == 0 else "  That did not work. The lines above say why.")
+
+    def other_copy(self, cfg):
+        """A new version comes in a new folder, and then the daily search still starts the copy before it, or one that is in the Trash by now."""
+        job = jobscan.daily_job()
+        what = jobscan.other_copy(job)
+        there = what and (job["folder"] / "jobscan.py").exists()
+        both = f"{job['folder']} | {HERE}" if job else ""
+        if not what or there and self.store.status().get("keep_copy") == both:
+            return
+        if there and newer.is_newer(job["folder"].parent):
+            return self.say(f"This is an older copy of the kit. Your daily search starts the newer one in {job['folder'].parent}.")
+        if yes(self.one(f"Your daily search: {what}. Shall it start this one? (yes or no)", usual="yes")):
+            self.say("  Done." if self.switch_on(cfg, job["at"], job["mail"], job["data"]) else "  That did not work. The lines above say why.")
+        elif there:
+            self.store.update_status(keep_copy=both)                       # asked once is enough
+            self.say("  It stays as it is. 5 in the menu changes it later.")
 
     def daily(self, cfg):
         """Every day by itself. Without email the list opens on the screen, and only when there is something new."""
@@ -529,20 +546,27 @@ class Talk:
             else:
                 self.say("  That is not a time I understand.")
         mail = cfg.setdefault("email", {})
-        by_mail = mail.get("mode", "none") != "none"
+        by_mail = mail.get("mode", "smtp" if mail.get("smtp_host") else "none") != "none"         # settings from the first version name no mode
         if not by_mail:
             mail.update(mode="none", open_list=True, skip_empty=True)
             write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
-        if sys.platform == "win32":
-            command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "install-task.ps1"), "-Time", at]
-        elif sys.platform == "darwin":
-            command = ["bash", str(HERE / "install-launchagent.sh"), at]
-        else:
+        if sys.platform not in ("win32", "darwin"):
             self.say(f"  Type crontab -e and add this line:\n  {int(at[3:])} {int(at[:2])} * * * bash '{HERE / 'run.sh'}'")
             return
-        done = subprocess.run(command, check=False).returncode == 0
         what = "come by email" if by_mail else "open on your screen. To get them by email: docs/09-tool-setup.md"
-        self.say(f"  Done. Every day at {at}, while this computer is on, new jobs {what}" if done else "  That did not work. The lines above say why.")
+        self.say(f"  Done. Every day at {at}, while this computer is on, new jobs {what}" if self.switch_on(cfg, at) else "  That did not work. The lines above say why.")
+
+    def switch_on(self, cfg, at, mail="", data=""):
+        """Hand the daily search to Windows or to the Mac. Settings and job-hunt folder stay as they are. -> True when it was taken"""
+        data = data if data and Path(data).exists() else ""
+        if sys.platform == "win32":
+            command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "install-task.ps1"), "-Time", at, *(["-Mail", mail] if mail else []), *(["-DataDir", data] if data else [])]
+        else:
+            email = cfg.get("email") or {}
+            by_smtp = (mail or email.get("mode") or "smtp") == "smtp"
+            python = [] if by_smtp and not importlib.util.find_spec("keyring") else [f"PYTHON={sys.executable}"]       # emails need the Python that has the password package
+            command = ["/usr/bin/env", *python, f"DATA_DIR={data or self.store.folder.parent}", "/bin/bash", str(HERE / "install-launchagent.sh"), at, *([mail] if mail else [])]
+        return subprocess.run(command, check=False).returncode == 0
 
     def menu(self, file):
         self.file = file
@@ -553,6 +577,7 @@ class Talk:
             self.search(cfg, first=True)
             if self.widen(cfg):
                 self.search(cfg, first=True)
+        self.other_copy(cfg)
         while True:
             choice = self.one("What now?", "1 look for new jobs   2 show the last list   3 change my answers   4 how is my search doing?   "
                                            "5 look every day by itself   6 my applications   7 ask any AI about a job   8 stop", usual="8")

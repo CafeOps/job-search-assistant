@@ -193,7 +193,7 @@ def check(data, write=True):
         "Optional: the data folder is inside a synced folder (OneDrive, iCloud, Dropbox, Google Drive), so your "
         "personal files will sync to that cloud service. Tell the user; move it only if they ask.")
 
-    resume_tools = f"`\"{sys.executable}\" -m pip install python-docx pypdfium2 pillow pypdf`"
+    resume_tools = f"`{paths.pip_line('python-docx', 'pypdfium2', 'pillow', 'pypdf')}`"
     row("PDF text tool (pdftotext)", bool(tool("pdftotext")), tool("pdftotext") or "not found",
         "Optional. Helps read old PDF resumes. Windows: `winget install oschwartz10612.Poppler`, "
         "macOS: `brew install poppler`. Without it, PDFs are matched by file name only.")

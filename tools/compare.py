@@ -101,7 +101,7 @@ def compare(name, letter=None):
     folder = note.parent / "compare"
     resume = data / "resume" / "resume.md"
     if not builder.has_pillow():
-        builder.die("The pictures need two free add-ons. Ask the user's OK for: <python> -m pip install pypdfium2 pillow")
+        builder.die(f"The pictures need two free add-ons. Ask the user's OK for: {paths.pip_line('pypdfium2', 'pillow')}")
     if not letter:
         drafts = sorted((data / "resume" / "draft").glob("*.pdf"), key=lambda f: -f.stat().st_mtime)
         pdf = drafts[0] if drafts else None
@@ -128,7 +128,7 @@ def compare(name, letter=None):
     with tempfile.TemporaryDirectory() as tmp:
         pages = builder.render_pages(pdf, Path(tmp))
         if not pages:
-            builder.die("No picture could be made of the PDF. Ask the user's OK for: <python> -m pip install pypdfium2 pillow")
+            builder.die(f"No picture could be made of the PDF. Ask the user's OK for: {paths.pip_line('pypdfium2', 'pillow')}")
         covered(one_picture(pages), folder / f"{mine}.png", doc, bool(letter))
     covered(page, folder / f"{'two' if mine == 'one' else 'one'}.png", builder.parse((example / "resume.md").read_text(encoding="utf-8")), bool(letter))
     before = load(note)

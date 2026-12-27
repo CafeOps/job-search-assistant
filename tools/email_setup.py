@@ -21,8 +21,10 @@ Some accounts can't make app passwords (work or school accounts, Advanced Protec
 sign-in). Then use another address, or skip email and read the digest file.
 """
 import argparse
+import importlib
 import json
 import os
+import site
 import subprocess
 import sys
 from pathlib import Path
@@ -72,9 +74,14 @@ def ensure_keyring():
 
 def install_deps():
     in_venv = sys.prefix != getattr(sys, "base_prefix", sys.prefix)
-    cmd = [sys.executable, "-m", "pip", "install", "keyring"] + ([] if in_venv else ["--user"])
+    cmd = paths.pip_install("keyring")
+    if not in_venv and "--user" not in cmd:
+        cmd.insert(4, "--user")
     print("Installing the 'keyring' package into this Python: " + " ".join(cmd))
     subprocess.run(cmd, check=True)
+    if "--user" in cmd:
+        site.addsitedir(site.getusersitepackages())     # the first package makes that folder, and a running Python doesn't look again
+    importlib.invalidate_caches()
     ensure_keyring()
     print("keyring is installed and a secure password store is available.")
 

@@ -57,7 +57,7 @@ The AI asks you questions and does the work with you. It applies and writes to n
 
 ## Good to know
 - Free to use, change and share ([MIT license](LICENSE)). No telemetry. [What it reads, keeps and never does](SECURITY.md)
-- More than 350 automatic tests run on Windows, macOS and Linux with every code change ([results](https://github.com/CafeOps/job-search-assistant/actions), [how it is built](docs/architecture.md))
+- More than 350 automatic tests run on Windows and Linux with every change, and regularly on real Macs ([results](https://github.com/CafeOps/job-search-assistant/actions), [how it is built](docs/architecture.md))
 - Option 1 needs no passwords and keeps your answers on your computer
 - Limits: job ads in English, and only while your computer is on. What it could not read is listed, not hidden
 
@@ -72,7 +72,8 @@ Click a line to open it.
   [SECURITY.md](SECURITY.md) says what it reads, and what it never does.
 - **Windows warns you, and there is no "Run anyway"?** Right-click the ZIP file you downloaded, choose **Properties**, tick **Unblock**, click **OK**, and
   unzip it again.
-- **It says Python is missing?** Do step 1, then start it again. On a Mac or Linux, typing `python3` in Terminal can also offer to install it.
+- **It says Python is missing?** Do step 1, close that window, open a new one and start it again. A Mac may offer "command line developer tools"
+  instead: click Cancel, the Python from step 1 is newer and much smaller.
 - **Is it slow?** The first list takes three to eight minutes. LinkedIn turns fast readers away, so going slowly finds you more jobs.
 - **Not enough jobs?** Choose *how is my search doing* in the menu. It shows which of your answers hide good jobs, and changes one when you say yes.
 - **Wrong jobs?** After a list, type what you think, like "1 yes, 2 no, too junior". The next lists get better.
@@ -87,8 +88,8 @@ Click a line to open it.
 - **Ready-made settings** for fourteen kinds of work, from nurse and electrician to finance, IT support, teaching and a first job: [examples/searches](examples/searches).
 - **Remove it?** In the menu, choose the daily search and type *stop*. Then delete the unzipped folder and the folder with your answers (it was named at the first start).
   Only a small settings file with that folder's name stays.
-- **A new version?** It checks once a week and tells you. Download the ZIP again (on a Mac, put the old folder in the Trash first). Your answers and lists
-  are in their own folder, so they stay.
+- **A new version?** It checks once a week and tells you. Download the ZIP again (on a Mac, put the old folder in the Trash first, and the new one in its place). Your answers and lists
+  are in their own folder, so they stay. Is the daily search on? The new copy asks whether it shall take over: press Enter.
 
 </details>
 
