@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from .jobs import norm_company, norm_title
-from .occupations import kin_of
+from .occupations import kin_of, roles
 from .places import town_of
 
 # Every setting the scanner knows. A key that isn't here is probably a typing mistake.
@@ -65,6 +65,13 @@ def with_short_forms(terms):
     return [*terms, *(_SHORT[t] for t in (str(x).strip().lower() for x in terms) if t in _SHORT)]
 
 
+# One worry, and the ways an ad writes it. "Nights" also has to see "night shift" and "overnight".
+ALSO = {"night": ["nights", "night", "overnight", "overnights", "nightshift"], "weekend": ["weekends", "weekend", "saturday", "saturdays", "sunday", "sundays"],
+        "evening": ["evenings", "evening"], "on-call": ["on call", "standby", "stand-by"], "on call": ["on-call", "standby", "stand-by"],
+        "travel": ["travelling", "traveling"], "shift": ["shifts", "shift work", "rotating"], "driving": ["driver's license", "driver's licence", "driving licence"],
+        "lifting": ["heavy lifting", "lift up to"], "heavy lifting": ["lifting", "lift up to"], "cold calling": ["cold calls", "cold-calling"]}
+
+
 def groups(terms):
     """Skill terms. A plain word is one skill. A list is one skill with several names: ["sql", "postgresql"].
     -> [(label, pattern)]."""
@@ -100,8 +107,9 @@ class Settings:
         self.title_seniority = words(with_short_forms(self._list("title_exclude_seniority")))
         self.title_words = words(with_short_forms(self._list("title_exclude_words")))
         self.title_exceptions = words(self._list("title_exceptions"))
-        self.lane = words(self._list("lane_title_words"))
+        self.lane = words([x for t in self._list("lane_title_words") for x in (str(t), f"{t}s")])       # "Cleaners wanted" too
         self.kin = kin_of([*self.keywords, *self._list("lane_title_words")])
+        self.roles = {role for t in self.keywords for role in roles(str(t))}
         self.named = {norm_company(str(x)) for x in (*(self.linkedin.get("employers") or []), *(w.get("company") for w in self.watchlist)) if x}
         # A word inside a title the user asked for is never held against it: "staff" in "staff nurse".
         self.own_titles = words([t for t in (*self.keywords, *self._list("lane_title_words"), *self._list("title_exceptions"))
@@ -119,7 +127,7 @@ class Settings:
         self.stack, self.core = groups(self._list("stack_terms")), groups(self._list("core_terms"))
         self.min_hits = self._number("min_stack_hits", 3)
         self.min_hits_off_title = self._number("min_stack_hits_offtitle", 5)
-        self.watch_for = groups(self._list("watch_for"))
+        self.watch_for = groups([[t, *ALSO.get(re.sub(r"s$", "", str(t).strip().lower()), [])] if isinstance(t, str) else t for t in self._list("watch_for")])
         self.max_office_days = self._number("max_office_days", None)
         self.years_experience = self._number("years_experience", None)
 

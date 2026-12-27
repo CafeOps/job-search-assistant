@@ -105,7 +105,7 @@ def _period(after, before):
 
 def _guess_period(low, high):
     """Nothing said: a small number is hourly, a big one is yearly, the middle is unclear."""
-    return "hour" if 10 <= low and high < 1000 else "year" if low >= 20000 else None
+    return "hour" if 10 <= low and high < 300 else "year" if low >= 20000 else None
 
 
 def _record(low, high, currency, period, raw, home, open_top=False):
@@ -173,8 +173,9 @@ def _candidates(src, home, prefer, avoid, trusted):
             period = _period(after, before)
             if not is_range and not (period or says_pay):
                 continue            # a lone "$5,000" could be anything
-            low = _thousands(g["n1"], g["k1"] or k2)
-            high = _thousands(g["n2"], g["k1"] or k2) if is_range else low
+            shared = k2 if is_range and (number(g["n1"]) or 0) <= (number(g["n2"]) or 0) else None        # "50 to 60k", but not "$800 to $1.2k"
+            low = _thousands(g["n1"], g["k1"] or shared)
+            high = _thousands(g["n2"], k2 or g["k1"]) if is_range else low
             p = _record(low, high, _currency(*marks, *re.findall(r"^\s*(USD|CAD|AUD|NZD)\b", after)), period, m.group(0) + _tail(period, after), home,
                         open_top=not is_range and bool(_OPEN_TOP.search(before) or after.lstrip().startswith("+")))
             if not p:

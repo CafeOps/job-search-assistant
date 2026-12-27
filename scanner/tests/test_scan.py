@@ -418,6 +418,7 @@ class WholeWay(Case):
         self.assertIn("(source: greenhouse)", body)                 # the employer's own copy wins over LinkedIn's
         self.assertIn("Pay: $115,000 to $125,000 a year", body)
         self.assertIn("Gone (Lever) gave nothing", body)
+        self.assertIn("Looked at: LinkedIn 3, Acme 1.", body)
         self.assertIn("1 title too senior", body)
         self.assertNotIn("Link: None", body)
         self.assertEqual(path.read_text(encoding="utf-8"), body)

@@ -27,7 +27,7 @@ import paths  # noqa: E402
 import pipeline  # noqa: E402
 from engine import find_employer, insights, network  # noqa: E402
 from engine.jobs import norm_company  # noqa: E402
-from engine.occupations import title_words  # noqa: E402
+from engine.occupations import search_words, title_words  # noqa: E402
 from engine.pay import number  # noqa: E402
 from engine.places import countries_in, town_of  # noqa: E402
 from engine.runlog import RunLog  # noqa: E402
@@ -35,7 +35,7 @@ from engine.scan import Scan  # noqa: E402
 from engine.settings import Settings, load_config, shown, with_short_forms, words  # noqa: E402
 from engine.sources import BOARDS, SourceError  # noqa: E402
 from engine.store import Busy, Store, write_text  # noqa: E402
-from linkedin_jobs import LinkedIn, PoliteClient  # noqa: E402
+from linkedin_jobs import LinkedIn, PoliteClient, job_number  # noqa: E402
 from rate_jobs import LocalModel, NoAnswer  # noqa: E402
 
 CURRENCY = {"united states": "USD", "canada": "CAD", "united kingdom": "GBP", "australia": "AUD", "new zealand": "NZD", "singapore": "SGD",
@@ -65,14 +65,14 @@ QUESTIONS = (
 USUAL = {"miles": "25", "remote": "no", "hours": "both", "temporary": "yes"}
 
 
-NOTHING = {"no", "none", "nope", "nothing", "n/a", "na", "any", "anything", "nobody", "not really", "no thanks", "not sure", "i don't know"}
+NOTHING = {"yes", "y", "yep", "yeah", "ok", "okay", "fine", "good", "sure", "correct", "enter", "that is fine", "that's fine", "looks good", "no", "none", "nope", "nothing", "n/a", "na", "any", "anything", "nobody", "not really", "no thanks", "not sure", "i don't know"}
 # What people type about pay, and how often it is paid in a year.
 PAID = (("two weeks|2 weeks|bi-?weekly|fortnight", 26), (r"hour|\bhr|/\s*h\b|p/?h\b", 2080), (r"\bday|daily", 260), (r"week|\bwk|p/?w\b", 52),
         (r"month|pcm", 12), (r"year|\byr|annum|annual|p/?a\b", 1))
 
 
 def several(answer):
-    """'registered nurse, care assistant' -> a list. "No" to a question that may be skipped is no answer, not a word to look for."""
+    """'registered nurse, care assistant' -> a list. A plain yes or no is no answer to these questions, and not a word to look for."""
     return [x.strip() for x in re.split(r"[,;\n]", answer or "") if x.strip() and x.strip(" .!").lower() not in NOTHING]
 
 
@@ -81,8 +81,15 @@ def yes(answer):
 
 
 def in_miles(answer):
-    n = number(answer) or 25
-    return max(1, round(n / 1.609)) if re.search(r"\bk|km|kilo", str(answer), re.I) else int(n)
+    """'25', '30 km', or a time: an hour is about 30 miles."""
+    answer = str(answer or "").lower()
+    n = number(answer)
+    if re.search(r"hour|\bhrs?\b|min", answer):
+        hours = (n or 30) / 60 if "min" in answer and "hour" not in answer else n or (0.5 if "half" in answer else 1)
+        return round(max(5, min(100, hours * 30)))
+    if n is None and re.search(r"any|no limit|matter|far", answer):
+        return 100
+    return max(1, round((n or 25) / 1.609) if re.search(r"\bk|km|kilo", answer) else int(n or 25))
 
 
 def answers_from(cfg):
@@ -102,7 +109,7 @@ def answers_from(cfg):
 def least_pay(answer):
     """'38000', '38k', '2600 a month', '550 a week' or '21.50' -> (a year, an hour). The one that was not given is worked out for full-time."""
     answer = str(answer or "")
-    m = re.search(r"\d[\d,.]*\s*k\b", answer, re.I)
+    m = re.search(r"\d[\d,.]*\s*(?:k|thousand|grand)\b", answer, re.I)
     n = (number(m.group(0)) or 0) * 1000 if m else number(answer) or 0
     times = next((times for rx, times in PAID if re.search(rx, answer, re.I)), 2080 if n < 1000 else 12 if n < 10000 else 1)    # nobody works for 2,600 a year
     if times == 2080:
@@ -114,7 +121,7 @@ def pay_unclear(answer, country):
     """38000, 2600 and 21.50 speak for themselves. 480 could be a day or a week, and a number in yen could be anything."""
     n = number(answer)
     return bool(n and not any(re.search(rx, answer, re.I) for rx, _ in PAID)
-                and (100 <= n < 1000 and not re.search(r"\dk\b", answer, re.I) or CURRENCY.get(country.lower(), "USD") not in KNOWN_AMOUNTS))
+                and (100 <= n < 1000 and not re.search(r"\d\s*(?:k|thousand|grand)\b", answer, re.I) or CURRENCY.get(country.lower(), "USD") not in KNOWN_AMOUNTS))
 
 
 def from_answers(a):
@@ -124,8 +131,9 @@ def from_answers(a):
     if yes(a.get("remote")) or "only" in str(a.get("remote")).lower():
         searches = [*([] if "only" in a["remote"].lower() else searches), {"location": country, "remote": True}]
     (pay_year, pay_hour), hours = least_pay(a.get("pay")), str(a.get("hours") or "").lower()
+    full, part = "full" in hours and "part" not in hours, "part" in hours and "full" not in hours       # "full-time or part-time" is both
     types = [t for t in ("internship", "seasonal", "volunteer") if t[:6] not in a["titles"].lower()]
-    types += ["part-time"] if hours.startswith("full") else ["full-time"] if hours.startswith("part") else []
+    types += ["part-time"] if full else ["full-time"] if part else []
     banks = {"canada": ["canada-job-bank"], "united kingdom": ["nhs-jobs"]}.get(country.lower(), [])
     if country.lower() == "united kingdom" and re.search(r"teach|school|class|pupil|education|sencol?|learning", a["titles"], re.I):
         banks = [*banks, "teaching-vacancies"]
@@ -133,7 +141,7 @@ def from_answers(a):
     skip, typed = words(with_short_forms(several(a.get("skip_titles")))), {t.lower() for t in titles}
     wanted = [w for w in several(a.get("title_words")) or title_words(titles) if w.lower() in typed or not (skip and skip.search(w))]
     return {
-        "keywords": titles, "wanted_titles": wanted, "title_exclude_words": several(a.get("skip_titles")),
+        "keywords": search_words(titles), "wanted_titles": wanted, "title_exclude_words": several(a.get("skip_titles")),
         "linkedin": {"enabled": True, "searches": searches}, "job_banks": banks,
         "skills": several(a.get("skills")), "min_skills": 0, "min_skills_other_titles": 2, "watch_for": several(a.get("warn")), "exclude_types": types,
         "allow_remote": len(searches) > 1 or bool(searches[0].get("remote")), "remote_country": country, "currency": CURRENCY.get(country.lower(), "USD"),
@@ -154,6 +162,15 @@ def make_settings(a, old=None):
             cfg[key] = value
     cfg.setdefault("email", {"mode": "none"})
     return {**cfg, "_answers": a}
+
+
+def about_text(a):
+    """The answers, as something an AI can read about the user."""
+    facts = {**a, "place": f"Only remote work in {a.get('country')}" if "only" in str(a.get("remote")).lower() else
+             f"{a.get('place')}. Anywhere within {in_miles(a.get('miles'))} miles of it is fine" + (", and remote work" if yes(a.get("remote")) else "")}
+    labels = (("Jobs I want", "titles"), ("My experience", "experience"), ("Where", "place"), ("Least pay", "pay"), ("Hours", "hours"),
+              ("My skills and licences", "skills"), ("I don't want", "skip_titles"), ("I would rather not have", "warn"))
+    return "\n".join(f"{label}: {facts[key]}" for label, key in labels if several(facts.get(key))) + "\n"
 
 
 CHAT = """Help me decide about one job. Use only what is written here. If something isn't here, say so and ask me. Never make up experience, numbers or certificates.
@@ -215,7 +232,12 @@ class Talk:
                 a[key] = self.one("Name at least one job. You can add more later.", "Like: cashier, warehouse worker", empty_ok=False)
             if key == "titles":
                 usual = old.get("title_words") if a[key] == old.get(key) else ", ".join(title_words(several(a[key])))
-                a["title_words"] = self.one(f"Job titles with one of these words will count: {usual}", "Enter if that is fine, or type your own list") or usual
+                typed = self.one(f"Job titles with one of these words will count: {usual}", "Enter if that is fine, or type your own list")
+                if typed.lower() in ("no", "nope"):
+                    typed = self.one("Which words should count?", f"With commas, like: {usual}")
+                a["title_words"] = typed if several(typed) else usual
+            if key == "miles" and re.search(r"[a-z]", a[key], re.I):
+                self.say(f"  That is about {in_miles(a[key])} miles.")
             if key == "place":
                 a[key] = self.place(a[key])
                 known = countries_in(a[key])        # LinkedIn also has areas: "New York City Metropolitan Area"
@@ -319,12 +341,18 @@ class Talk:
         file = self.store.folder.parent / "about.txt"
         if not file.exists():
             a["experience"] = self.one("In a few words: what is your experience?", "Like: 6 years as a line cook, food safety certificate")
-            facts = {**a, "place": f"Only remote work in {a.get('country')}" if "only" in str(a.get("remote")).lower() else
-                     f"{a.get('place')}. Anywhere within {in_miles(a.get('miles'))} miles of it is fine" + (", and remote work" if yes(a.get("remote")) else "")}
-            labels = (("Jobs I want", "titles"), ("My experience", "experience"), ("Where", "place"), ("Least pay", "pay"), ("Hours", "hours"),
-                      ("My skills and licences", "skills"), ("I don't want", "skip_titles"), ("I would rather not have", "warn"))
-            write_text(file, "\n".join(f"{label}: {facts[key]}" for label, key in labels if several(facts.get(key))) + "\n")
+            write_text(file, about_text(a))
         return file
+
+    def keep_about_true(self, before, a):
+        """After new answers: about.txt changes with them, unless the user wrote in it."""
+        file = self.store.folder.parent / "about.txt"
+        a["experience"] = before.get("experience", "")
+        if file.exists() and about_text(before) != about_text(a):
+            if file.read_text(encoding="utf-8") == about_text(before):
+                write_text(file, about_text(a))
+            else:
+                self.say(f"  You wrote in {file} yourself. Check that it still says what you want, because an AI reads it.")
 
     def how_is_it_going(self, cfg):
         """The log in plain words, and then every step that would have added jobs, as a yes or no question."""
@@ -337,7 +365,8 @@ class Talk:
             if yes(self.one(f"What if you {words_}? Then {len(jobs)} more would have fitted: {some}. Shall I change it? (yes or no)", usual="no")):
                 cfg = {shown(k): v for k, v in insights.change(cfg, [f"{key}={value}" for key, value in step.items()]).items()}
                 write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
-                self.say("  Changed. The next search uses it.")
+                self.say("\n".join(["  Changed, from the next search on. These are the ones it kept out:",
+                                    *(f"  - {p['title']} - {p['company']} ({p['location']}): {p['link']}" for p in jobs[:15])]))
         if postings and not steps:
             self.say("   Loosening your answers a little would not have added a job. More or other job titles help more: choose 3.")
         return cfg
@@ -345,15 +374,24 @@ class Talk:
     def ask_an_ai(self, cfg):
         """One job and what the user said about themself, as a question for any AI chat, a free one too."""
         picks = insights.numbered_picks(RunLog(self.store.log).lines(60))
-        if not picks:
-            return self.say("  There is no list with jobs yet.")
-        answer = self.one("Which job, by its number in the last list?", "   ".join(f"{n} {x['title']} - {x['company']}" for n, x in sorted(picks.items())))
-        x = picks.get(int(answer)) if answer.isdigit() else None
-        if x is None:
-            return self.say("  That number is not in the list.")
-        ad = next((p for p in self.store.saved_postings() if p["id"] == x["id"]), {})
-        question = CHAT.format(about=self.about(cfg.get("_answers") or answers_from(cfg)).read_text(encoding="utf-8").strip(), title=x["title"], company=x["company"],
-                               location=x["location"], pay=x.get("pay", "not posted"), link=x["link"], text=ad.get("desc") or "(open the link and paste the ad here)")
+        answer = self.one("Which job? Its number in the last list, or paste the link of any LinkedIn job.",
+                          "   ".join(f"{n} {x['title']} - {x['company']}" for n, x in sorted(picks.items())))
+        number_ = job_number(answer) if "linkedin.com" in answer else ""
+        if number_:
+            state, _, d = LinkedIn(self.client).read(number_)
+            if state != "ok":
+                return self.say("  This job is closed." if state == "closed" else "  LinkedIn doesn't show this job right now. Try again in a minute.")
+            x, text = {**d, "link": answer.split("?")[0]}, d["description"]
+        else:
+            x = picks.get(int(answer)) if answer.isdigit() else None
+            if x is None:
+                return self.say("  That number is not in the list." if picks else "  There is no list with jobs yet.")
+            text = next((p["desc"] for p in self.store.saved_postings() if p["id"] == x["id"]), "")
+        a = cfg.get("_answers") or answers_from(cfg)
+        question = CHAT.format(about=self.about(a).read_text(encoding="utf-8").strip(), title=x["title"], company=x["company"], location=x["location"],
+                               pay=x.get("pay") or "none found in the ad", link=x["link"], text=text or "(open the link and paste the ad here)")
+        cfg["_answers"] = a         # with the experience, so it isn't asked again
+        write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
         file = self.store.folder.parent / "ask-an-ai.txt"
         write_text(file, question)
         self.say("  It is copied. Open ChatGPT, Claude, Gemini or your own AI and paste it." if self.copy(question) else
@@ -366,6 +404,7 @@ class Talk:
         a = self.answers(before)
         cfg = make_settings(a, {**old, "_answers": before} if old else None)
         self.say("")
+        self.keep_about_true(before, a)
         if not old or a["employers"] != before.get("employers"):
             cfg = self.employers(several(a["employers"]), cfg)
             a["employers"] = ", ".join(self.named)       # not the town that was typed, but the employers that were picked from it
@@ -418,11 +457,22 @@ class Talk:
         rows = pipeline.read(text)
         return pipeline.report(rows, dt.date.today()) if rows else "No applications yet. Tell me after a list, like \"3 applied\", and it lands here."
 
+    def no_daily(self):
+        """Take the schedule away again."""
+        command = {"win32": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "install-task.ps1"), "-Uninstall"],
+                   "darwin": ["bash", str(HERE / "install-launchagent.sh"), "--uninstall"]}.get(sys.platform)
+        if not command:
+            return self.say("  Type crontab -e and take out the line with run.sh.")
+        self.say("  It is off." if subprocess.run(command, check=False).returncode == 0 else "  That did not work. The lines above say why.")
+
     def daily(self, cfg):
         """Every day by itself. Without email the list opens on the screen, and only when there is something new."""
         at = ""
         while not at:
-            m = re.fullmatch(r"\s*(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm)?\s*", self.one("At what time every day?", "Like 07:00 or 7:30 pm", "07:00"), re.I)
+            answer = self.one("At what time every day?", "Like 07:00 or 7:30 pm. Type stop to switch it off", "07:00")
+            if answer.lower() in ("stop", "off", "no", "never"):
+                return self.no_daily()
+            m = re.fullmatch(r"\s*(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm)?\s*", answer, re.I)
             hour = int(m.group(1)) % 12 + 12 * (m.group(3).lower() == "pm") if m and m.group(3) else int(m.group(1)) if m else 99
             if hour < 24 and int(m.group(2) or 0) < 60:
                 at = f"{hour:02d}:{m.group(2) or '00'}"

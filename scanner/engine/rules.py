@@ -106,9 +106,9 @@ def late(j, s):
         return "too old"
     if place_unknown(j) or eligible(j, s)[0]:
         return None
-    wanted = not s.lane or s.lane.search(j["title"])
+    wanted = not s.lane or s.lane.search(j["title"]) or related(j, s)
     if j.get("chosen") and wanted and same_region(j, s):      # an employer they named, a town they didn't
-        return _near(j, "location", 1, f"it is in {j['location']}. Near enough? Then add the town to location_words")
+        return _near(j, "location", 1, f"it is in {j['location']}. Near enough? Then say a larger distance, or add the town to location_words")
     return "location"
 
 

@@ -264,6 +264,12 @@ class Signals(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(signals.years_asked(text), years)
 
+    def test_a_worry_is_seen_however_the_ad_writes_it(self):
+        notes = lambda word, text: signals.concerns(job(desc=text), settings(watch_for=[word]))
+        for word, text in (("nights", "Night shift, 7 pm to 7 am."), ("night", "Overnight work."), ("weekends", "Monday to Saturday."), ("on-call", "You are on call.")):
+            self.assertEqual(notes(word, text), [f"Mentions: {word}."], text)
+        self.assertEqual(notes("weekends", "No weekend work."), [])
+
     def test_notes_never_reject(self):
         s = settings(max_office_days=2, years_experience=4, watch_for=["on-call", ["travel", "travelling"]])
         j = job(desc="Grill Pastry Sauces. 4 days a week in the office. 8+ years of experience. On-call rotation, some travelling.")

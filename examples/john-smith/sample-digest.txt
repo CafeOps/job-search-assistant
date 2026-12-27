@@ -16,7 +16,7 @@ Link: https://northwind-clinics.example.com/jobs/4471
 2. Office Coordinator - Orchardline Distribution
 Where: Chicago, IL
 Posted: 2027-02-06  (source: linkedin)
-Pay: not posted, so ask first
+Pay: none found in the ad, so ask first
 Type: Full-time; level: Associate
 Matches: scheduling, insurance claims, excel, supplies, quickbooks
 Link: https://www.linkedin.com/jobs/view/0000000003/
@@ -24,7 +24,7 @@ Link: https://www.linkedin.com/jobs/view/0000000003/
 3. Office Administrator - Bramble Point Staffing
 Where: Chicago, IL
 Posted: 2027-02-06  (source: linkedin)
-Pay: not posted, so ask first
+Pay: none found in the ad, so ask first
 Type: Contract; level: Associate
 Matches: scheduling, insurance claims, excel, supplies
 Link: https://www.linkedin.com/jobs/view/0000000001/

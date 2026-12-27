@@ -10,7 +10,8 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - It finds a local AI (Ollama, LM Studio, Jan, llama.cpp) by itself and lets it read each job and say why it fits. It never hides a job.
 - The list opens in your browser, with links to click. Every day by itself if you like. A day without news stays quiet, a week without news doesn't,
   so you know that it still runs.
-- **Any AI chat, also a free one:** a menu choice turns one job and what you said about yourself into a question you can paste.
+- **Any AI chat, also a free one:** a menu choice turns one job from the list, or any LinkedIn link, and what you said about yourself into a question
+  you can paste.
 - No favourite employers? Type your town and pick from the ones with that name.
 - Once a week it looks for a newer version of the kit and tells you.
 - Ready settings for twelve kinds of work in `examples/searches`. Skills are optional.
@@ -32,7 +33,8 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - Every town inside your distance counts, not only the ones you listed. On the employers' own sites a town counts once LinkedIn found work there
   within your distance.
 - "Remote" is what the posting says. LinkedIn's own remote filter no longer does anything.
-- "Only remote", weekly pay, and a plain "no" are understood as answers. Skipping "manager" also skips "office manager".
+- Everyday answers work: "nurses", "cleaning jobs", "admin", "cook/chef", "1 hour", "full-time or part-time", "only remote", "550 a week", a plain "no".
+  Skipping "manager" also skips "office manager". A warning about "nights" also sees "night shift" and "overnight".
 - "2 days a week in the office" is no longer read as weekly pay. That turned a $90,000 salary into $4.7 million and hid the job.
 - Pay is read right for part-time hours, `30,000pa`, `59 500 $`, `15,50`, single figures, other currencies, and next to a bonus or a night premium.
 - "Staff" in "staff nurse" is not a level. A posting that says "we are looking for a nurse" counts, whatever its title.

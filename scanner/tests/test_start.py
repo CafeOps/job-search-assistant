@@ -44,6 +44,24 @@ class Answers(unittest.TestCase):
         self.assertEqual(judge("Leeds, England", "On the ward."), "location")
         self.assertEqual([len(start.make_settings({**NURSE, "remote": x})["linkedin"]["searches"]) for x in ("no", "sure", "yes please")], [1, 2, 2])
 
+    def test_what_ordinary_people_type_for_a_job(self):
+        ads = {"nurses": ["Staff Nurse", "Registered Nurses (Ward 4)"], "nursing": ["Staff Nurse", "RN - Med Surg"], "cleaning jobs": ["Cleaner", "Cleaning Operative"],
+               "admin": ["Administrator", "Office Assistant", "Receptionist"], "office work": ["Office Administrator"], "driving": ["HGV Drivers", "Delivery Driver"],
+               "cook/chef": ["Chef de Partie", "Line Cook"], "cook and chef": ["Sous Chef", "Cook"], "truck drivers": ["Lorry Driver"], "waitress": ["Waiting Staff"],
+               "warehouse work": ["Picker Packer"], "childcare": ["Nursery Practitioner"], "IT": ["Service Desk Analyst"], "sales": ["Sales Executive"], "engineering": ["Mechanical Engineer"]}
+        for typed, titles in ads.items():
+            s = Settings(start.make_settings({**NURSE, "titles": typed, "hours": "both", "skip_titles": ""}))
+            for title in titles:
+                self.assertIsNone(rules.rejudge(job(title=title, desc="Join us.", location="Leeds, England"), s), f"{typed}: {title}")
+        self.assertEqual(start.search_words(["Registered Nurse", "nurses", "cleaning jobs"]), ["Registered Nurse", "nurse", "cleaner", "housekeeper"])
+        self.assertEqual(start.title_words(["health and safety officer"])[0], "health and safety officer")       # one job, not two
+
+    def test_distance_and_hours_in_words(self):
+        self.assertEqual([start.in_miles(x) for x in ("1 hour", "half an hour", "45 minutes", "30 km", "25", "", "any distance")], [30, 15, 22, 19, 25, 25, 100])
+        types = lambda hours: start.make_settings({**NURSE, "hours": hours})["exclude_types"][3:]
+        self.assertEqual([types(x) for x in ("full-time or part-time", "full-time", "part time", "both")], [[], ["part-time"], ["full-time"], []])
+        self.assertEqual(start.least_pay("35 thousand"), (35000, 16.83))
+
     def test_no_is_not_a_word_to_look_for(self):
         cfg = start.make_settings({**NURSE, "skip_employers": "nope", "skip_titles": "None", "skills": "n/a", "warn": "No."})
         self.assertEqual([cfg[k] for k in ("exclude_companies", "title_exclude_words", "skills", "watch_for")], [[], [], [], []])
@@ -195,10 +213,37 @@ class Conversation(Case):
         web.add("jobPosting/2", posting("<p>Help on the ward. Phlebotomy is useful.</p>"))
         said, _ = self.talk(web, "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "", "", "4", "yes", "8")
         self.assertIn("What if you ask only 1 of your skills of a job with another title? Then 1 more would have fitted: Ward Helper - Haul", said)
+        self.assertIn("- Ward Helper - Haul (Leeds, England): https://www.linkedin.com/jobs/view/2/", said)      # the next search only looks at new ads
         self.assertEqual(json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))["min_skills_other_titles"], 1)
         report = said[said.index("HOW YOUR JOB SEARCH"):said.index("What if you")]
         for name in ("min_skills", "jobscan.py", "exclude_types", "hourly_floor", "linkedin.pages"):
             self.assertNotIn(name, report)
+
+    def test_a_plain_yes_keeps_the_words(self):
+        for typed in ("yes", "ok", "Enter", "that's fine"):
+            self.setUp()
+            self.talk(self.web(), "registered nurse", typed, "Leeds", "yes", "", "", "", "", "", "", "", "", "", "", "", "8")
+            saved = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["wanted_titles"][:2], ["registered nurse", "nurse"], typed)
+
+    def test_about_txt_follows_the_answers_until_the_user_writes_in_it(self):
+        about, first = self.folder / "about.txt", ("registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "", "", "")
+        self.talk(self.web(), *first, "7", "1", "8 years on a ward", "8")
+        again = lambda pay: self.talk(self.web(), "3", "", "", "", "", "", "", "", pay, "", "", "", "", "", "8")[0]
+        again("20")
+        self.assertIn("Least pay: 20", about.read_text(encoding="utf-8"))
+        self.assertIn("8 years on a ward", about.read_text(encoding="utf-8"))
+        about.write_text("I am a nurse. Only days.", encoding="utf-8")
+        self.assertIn("Check that it still says what you want", again("22"))
+        self.assertEqual(about.read_text(encoding="utf-8"), "I am a nurse. Only days.")
+
+    def test_a_question_about_any_linkedin_job(self):
+        web = self.web().add("jobPosting/4000000009", '<h2 class="top-card-layout__title">Ward Clerk</h2>' + posting("<p>Answer the phone on the ward.</p>"))
+        self.talk(web, "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "", "", "", "7", "https://www.linkedin.com/jobs/view/4000000009/?x=1",
+                  "8 years on a ward", "8")
+        question = (self.folder / "ask-an-ai.txt").read_text(encoding="utf-8")
+        self.assertIn("Ward Clerk", question)
+        self.assertIn("Answer the phone on the ward.", question)
 
     def test_a_question_for_any_ai_chat(self):
         said, _ = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "", "", "7", "1", "8 years on a ward", "8")
@@ -250,6 +295,11 @@ class Conversation(Case):
                 mock.patch.object(start.sys, "platform", "win32"):
             t.daily(cfg)
         self.assertEqual((ran[0][-1], cfg["email"]["open_list"]), ("19:30", True))
+        typed[:] = ["stop"]
+        with mock.patch.object(start.subprocess, "run", lambda command, check: ran.append(command) or mock.Mock(returncode=0)), \
+                mock.patch.object(start.sys, "platform", "win32"):
+            t.daily(cfg)
+        self.assertEqual(ran[-1][-1], "-Uninstall")
         folders = [str(start.HERE), str(self.folder / "mine")]
         with mock.patch.object(start.paths, "is_chosen", lambda: False), mock.patch.object(start.paths, "data_dir", lambda: self.folder), \
                 mock.patch.object(start.paths, "set_data_dir", lambda p: p):

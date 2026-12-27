@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 
 _TABLE = """
+nurse: rn, lpn, rgn
 registered nurse: nurse, rn, staff nurse
 staff nurse: nurse, rn, registered nurse
 licensed practical nurse: lpn, lvn, practical nurse
@@ -37,7 +38,8 @@ cook: chef, line cook, kitchen
 chef: cook, kitchen
 kitchen helper: kitchen, dishwasher
 server: waiter, waitress, wait staff
-waiter: server, waitress, wait staff
+waiter: server, waitress, wait staff, waiting staff
+waitress: server, waiter, wait staff, waiting staff
 bartender: bar staff
 barista: coffee, cafe
 cashier: checkout, store associate, sales associate
@@ -45,7 +47,7 @@ sales associate: store associate, retail associate, sales assistant, shop assist
 shop assistant: sales assistant, store assistant, retail assistant, customer assistant, sales associate
 store manager: shop manager, retail manager, branch manager
 housekeeper: housekeeping, room attendant, cleaner
-cleaner: cleaning, janitor, custodian, housekeeper
+cleaner: cleaning, janitor, custodian, housekeeper, domestic assistant
 custodian: janitor, caretaker, cleaner
 security guard: security officer
 receptionist: reception, front desk
@@ -72,8 +74,60 @@ lawyer: solicitor, attorney, counsel
 hairdresser: hair stylist, stylist, barber
 gardener: landscaper, landscaping, groundskeeper
 farm worker: farm hand, farm labourer, farm laborer
+carer: care assistant, caregiver, healthcare assistant, support worker, personal support worker, care worker
+caregiver: care assistant, carer, healthcare assistant, support worker, personal support worker, care worker
+driver: courier, chauffeur
+labourer: laborer, general labour, general labor
+laborer: labourer, general labor
+caretaker: janitor, custodian, site manager
+teacher: teaching, tutor, instructor
+nanny: babysitter, childminder, au pair
+"""
+# People often name the field and not the job. What to search for then | which titles count.
+_FIELD_TABLE = """
+nursing: nurse | nurse, rn, lpn, rgn, nursing
+care, caring, care work, caregiving: care assistant, support worker | carer, caregiver, care assistant, care worker, healthcare assistant, support worker
+healthcare, health care, medical: healthcare assistant, medical assistant | healthcare, health care, medical assistant, care assistant, nurse, clinic
+cleaning, housekeeping: cleaner, housekeeper | cleaner, cleaning, housekeeper, housekeeping, janitor, custodian, room attendant, domestic assistant
+cooking, kitchen: cook, kitchen helper | cook, chef, kitchen
+hospitality, restaurant, hotel, food service: server, hotel | server, waiter, waitress, waiting staff, bartender, barista, host, hostess, hotel, restaurant, front desk, kitchen
+driving, transport: driver | driver, courier, chauffeur
+delivery: delivery driver | driver, courier, delivery
+warehouse, warehousing, logistics: warehouse worker | warehouse, picker, packer, material handler, forklift, goods in, shipper, receiver, logistics, loader
+factory, production, manufacturing: production worker | production, factory, assembler, assembly, machine operator, manufacturing
+construction, building: construction worker | construction, labourer, laborer, carpenter, builder, site
+labour, labor, general labour, general labor: labourer | labourer, laborer, general labour, general labor
+landscaping, gardening: landscaper | landscaper, landscaping, gardener, gardening, groundskeeper
+retail, shop, store, shop work: sales associate, retail assistant | store, shop, retail, cashier, sales associate, sales assistant, customer assistant
+admin, administration, administrative, office, office work, clerical: administrative assistant, office assistant | administrative, administrator, admin, office, secretary, receptionist, clerk
+reception: receptionist | receptionist, reception, front desk
+customer service, customer support, call centre, call center: customer service representative | customer service, customer support, call centre, call center, contact centre, client service
+teaching, education: teacher | teacher, teaching, tutor, instructor, educator, lecturer
+childcare, child care, daycare: childcare worker, early childhood educator | childcare, child care, daycare, nursery, early childhood, nanny
+security: security guard | security guard, security officer, security
+accounting, bookkeeping, finance, accounts: accounting clerk, bookkeeper | accountant, accounting, bookkeeper, bookkeeping, accounts, payroll, finance
+hr, human resources: human resources | human resources, hr, recruiter, talent acquisition
+it, computers, tech support: it support | it support, help desk, helpdesk, service desk, desktop support, it technician, network, systems administrator
+law, legal: legal assistant | legal, paralegal, law clerk, lawyer
+plumbing: plumber | plumber, plumbing, pipefitter
+welding: welder | welder, welding, fabricator
+electrical: electrician | electrician, electrical
+maintenance, repair, repairs: maintenance technician | maintenance, mechanic, handyman, repair, technician
+beauty, hair, hairdressing, salon: hairdresser | hairdresser, hair stylist, stylist, barber, beautician, esthetician, nail technician
+social work: social worker | social worker, case worker, caseworker, support worker
+farming, agriculture: farm worker | farm, harvest, agricultural, orchard
+engineering: engineer | engineer, engineering
+painting, decorating: painter | painter, painting, decorator
+roofing: roofer | roofer, roofing
+baking, bakery: baker | baker, bakery, pastry
 """
 OTHER_NAMES = {name.strip(): [x.strip() for x in others.split(",")] for name, _, others in (line.partition(":") for line in _TABLE.strip().splitlines())}
+FIELDS = {}
+for _line in _FIELD_TABLE.strip().splitlines():
+    _names, _, _rest = _line.partition(":")
+    for _name in _names.split(","):
+        FIELDS[_name.strip()] = tuple([x.strip() for x in part.split(",")] for part in _rest.split("|"))
+_ENDS_IN_S = {"sales", "logistics", "operations", "communications", "resources", "services", "accounts", "electronics", "arts", "sciences", "bus", "gas"}
 # Words that say little alone. "Data analyst" must not become "data", or the data entry jobs come in.
 VAGUE = {"worker", "assistant", "manager", "officer", "operator", "associate", "specialist", "coordinator", "representative", "staff", "member",
          "helper", "agent", "lead", "supervisor", "technician", "administrator", "analyst", "consultant", "engineer", "aide", "clerk", "attendant"}
@@ -97,15 +151,53 @@ def kin_of(titles):
     return set().union(*(group for group in _KIN if group & mine))
 
 
-def title_words(titles):
+def one_of(job):
+    """'Nurses', 'truck driver jobs' -> 'nurse', 'truck driver'."""
+    job = re.sub(r"\s+(?:jobs?|positions?|roles?|vacanc(?:y|ies))$", "", job.strip().lower())
+    if job.split()[-1:] and job.split()[-1] in _ENDS_IN_S:
+        return job
+    job = re.sub(r"(?<=\w\w)ies$", "y", re.sub(r"(ss|sh|ch|x)es$", r"\1", job))
+    return re.sub(r"(?<=[^\Wsu])s$", "", job)
+
+
+def field(typed):
+    """Somebody who types 'nursing' or 'cleaning jobs' names a field. -> (what to search for, titles that count), or None."""
+    typed = typed.strip().lower()
+    return FIELDS.get(typed) or FIELDS.get(re.sub(r"\s+(?:jobs?|work|positions?|roles?)$", "", typed)) or FIELDS.get(one_of(typed))
+
+
+def jobs_in(answers):
+    """'cook/chef', 'cook or chef', 'cook and chef' -> cook, chef. But a 'health and safety officer' is one job."""
+    known, out = (lambda x: bool(field(x)) or one_of(x) in OTHER_NAMES), []
+    for a in answers:
+        for part in re.split(r"\s+or\s+|\s*/\s*(?=\w{3})", a.strip()):
+            both = re.split(r"\s+(?:and|&)\s+", part)
+            out += both if len(both) > 1 and all(map(known, both)) else [part]
+    return [x for x in out if x.strip()]
+
+
+def search_words(answers):
+    """What to look for on the job sites. A title stays as the user typed it, a field becomes jobs."""
+    out = []
+    for job in jobs_in(answers):
+        out += field(job)[0] if field(job) else [job.strip() if one_of(job) == job.strip().lower() else one_of(job)]
+    return list(dict.fromkeys(out))
+
+
+def title_words(answers):
     """The jobs as typed, plus the names that other employers use for them."""
-    out = [t.lower() for t in titles]
-    for t in out[:]:
-        words = t.split()
-        if t in OTHER_NAMES:
-            out += OTHER_NAMES[t]
-        elif len(words) > 1 and words[-1] not in VAGUE:
-            out.append(words[-1])                                                   # "pediatric nurse" also keeps "Nurse, Children's Ward"
-        elif len(words) > 1 and words[-1] in SIBLINGS:
-            out += [f"{' '.join(words[:-1])} {x}" for x in SIBLINGS]                # "finance assistant" also keeps "Finance Officer"
+    out = []
+    for job in jobs_in(answers):
+        if field(job):
+            out += field(job)[1]
+            continue
+        job = one_of(job)
+        parts = job.split()
+        out.append(job)
+        if job in OTHER_NAMES:
+            out += OTHER_NAMES[job]
+        elif len(parts) > 1 and parts[-1] not in VAGUE:
+            out.append(parts[-1])                                                   # "pediatric nurse" also keeps "Nurse, Children's Ward"
+        elif len(parts) > 1 and parts[-1] in SIBLINGS:
+            out += [f"{' '.join(parts[:-1])} {x}" for x in SIBLINGS]                # "finance assistant" also keeps "Finance Officer"
     return list(dict.fromkeys(out))

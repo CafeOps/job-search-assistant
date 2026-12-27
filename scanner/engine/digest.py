@@ -1,9 +1,10 @@
 """The daily email, as plain text."""
 from __future__ import annotations
 
+from .occupations import roles
 from .rules import related
 
-SHOWN_UNREAD, SHOWN_WAITING, SHOWN_NAMED = 10, 20, 8
+SHOWN_UNREAD, SHOWN_WAITING, SHOWN_NAMED = 10, 20, 15
 
 
 def _pick(n, j, s, today):
@@ -22,7 +23,7 @@ def _pick(n, j, s, today):
     return [f"{n}. {j['title']} - {j['company']}{carried}",
             f"Where: {j['location']}" + (" (remote)" if j.get("remote_search") and "remote" not in j["location"].lower() else ""),
             f"Posted: {j['posted']}{fresh}  (source: {j['source']})",
-            f"Pay: {j.get('pay') or 'not posted, so ask first'}",
+            "Pay: " + (j.get("pay") or (f"the ad says {j['salary_box'][:80]}" if j.get("salary_box") else "none found in the ad, so ask first")),
             "Type: " + "; ".join([j.get("type") or "unknown"] + ([f"level: {j['seniority']}"] if j.get("seniority") not in (None, "", "Not Applicable") else [])),
             *([f"Matches: {', '.join(j['stack_hits'][:8])}"] if j.get("stack_hits") else []),
             *([f"Asks for: {' | '.join(j['asks'])}"] if j.get("asks") else []),
@@ -32,7 +33,7 @@ def _pick(n, j, s, today):
 def _more_at_named(near, s):
     """What else is open at the employers that the user named, the closest to their own titles first."""
     rest = [j for j in near if j.get("chosen") and j["reject"] == "title not on your list" and (j["gap"] <= 1 or related(j, s))] if s.near_misses else []
-    rest.sort(key=lambda j: (not related(j, s), j["gap"], j["age_hours"]))
+    rest.sort(key=lambda j: (not roles(j["title"]) & s.roles, not related(j, s), j["gap"], j["age_hours"]))      # for an office assistant, the assistants first
     return [f"MORE AT THE EMPLOYERS YOU NAMED ({len(rest)}, with another title than yours):", *_some(rest, SHOWN_NAMED), ""] if rest else []
 
 
@@ -109,4 +110,7 @@ def digest(day, batch_id, picks, near, unread, counts, total, report, s, waiting
     if tips:
         lines += ["ONCE A WEEK: WHAT WOULD MAKE THIS LIST BETTER", *(f"- {t}" for t in tips), ""]
     why = ", ".join(f"{n} {reason}" for reason, n in sorted(counts.items(), key=lambda x: -x[1]))
+    places = [f"{name} {row['received']}" for name, row in sorted(report.sources.items(), key=lambda x: -x[1]["received"])]
+    if places:
+        lines.append(f"Looked at: {', '.join(places[:12])}" + (f" and {len(places) - 12} more places." if len(places) > 12 else "."))
     return "\n".join([*lines, f"{total} listings checked; rejected: {why or 'none'}.", f"Batch: {batch_id}"])
