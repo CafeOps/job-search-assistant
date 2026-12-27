@@ -28,7 +28,7 @@ Flag: Mentions: weekends.
 |---|---|---|
 | **No AI** | [answer a few questions](#no-ai) | jobs that fit, every day if you like |
 | **A free AI chat** (ChatGPT, Claude, Gemini) | [the same](#no-ai) | the same, and for any job a ready question to paste in your chat |
-| **A local AI** (Ollama, LM Studio, Jan) | [the same, it finds your AI by itself](#a-local-ai) | the same, and your AI reads each job and says why it fits |
+| **A local AI** (Ollama, LM Studio, Jan) | [paste one line](#a-local-ai) | the same, and your AI reads each job and says why it fits |
 | **Codex** (paid ChatGPT) or **Claude Code** (paid Claude) | [paste one message](#codex-or-claude-code) | all of it: jobs, resume, applications, interview practice |
 | Only want to search LinkedIn | [one file, one command](#only-the-linkedin-search) | a list for you, or for any AI chat |
 
@@ -48,11 +48,35 @@ click. Next time you get a small menu: new jobs, the last list, change an answer
 
 ### A local AI
 
-Start Ollama, LM Studio, Jan or llama.cpp with a model (in LM Studio also switch on its local server). Then do the steps above. The script notices your
-AI and asks whether it may read each job. What it knows about you is in `about.txt`, on your computer.
+Start Ollama, LM Studio, Jan or llama.cpp with a model (in LM Studio also switch on its local server). On Windows, open PowerShell and paste this line:
 
-Want your AI to search LinkedIn by itself? Apps with MCP support can use the search as a tool: `py scanner/linkedin_jobs.py --mcp-config` prints what
-to paste into the app's MCP settings.
+```powershell
+irm https://github.com/CafeOps/job-search-assistant/archive/main.zip -OutFile jobs.zip; Expand-Archive jobs.zip . -Force; .\job-search-assistant-main\start.bat
+```
+
+It asks a few questions, finds your AI by itself, and your AI reads each job and says why it fits. It needs Python and tells you when that is missing.
+What it knows about you is in `about.txt`, on your computer. On a Mac or Linux: the [steps above](#no-ai).
+
+**Can your AI run commands?** Then it can do the whole search. Paste this into it:
+
+```text
+Help me find a job with this free tool: https://github.com/CafeOps/job-search-assistant
+
+First ask me which jobs I want, which city, and what experience I have. Then run these with my answers filled in
+(on a Mac or Linux: curl -O and python3):
+
+irm https://raw.githubusercontent.com/CafeOps/job-search-assistant/main/scanner/linkedin_jobs.py -OutFile linkedin_jobs.py
+py linkedin_jobs.py "office administrator" --location "Chicago, Illinois, United States" --hours 336
+
+Pick the 5 titles that fit me best and open them (takes a minute):
+
+py linkedin_jobs.py --job LINK1 --job LINK2 --job LINK3 --job LINK4 --job LINK5
+
+Then show me those 5, best first: title, company, pay, why it fits, what I'm missing, link. Only use what the script
+printed. Don't open LinkedIn yourself, it blocks AI tools.
+```
+
+Apps with MCP support can use the search as a tool instead: `py scanner/linkedin_jobs.py --mcp-config` prints what to paste into the app's MCP settings.
 
 Want the whole assistant (resume, applications) without a paid plan? `ollama launch claude` or `ollama launch codex` starts one on your own model. This is
 experimental: it takes a big model, and small ones skip steps.
