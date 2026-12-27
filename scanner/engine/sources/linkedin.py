@@ -7,6 +7,7 @@ from ..jobs import absorb, make_job
 from .base import Source
 
 SEARCH_SHARE = 0.5      # at most half of the scan's time goes to searching, so there is time left to read
+NEWEST = 48             # hours
 
 
 def job_from(card, found_by, remote=False, in_range=False, chosen=False):
@@ -50,6 +51,10 @@ class LinkedInSource(Source):
                 near = not args["remote"] and bool(args["distance"] or "," in args["location"])
                 ctx.progress(f"LinkedIn search {n} of {len(plan)}: {tag} ({len(jobs)} listings so far)")
                 r = li.search(hours=ctx.hours, **args)
+                if r["more"] and r["status"] == 200 and ctx.hours > 2 * NEWEST:
+                    # LinkedIn shows the 60 it likes best out of two weeks. The newest may not be among them, and those have the fewest applicants.
+                    have = {c["id"] for c in r["jobs"]}
+                    r["jobs"] += [c for c in li.search(hours=NEWEST, **args)["jobs"] if c["id"] not in have]
                 fresh = [c for c in r["jobs"] if c["id"] not in jobs]
                 for c in r["jobs"]:         # every search that found a job gets the credit, not only the first
                     j = job_from(c, tag, r["remote"], near, bool(args.get("companies")))

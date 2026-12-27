@@ -27,7 +27,8 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - **LinkedIn by employer** (`linkedin.employers`), and from LinkedIn's own alert emails (`job_alerts`), read only, if you turn it on.
 - LinkedIn gives 60 jobs per request instead of 10. It is read every 5 seconds, with longer waits when it refuses. In our test 47 of 48 pages opened
   that way.
-- The first scan looks two weeks back, a new employer a month. After that, each source continues from its own last good day.
+- The first scan looks two weeks back, a new employer a month. LinkedIn shows the 60 jobs it likes best, so the first scan also asks for the newest
+  ones. After that, each source continues from its own last good day.
 
 ### Stops losing good jobs
 - Every town inside your distance counts, not only the ones you listed. On the employers' own sites a town counts once LinkedIn found work there

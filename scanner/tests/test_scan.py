@@ -393,6 +393,16 @@ class Digest(Case):
         run(NOW + dt.timedelta(days=3), keywords=["nurse"])
         self.assertLessEqual(self.last.hours, 48)
 
+    def test_the_first_look_also_asks_for_the_newest(self):
+        two_weeks, two_days = f"f_TPR=r{14 * 24 * 3600}", f"f_TPR=r{48 * 3600}"
+        web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("jobPosting/", posting()).add("seeMoreJobPostings", "")
+        web.add(two_weeks, "".join(card(n, f"Line Cook {n}", day="2027-02-01") for n in range(1, 61))).add(two_days, card(99, "Line Cook Today", day="2027-02-10"))
+        run = lambda days: self.scan(web=web, now=NOW + dt.timedelta(days=days), linkedin={"searches": [{"location": "Chicago"}]}, max_detail_fetches=3)[0]
+        self.assertIn("Line Cook Today", run(0))        # not among the 60 that LinkedIn likes best
+        asked = len(web.asked)
+        run(1)
+        self.assertFalse([u for u in web.asked[asked:] if two_weeks in u])         # after that the last two days are enough
+
     def test_a_changed_search_that_fails_is_caught_up_later(self):
         web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("seeMoreJobPostings", "")
         web.add("/jobs/search?", card(1) + card(2, "Grill Cook") + card(3, "Prep Cook")).add("jobPosting/", posting())
