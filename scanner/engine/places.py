@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from linkedin_jobs import says_remote
+
 REMOTE_RE = re.compile(r"remote|work from home|\bwfh\b|anywhere|telecommut", re.I)
 WORLDWIDE_RE = re.compile(r"worldwide|global(?:ly)?|anywhere in the world", re.I)
 US_STATES = ("alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|"
@@ -21,7 +23,7 @@ COUNTRIES = {
                r"newfoundland|prince edward island", r"(?:(?<=,)|(?<=, ))(?:ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)"),
     "united kingdom": (r"united kingdom|england|scotland|wales|northern ireland|great britain", r"UK|U\.K\."),
     "ireland": (r"(?<!northern )ireland", ""), "india": (r"india", ""), "germany": (r"germany|deutschland", ""),
-    "france": (r"france", ""), "australia": (r"australia", ""), "netherlands": (r"netherlands|holland", ""),
+    "france": (r"france", ""), "australia": (r"australia|new south wales|queensland|tasmania", r"(?:(?<=,)|(?<=, )|(?<=\()|(?<=/))(?:NSW|VIC|QLD|TAS|ACT)"), "netherlands": (r"netherlands|holland", ""),
     "spain": (r"spain|espa\u00f1a", ""), "mexico": (r"(?<!new )mexico|m\u00e9xico", ""), "brazil": (r"brazil|brasil", ""),
     "poland": (r"poland|polska", ""), "singapore": (r"singapore", ""), "philippines": (r"philippines", ""),
     "japan": (r"japan", ""), "israel": (r"israel", ""), "new zealand": (r"new zealand", ""),
@@ -72,6 +74,34 @@ def countries_in(s):
     return found
 
 
+_ABBR = ("alabama AL alaska AK arizona AZ arkansas AR california CA colorado CO connecticut CT delaware DE florida FL georgia GA hawaii HI idaho ID "
+         "illinois IL indiana IN iowa IA kansas KS kentucky KY louisiana LA maine ME maryland MD massachusetts MA michigan MI minnesota MN mississippi MS "
+         "missouri MO montana MT nebraska NE nevada NV new-hampshire NH new-jersey NJ new-mexico NM new-york NY north-carolina NC north-dakota ND ohio OH "
+         "oklahoma OK oregon OR pennsylvania PA rhode-island RI south-carolina SC south-dakota SD tennessee TN texas TX utah UT vermont VT virginia VA "
+         "washington WA west-virginia WV wisconsin WI wyoming WY alberta AB british-columbia BC manitoba MB new-brunswick NB newfoundland-and-labrador NL "
+         "nova-scotia NS ontario ON prince-edward-island PE quebec QC saskatchewan SK").split()
+REGION_CODE = {name.replace("-", " "): code for name, code in zip(_ABBR[::2], _ABBR[1::2])}
+
+
+def same_region(j, s):
+    """Is the job in the state, province or county of one of the user's searches? 'Chicago, Illinois, United States' and 'Evanston, IL'."""
+    where = location_text(j)
+    for search in s.searches():
+        parts = [p.strip() for p in search["location"].split(",")]
+        if len(parts) >= 3 and not search["remote"]:
+            code = REGION_CODE.get(parts[1].lower(), "")
+            if re.search(rf"(?<!\w){re.escape(parts[1])}(?!\w)", where, re.I) or (code and re.search(rf",\s*{code}\b", where)):
+                return True
+    return False
+
+
+def town_of(location):
+    """'Leeds, England' -> 'Leeds'. LinkedIn also has areas: 'Greater Toronto Area, Canada', 'New York City Metropolitan Area'."""
+    first = location.split(",")[0].strip()
+    bare = re.sub(r"^Greater\s+|\s+(?:City )?(?:Metropolitan|Metro) Area$|\s+Area$|\s+Metroplex$", "", first, flags=re.I).strip()
+    return bare or first
+
+
 def country_from_hint(hint):
     """A country field from a job site ('CA', 'Canada') -> set of country names."""
     hint = str(hint or "").strip()
@@ -98,9 +128,11 @@ def eligible(j, s):
     if s.places and s.places.search(where) and not abroad:
         return True, None
     if j.get("in_range") and not s.strict_places and not abroad:
-        searched = s.places and j.get("source") in ("linkedin", "nhs-jobs")     # else it is an employer that the user picked by hand
+        searched = s.places_listed and j.get("source") in ("linkedin", "nhs-jobs")     # else it is an employer that the user picked by hand
         return True, "inside your search distance, but the town is not in your list" if searched else None
     remote = s.allow_remote and (j.get("remote_search") or REMOTE_RE.search(where) or REMOTE_RE.search(j.get("title", "")))
+    if j.get("desc") and not remote and says_remote(j.get("title", ""), j.get("location", ""), j["desc"]) is False:
+        return False, None                              # listed for a whole country, but the text says on-site or hybrid
     if not remote and s.allow_remote and s.remote_country and (j.get("location") or "").strip().lower() == s.remote_country:
         return True, "listed for the whole country, so probably remote: check the posting"
     if not remote and s.allow_remote and j.get("maybe_remote") and not j.get("desc"):

@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from .jobs import norm_company, norm_title
+from .places import town_of
 
 # Every setting the scanner knows. A key that isn't here is probably a typing mistake.
 KNOWN = {
@@ -32,6 +33,8 @@ _EXAMPLE = re.compile(r"\bexample ?co\b|you@example\.com|current employer inc|ex
 _COUNTRY = {"usa": "united states", "us": "united states", "u.s.": "united states", "uk": "united kingdom",
             "united states of america": "united states", "great britain": "united kingdom"}
 _BLOCKED_BY_DEFAULT = ["director", "executive"]
+_AGENCIES = ["staffing", "recruitment", "recruiting", "recruiters", "employment agency", "robert half", "randstad", "adecco", "manpower", "kelly", "hays",
+             "reed", "aerotek", "teksystems", "kforce", "quantum management"]
 _TYPES_BY_DEFAULT = ["internship", "intern", "seasonal", "volunteer"]
 _YES, _NO = {"true", "yes", "on", "1"}, {"false", "no", "off", "0", ""}
 
@@ -50,7 +53,9 @@ def words(terms):
     """One pattern for a list of words or phrases that must not touch other letters. Works for c++, c# and .net.
     'sql' does not match NoSQL. 'excel' does not match excellent."""
     terms = sorted({str(t).strip() for t in (terms or []) if t and str(t).strip()}, key=len, reverse=True)
-    return re.compile(r"(?<!\w)(?:" + "|".join(re.escape(t) for t in terms) + r")(?!\w)", re.I) if terms else None
+    # Japanese, Chinese and Thai put no spaces between words, so there a term may touch other letters.
+    whole = lambda t: re.escape(t) if re.match(r"[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff]", t) else r"(?<!\w)" + re.escape(t) + r"(?!\w)"
+    return re.compile("|".join(map(whole, terms)), re.I) if terms else None
 
 
 def groups(terms):
@@ -94,6 +99,7 @@ class Settings:
                                  if any(rx and rx.search(str(t)) for rx in (self.title_seniority, self.title_words))])
         wants_directors = "title_exclude_seniority" in cfg and not (
             self.title_seniority and self.title_seniority.search("director"))
+        wants_directors = wants_directors or bool(re.search(r"\b(?:director|vp|vice president|chief|head of|executive)\b", " ".join(map(str, self.keywords)), re.I))
         levels = self._list("exclude_levels") if "exclude_levels" in cfg else [] if wants_directors else _BLOCKED_BY_DEFAULT
         self.exclude_levels = {str(x).lower() for x in levels}
         # Internships and seasonal work are left out, unless the user searches for them.
@@ -109,7 +115,8 @@ class Settings:
         self.years_experience = self._number("years_experience", None)
 
         # Without location_words, the towns that are searched are the towns that count.
-        self.places = words(self._list("location_words") or [x["location"].split(",")[0] for x in self._searches if not x["remote"]])
+        self.places_listed = bool(self._list("location_words"))
+        self.places = words(self._list("location_words") or [town_of(x["location"]) for x in self._searches if not x["remote"]])
         self.strict_places = self._flag("strict_places", False)
         self.local_ai = self._dict("local_ai")
         self.local_ai_on = self._flag("enabled", False, self.local_ai, "local_ai.enabled")
@@ -131,7 +138,7 @@ class Settings:
         self.exclude_companies = words(self._list("exclude_companies"))
         self.include_companies = words(self._list("include_companies"))
         self.flag_companies = words(self._list("flag_companies"))
-        self.agencies = words(self._list("agency_words"))
+        self.agencies = words(self._list("agency_words") if "agency_words" in cfg else _AGENCIES)
         self.applied = []
         for line in self._list("exclude_postings"):
             parts = [p.strip() for p in str(line).split("|")]

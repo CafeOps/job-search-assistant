@@ -4,6 +4,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 
+from linkedin_jobs import says_remote
+
 from . import insights, network, opinion, rules
 from .digest import digest
 from .jobs import UTC, absorb, job_key, merge_duplicates, parse_when, resolve_dates, text_mark, title_key
@@ -75,7 +77,7 @@ def reading_order(jobs, s, waited):
 
     def turns(group):
         rows = {}
-        for j in sorted(group, key=lambda j: (unproven(j), j["age_hours"])):
+        for j in sorted(group, key=lambda j: (not j.get("chosen"), unproven(j), j["age_hours"])):
             rows.setdefault((j["source"], j["id"] in waited), []).append(j)
         rows = list(rows.values())
         return [r[i] for i in range(max(map(len, rows), default=0)) for r in rows if i < len(r)]
@@ -126,7 +128,7 @@ class Scan:
             if j is None:
                 jobs.append({**old, "desc": "", "flags": [], "uncertain": None, "reject": None, "look_back": 24 * 90})
             else:
-                j.update({k: old[k] for k in ("tries", "waiting_since") if k in old})
+                j.update({k: old[k] for k in ("tries", "waiting_since") if k in old}, look_back=24 * 90)
         return jobs
 
     def filter_listings(self, jobs, queued):
@@ -138,13 +140,22 @@ class Scan:
                 self.reject(j, why)
             else:
                 left.append(j)
-        left, twins = merge_duplicates(left, rank)
+        firstseen, known, mark = load(self.store.firstseen_file, {}), load(self.store.read_file, {}), self.s.fingerprint()
+        recent = []
+        for j in left:              # age first: an old opening must not swallow a new one with the same title
+            resolve_dates(j, self.now, firstseen)
+            if rules.too_old(j, self.s):
+                self.reject(j, "too old")
+            else:
+                recent.append(j)
+        left, twins = merge_duplicates(recent, rank)
         for j in twins:
             self.reject(j, "found twice")
-        firstseen, known, mark = load(self.store.firstseen_file, {}), load(self.store.read_file, {}), self.s.fingerprint()
         out = []
         for j in left:
-            resolve_dates(j, self.now, firstseen)
+            resolve_dates(j, self.now, firstseen)       # a twin may have brought the date
+            if j["desc"] and not j.get("remote_search") and says_remote(j["title"], j["location"], j["desc"]):
+                j["remote_search"] = True       # the place is often only the head office
             before = known.get(j["id"]) or {}
             why = rules.late(j, self.s) or ("read before" if before.get("settings") == mark else None)
             if why:
@@ -177,7 +188,7 @@ class Scan:
                             j["uncertain"] = "the full posting could not be opened"
                 j["mark"] = text_mark(j["desc"])
                 why = rules.judge(j, self.s)
-                if why is None and j["mark"]:       # one site lists the same posting under several numbers
+                if why is None and j["mark"] and j["source"] == "linkedin":      # the same posting under several numbers
                     why = "found twice" if (job_key(j), j["mark"]) in shown else None
                     shown.add((job_key(j), j["mark"]))
             except Exception as e:      # a posting that breaks a rule is shown, never lost, and never stops the scan
@@ -207,10 +218,11 @@ class Scan:
         return sorted(picks, key=self.appeal)
 
     def appeal(self, j):
-        """What goes first in the digest: what the user's own AI likes, nothing against it, someone the user knows, a title from
-        their list, the most matching skills, the newest."""
-        return (opinion.RANK.get((j.get("fit") or {}).get("fit"), 1), len(j.get("concerns", [])), not network.note(j, self.people),
-                bool(self.s.lane and not self.s.lane.search(j["title"])), -len(j.get("stack_hits", [])), j["age_hours"])
+        """What goes first in the digest: what the user's own AI likes, an employer they named, nothing against it, someone they know,
+        a title from their list, a permanent job, their own town, the most matching skills, the newest."""
+        return (opinion.rank(j), not j.get("chosen"), len(j.get("concerns", [])), not network.note(j, self.people),
+                bool(self.s.lane and not self.s.lane.search(j["title"])), bool(j.get("temporary")),
+                bool(self.s.places and not self.s.places.search(j["location"])), -len(j.get("stack_hits", [])), j["age_hours"])
 
     def queue_left(self):
         """Picks that were not emailed yet, judged again: the settings may have changed. -> (outbox, jobs still good)."""

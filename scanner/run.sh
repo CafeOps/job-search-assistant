@@ -80,7 +80,7 @@ if os.path.exists(sys.argv[1]):
     except ValueError:
         pass
 for k, d in (("mode", ""), ("to", ""), ("subject_prefix", "Job picks"),
-             ("claude_tool", "mcp__claude_ai_Gmail__send_message"), ("ai_model", "")):
+             ("claude_tool", "mcp__claude_ai_Gmail__send_message"), ("ai_model", ""), ("open_list", "")):
     print(e.get(k) or d)
 EOF
 )"
@@ -91,6 +91,15 @@ TOOL="$(printf '%s\n' "$CFG_VALUES" | sed -n 4p)"
 MODEL="$(printf '%s\n' "$CFG_VALUES" | sed -n 5p)"
 [ -n "$MAIL" ] || MAIL="${CFG_MODE:-smtp}"
 case "$MAIL" in smtp|claude|codex|none) ;; *) fail "unknown mail mode '$MAIL' (use smtp, claude, codex or none)" ;; esac
+OPEN_LIST="$(printf '%s\n' "$CFG_VALUES" | sed -n 6p)"
+OPENER="$(command -v open || true)"
+[ -z "$OPENER" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && OPENER="$(command -v xdg-open || true)"     # cron on Linux has no screen
+if [ "$MAIL" = "none" ] && [ "$OPEN_LIST" = "True" ] && [ -n "$OPENER" ]; then     # set by scanner/start.py: the list opens on the screen
+  "$OPENER" "$DIGEST" >/dev/null 2>&1
+  "$PY" "$ROOT/scanner/jobscan.py" --mark-sent "$BATCH" >>"$LOG" 2>&1
+  log "opened $DIGEST on the screen"
+  exit 0
+fi
 # Digest-only mode: stop here. Nothing is emailed and nothing is acknowledged, so the picks stay queued.
 if [ "$MAIL" = "none" ]; then
   log "digest only: batch $BATCH written to $DIGEST; not acknowledged. After reading it, run: jobscan.py --mark-read-latest"

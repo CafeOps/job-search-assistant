@@ -87,6 +87,12 @@ if (-not $mode -and $cfg -and $cfg.email -and $cfg.email.mode) { $mode = "$($cfg
 if (-not $mode) { $mode = 'smtp' }
 if (@('smtp', 'claude', 'codex', 'none') -notcontains $mode) { Fail "unknown mail mode '$mode' (use smtp, claude, codex or none)" }
 # Digest-only mode: stop here. Nothing is emailed and nothing is acknowledged, so the picks stay queued.
+if ($mode -eq 'none' -and $cfg -and $cfg.email.open_list -eq $true) {     # set by scanner\start.py: the list opens on the screen
+  Start-Process -FilePath $digest
+  & $py @pyArgs $scan --mark-sent $batch 2>&1 | Out-File -FilePath $log -Append -Encoding utf8
+  Log "opened $digest on the screen"
+  exit 0
+}
 if ($mode -eq 'none') {
   Log "digest only: batch $batch written to $digest; not acknowledged. After reading it, run: jobscan.py --mark-read-latest"
   Write-Output "DIGEST $digest"

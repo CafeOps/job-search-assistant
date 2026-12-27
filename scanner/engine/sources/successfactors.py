@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import re
 
 from ..jobs import make_job, text
@@ -24,5 +25,5 @@ class SuccessFactors(Board):
             place = re.sub(r"(?:,\s*(?:n/a|m|t|\d[\w -]*))+$", "", get("location"))
             title = re.sub(r"\s*\([^()]*,[^()]*\)\s*$", "", get("title"))      # "Clerk (Toronto, ON, CA, n/a)"
             return make_job(self.name, host, get("id") or get("guid"), title, entry.get("company") or get("employer") or host, place, "",
-                            get("link"), p.findtext("description"))
+                            get("link"), html.unescape(p.findtext("description") or ""))
         return collect(ctx, entry.get("company") or host, fetch_xml(ctx, f"https://{host}/sitemal.xml").iter("item"), make)

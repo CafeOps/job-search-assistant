@@ -2,7 +2,7 @@ import datetime as dt
 import json
 import unittest
 
-from helpers import BASE, NOW, Case, Web, card, job, posting, settings
+from helpers import NOW, Case, Web, card, job, posting, settings
 
 from engine import network
 from engine import scan as scan_module
@@ -192,6 +192,10 @@ class Reading(Case):
         self.assertIn("Where: Denver, CO (remote)", body)
         self.assertEqual(body.count("Link: "), 1)
 
+    def test_remote_in_the_text_of_an_employers_own_posting(self):
+        body, _, _ = self.scan([job(location="San Francisco, CA", desc="SQL Python Tableau. This position is 100% remote anywhere in the United States.")])
+        self.assertEqual(body.count("Link: "), 1)
+
     def test_the_right_place_is_opened_before_maybe_remote(self):
         jobs = [linkedin_job(1, title="Data Analyst A", location="Denver, CO", maybe_remote=True), linkedin_job(2, title="Data Analyst B")]
         self.scan(jobs, max_detail_fetches=1)
@@ -292,6 +296,16 @@ class Digest(Case):
         self.assertIsNone(w({"title not on your list": 15, "location": 15}, 30, 0))
         self.assertIn("not the filters", w({"title not on your list": 24, "location": 6}, 30, 0))
         self.assertIn("The setting title_exclude_seniority is probably too strict", w({"title too senior": 24, "location": 6}, 30, 0, wanted=20))
+
+    def test_an_employer_the_user_named_comes_before_everything(self):
+        body, _, _ = self.scan([fresh(1, desc="SQL Python Tableau Excel C++"), fresh(2, company="Dream Co", chosen=True)], watch_for=["tableau"])
+        self.assertLess(body.index("Dream Co"), body.index("Team 1"))
+
+    def test_a_permanent_job_in_town_comes_first(self):
+        body, _, _ = self.scan([fresh(1, type="Temporary", desc="SQL Python Tableau Excel C++. 12 month contract."), fresh(2, location="Remote, United States"), fresh(3)],
+                               max_picks=5)
+        self.assertLess(body.index("Team 3"), body.index("Team 2"))
+        self.assertLess(body.index("Team 2"), body.index("Team 1"))
 
     def test_concerns_come_after_clean_picks(self):
         body, _, _ = self.scan([fresh(1, desc="SQL Python Tableau Excel. On-call."), fresh(2)], watch_for=["on-call"])

@@ -99,7 +99,7 @@ Recruiters see the file name, so never "resume_final_v3".
 ```
 <data>/resume/resume.md                source text (the AI edits this, then builds)
 <data>/resume/live/                    ONLY the current .docx and .pdf. Never upload from anywhere else
-<data>/resume/draft/                   a build that did not pass the checks, or has no PDF yet
+<data>/resume/draft/                   the last build. It becomes live when the user approves it
 <data>/resume/history/NN_YYYY-MM-DD/   every replaced version, with a line in history/README.md
 <data>/resume/preview/page-N.png       the page images from the last build
 <data>/source/harvest/                 old resumes found on the computer (docs/02)
@@ -118,7 +118,7 @@ Write `<data>/resume/resume.md` in the format of `examples/john-smith/resume.md`
 2. **Draft once**, all sections, against Rules 0 to 7. Cut any line you yourself think is risky. Read it as
    the user would say it: if it sounds like an AI resume, rewrite it.
 3. **Build:** `<python> tools/build_resume.py <data>/resume/resume.md`. It tries five layouts, keeps the fullest one that fits the page
-   limit, runs the QUALITY GATE and renders the page images. A build with a FAIL lands in `draft/` and the live resume stays as it was: fix it in
+   limit, puts the result in `draft/`, runs the QUALITY GATE and renders the page images. The live resume stays as it was. Fix every FAIL in
    resume.md and build again. LOOK lines are for you to judge. A page that isn't full asks for more true content from STORIES. If there is none, a
    short honest page is fine: never pad it. Paper is US Letter unless RESUME-RULES.md says `Paper: A4`.
 4. **Look at it.** Open every `preview/page-N.png` with your image viewer (Claude Code: read the PNG file.
@@ -130,7 +130,8 @@ Write `<data>/resume/resume.md` in the format of `examples/john-smith/resume.md`
    If your tool can't start a fresh reviewer, skip this step and say so.
 6. **Show the user** the page image. Apply their corrections without re-arguing, then build again (the gate
    reruns).
-7. **Record** in PROGRESS.md: `resume: approved YYYY-MM-DD (gate: automatic PASS, visual PASS, user approved): <paths>`.
+7. **Publish** what the user approved: `<python> tools/build_resume.py <data>/resume/resume.md --publish`. The version before goes to `history/`.
+8. **Record** in PROGRESS.md: `resume: approved YYYY-MM-DD (gate: automatic PASS, visual PASS, user approved): <paths>`.
 
 No Word and no LibreOffice? The Word file is in `draft/`. The user opens it in Word, Google Docs or Pages and saves it as a PDF with the same name next to
 it. Render or screenshot that, do step 4 on it, and when the user approves: `<python> tools/build_resume.py <data>/resume/resume.md --publish`.

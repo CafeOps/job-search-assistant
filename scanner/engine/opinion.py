@@ -9,6 +9,14 @@ from pathlib import Path
 from rate_jobs import LocalModel, NoAnswer, rate_one
 
 RANK = {"yes": 0, "maybe": 1, "no": 2}
+
+
+def rank(j):
+    """A yes only moves a job up when the words it quotes are really in the posting."""
+    fit = j.get("fit") or {}
+    return RANK.get(fit.get("fit"), 1) if fit.get("checked") or fit.get("fit") != "yes" else 1
+
+
 MOST, MINUTES = 25, 8
 
 

@@ -31,7 +31,7 @@ def absorb(j, twin):
     """The same job turned up twice in one scan: keep what each search knew about it. The order must not matter."""
     names = [x for x in str(j.get("found_by") or "").split(" + ") if x]
     j["found_by"] = " + ".join(names + [x for x in str(twin.get("found_by") or "").split(" + ") if x and x not in names])
-    for proof in ("remote_search", "maybe_remote", "in_range"):
+    for proof in ("remote_search", "maybe_remote", "in_range", "chosen"):
         j[proof] = bool(j.get(proof) or twin.get(proof))
     j["look_back"] = max(j.get("look_back") or 0, twin.get("look_back") or 0)
 
@@ -145,8 +145,8 @@ def old_key(j):
 
 
 def text_mark(desc):
-    """A short mark for a posting's text. A repost keeps its text, another opening has its own."""
-    letters = re.sub(r"[\W\d_]+", "", (desc or "").lower())
+    """A short mark for a posting's text. A repost keeps its text, another opening has its own, if only another ward number."""
+    letters = re.sub(r"[\W_]+", "", (desc or "").lower())
     return hashlib.sha1(letters[:2000].encode()).hexdigest()[:10] if len(letters) > 100 else ""
 
 
@@ -162,7 +162,9 @@ def merge_duplicates(cands, rank):
         group.sort(key=lambda j: (rank(j["source"]), not j.get("desc")))
         mine = []
         for j in group:
-            twin = next((k for k in mine if k["source"] != j["source"] and same_place(k, j)), None)
+            # A long title is a name of its own, whatever two sites call the place.
+            named = len(norm_title(j["title"]).split()) >= 5
+            twin = next((k for k in mine if k["source"] != j["source"] and (named or same_place(k, j))), None)
             if twin is None:
                 mine.append(j)
                 continue

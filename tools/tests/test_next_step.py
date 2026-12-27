@@ -46,6 +46,16 @@ class NextStep(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertIn("a new user", next_step.describe(d))
 
+    def test_someone_who_started_without_an_ai(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "scanner-config.json").write_text("{}", encoding="utf-8")
+            self.assertIn("already finds jobs", next_step.describe(d))
+
+    def test_the_five_questions_are_not_the_whole_interview(self):
+        done = "- setup: done\n- harvest: skipped (quick start)\n- intake: quick start (five questions)\n- rules: deferred\n- resume: no prior resume\n- scan: {}\n- email: not wanted\n"
+        self.assertIn("daily scan", next_step.next_step(done.format("config drafted"))[0])
+        self.assertIn("rest of the interview", next_step.next_step(done.format("tested 2027-02-01"))[0])
+
     def test_the_example_is_finished(self):
         self.assertIn("nothing is pending", next_step.describe(ROOT / "examples" / "john-smith"))
 

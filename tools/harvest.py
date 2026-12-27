@@ -377,7 +377,7 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
                 reason = evidence_kind(f)
             elif NAME_HINT.search(f.stem):
                 reason = "name"
-            elif PRIVATE_NAME.search(f.stem) or evidence_kind(f):
+            elif PRIVATE_NAME.search(re.sub(r"[\W_]+", " ", f.stem)) or evidence_kind(f):       # "2025_Tax_Return" too
                 continue            # the name says it is something private, so it is not opened to find out
             elif f.suffix.lower() in CONTENT_EXTS and not is_bundle:
                 text = read_content(f)

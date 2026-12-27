@@ -1,4 +1,3 @@
-import json
 import unittest
 
 from helpers import Case
@@ -59,7 +58,6 @@ class Rating(Case):
         checked = lambda quote, text: rate_jobs.read_answer(f"FIT: yes\nWHY: x\nQUOTE: {quote}", text)["checked"]
         self.assertFalse(checked("C++", "Skills: C#"))
         self.assertTrue(checked("\u201cday-shifts, only\u201d", "Day shifts only."))
-        reply = [YES]
         class Model:
             def answer(self_, question):
                 self_.saw = question
@@ -78,6 +76,20 @@ class Rating(Case):
         r = rate_jobs.read_answer("FIT: yes\nWHY: Pays well.\nQUOTE: salary of $200,000", JOBS[0]["description"])
         self.assertEqual((r["fit"], r["checked"]), ("yes", False))
         self.assertEqual(rate_jobs.read_answer("I would love to help you!", "x")["fit"], "?")
+
+    def test_the_model_that_is_open_is_used(self):
+        def app(url, data=None, timeout=0):
+            names = {"/api/tags": ["huge", "small", "gpt:cloud"], "/api/ps": ["small"]}
+            for path, models in names.items():
+                if url.endswith(path):
+                    return {"models": [{"name": n} for n in models]}
+            raise rate_jobs.NoAnswer(url)
+        self.assertEqual(rate_jobs.LocalModel(ask=app).model, "small")
+
+    def test_a_quote_in_two_pieces(self):
+        text = "Minimum of 2 years experience in a kitchen. A food safety certificate is needed."
+        self.assertTrue(rate_jobs.read_answer("FIT: yes\nWHY: x\nQUOTE: 2 years experience ... food safety certificate", text)["checked"])
+        self.assertFalse(rate_jobs.read_answer("FIT: yes\nWHY: x\nQUOTE: 2 years experience ... free lunch", text)["checked"])
 
     def test_no_app_running(self):
         def nobody(url, data=None, timeout=0):

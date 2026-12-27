@@ -39,7 +39,7 @@ Flag: Mentions: weekends.
 3. **Windows:** double-click `start.bat`. If Windows warns you: More info, Run anyway.
    **Mac and Linux:** open Terminal, type `python3 ` with a space after it, drag the file `start.py` from the `scanner` folder into the window, press Enter.
 
-It asks what you do, where, and what you'd never take. The first list comes about four minutes later. Next time you get a small menu: new jobs, the
+It asks what you do, where, and what you'd never take. The first list comes about five minutes later. Next time you get a small menu: new jobs, the
 last list, change an answer, how is my search doing, look every day by itself.
 
 ### A local AI
@@ -80,14 +80,14 @@ says is really in the posting.
 
 - **LinkedIn**, without your account, and LinkedIn's own alert emails if you want
 - **Official job services:** Job Bank (Canada), NHS Jobs and Teaching Vacancies (England)
-- **Employers' own sites:** type a name like "Cleveland Clinic", "Appleton Area School District" or "Home Depot", and it looks up the site in an open list
-  of 210,000 employers. It reads 17 job systems, the ones that hospitals, cities, school districts, hotels, shops and offices use, and RSS feeds
+- **Employers' own sites:** type a name like "Cleveland Clinic", "Appleton Area School District" or "Home Depot". It looks them up in an open list of
+  210,000 employers and can read the job sites of 80,000 of them: hospitals, cities, school districts, hotels, shops, offices. An RSS feed works too
 
 ## What it does
 
 - **Says why:** what each job pays and asks for, what to check first, and which jobs just missed because of one setting
 - **Learns:** say "1 yes, 2 no, too junior". A log shows which searches work, and you can try a change on last month's jobs before you make it
-- **Emails you the list** every morning, if you want
+- **Every day by itself, if you want:** new jobs open on your screen, or come by email
 - **With Codex or Claude Code also:** rebuilds your resume from an interview with only true claims, says APPLY or SKIP on any posting, fills in applications
   (you approve every submit), and keeps track of what's due and who you know at a company
 
@@ -99,7 +99,7 @@ Ready-made settings for twelve kinds of work, from nurse and electrician to ware
 - Your answers and lists stay in a folder you choose. Downloading the kit again never touches it. More in [SECURITY.md](SECURITY.md).
 - It reads LinkedIn slowly on purpose: in a hurry you get fewer jobs, not more.
 - The daily scan runs on your computer, so only while it's on. After days off it looks back further by itself.
-- The daily email needs an address that can make an "app password", like Gmail, Yahoo or iCloud. Without one, the list waits for you in a file.
+- The email needs an address that can make an "app password", like Gmail, Yahoo or iCloud. Without one, the list opens on your screen.
 - Something broke? `--status` and `--bug-report` say what, and the bug report has nothing personal in it.
 - To share the kit, send the link to this page.
 

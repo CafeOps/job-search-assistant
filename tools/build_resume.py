@@ -6,15 +6,15 @@ Usage:
            --suffix Healthcare (variant name)       --profile <folder> (where RESUME-RULES, VOICE, NUMBERS live)
            --out <folder> (write elsewhere, for samples and tests)   --no-pdf (Word file only, no gate)
            --paper a4|letter (default: the "Paper:" line in RESUME-RULES.md, else letter, for the US and Canada)
-           --publish (a draft that was checked by hand becomes the live resume)
+           --publish (the user has approved the draft: it becomes the live resume)
 
 What it does:
   1. Builds First_Last_Resume.docx: one column, Calibri, real Title, Heading and bullet styles, contact details
      in the page body, no tables, text boxes, images, headers or footers. That is what ATS software reads best.
   2. Makes the PDF (Word on Windows, LibreOffice on Mac/Linux) in five layouts, compact to airy, and keeps the
      one that fills the page best without going past the allowed page count.
-  3. Runs the QUALITY GATE. Only a build without a FAIL replaces the files in <data>/resume/live/, and the previous ones go to
-     <data>/resume/history/NN_YYYY-MM-DD/. A build that fails lands in <data>/resume/draft/ and live/ stays as it was.
+  3. Puts the result in <data>/resume/draft/ and runs the QUALITY GATE on it. <data>/resume/live/ is what the user approved, so it only
+     changes with --publish. Then the previous files go to <data>/resume/history/NN_YYYY-MM-DD/. Nothing is deleted.
   4. Renders every page to <data>/resume/preview/page-N.png.
   5. Exits 1 if anything FAILs. Fix it in resume.md, then build again.
   6. The AI then OPENS AND LOOKS AT the page images and works through the visual checklist in docs/03.
@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -45,8 +46,9 @@ TIERS = {  # tightest first. Sizes in pt, margins in inches.
 DEFAULT_BANNED = ["leveraged", "spearheaded", "streamlined", "seamless", "seamlessly", "synergy", "orchestrated",
                   "passionate", "dynamic", "results-driven", "go-getter", "in order to", "it is worth noting",
                   "responsible for", "helped to", "utilized", "cutting-edge", "best-in-class", "proven track record"]
-MONTH = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec) \d{4}"
-DATE_RE = re.compile(rf"^(({MONTH}|\d{{4}}) to ({MONTH}|\d{{4}}|Present)|{MONTH}|\d{{4}}|In progress)$")
+MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+         r" \d{4}")
+DATE_RE = re.compile(rf"^(({MONTH}|\d{{4}}) to ({MONTH}|\d{{4}}|Present)|(?:Expected )?(?:{MONTH}|\d{{4}})|In progress)$")
 PAPER = {"letter": (8.5, 11), "a4": (8.27, 11.69)}       # inches
 
 
@@ -328,7 +330,9 @@ def publish(built, live, base, archive=True):
     return moved
 
 
-FIGURE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+FIGURE = re.compile(r"(?<![\w./])\d[\d,]*(?:\.\d+)?(?![\d/]|[A-Za-z]{2})")        # not the 3 in "S3", not "24/7"
+# A number that belongs to a name: "Microsoft 365", "Windows 11", "ISO 9001", "Class 1 licence", "Tier 2". Not the first word: "Managed 14".
+NAMED = re.compile(r"(?<=\s)[A-Z][\w+.-]*\s+\d[\d.]*(?![\d%]|,\d|\s*(?:percent|hours?|people|staff|employees|sites|days|weeks|months|years))")
 ESTIMATE_WORDS = re.compile(r"\b(?:estimated?|about|around|roughly|approximately|nearly|almost|up to|identified|potential|possible)\b|~", re.I)
 
 
@@ -353,14 +357,15 @@ def check_numbers(lines, numbers_md):
     """Every number in a bullet must be a locked, confirmed figure, used the way it was locked. -> list of problems."""
     rows, out = locked_figures(numbers_md), []
     for text in lines:
-        for n in (x.replace(",", "") for x in FIGURE.findall(text)):
+        for n in (x.replace(",", "") for x in FIGURE.findall(NAMED.sub(" ", text))):
             mine = [row for figures, row in rows if n in figures]
             where = f"in '{text[:40]}...'"
             if not mine:
                 out.append(f"{n} {where} is not a locked figure")
                 continue
             whole = lambda row: " ".join(row.values()).lower()
-            usable = [r for r in mine if "interview only" not in whole(r) and r.get("confirmed by user", "yes").lower() not in ("no", "")]
+            confirmed = lambda r: bool(re.search(r"\d{4}-\d{2}-\d{2}|^yes\b", r.get("confirmed by user", "yes").strip(), re.I))      # not "pending"
+            usable = [r for r in mine if "interview only" not in whole(r) and confirmed(r)]
             if not usable:
                 out.append(f"{n} {where} is " + ("for interviews only" if "interview only" in whole(mine[0]) else "not confirmed by the user yet"))
             elif all(re.match(r"estimated|identified", r.get("status", ""), re.I) for r in usable) and not ESTIMATE_WORDS.search(text):
@@ -443,7 +448,7 @@ def gate(doc, prof, res, text, fill, allowed):
         add(f"Width band {lo}-{hi}", not off, "; ".join(off) or f"all {len(bullets)} bullets in band")
     if prof["per_role"]:
         counts = []
-        for s in (s for s in doc["sections"] if s["title"].lower() == "experience"):
+        for s in (s for s in doc["sections"] if s["title"].lower().endswith(("experience", "employment", "work history"))):
             for k, _, _ in s["items"]:
                 if k == "role":
                     counts.append(0)
@@ -472,11 +477,11 @@ def gate(doc, prof, res, text, fill, allowed):
     if text is None:
         rows.append(("ATS text order", "LOOK", "install pypdf to check"))
     else:
-        flat, probs, pos = re.sub(r"\s+", " ", text).lower(), [], -1
-        if doc["name"].lower() not in flat[:200]:
+        flat, probs, pos = re.sub(r"\s+", " ", text), [], -1
+        if doc["name"].lower() not in flat[:200].lower():
             probs.append("name is not first, or the text can't be selected")
         for s in doc["sections"]:
-            i = flat.find(s["title"].lower())
+            i = flat.find(s["title"].upper(), max(pos, 0))       # headings are printed in capitals: "experience" in the summary is not one
             if i < 0 or i < pos:
                 probs.append(f"'{s['title']}' missing or out of order")
             pos = max(pos, i)
@@ -512,7 +517,8 @@ def main():
     candidates = [Path(opt("--profile")).resolve()] if opt("--profile") else [src.parent, src.parent.parent]
     prof_dir = next((c for c in candidates if (c / "RESUME-RULES.md").exists()), None)
     prof = read_profile(prof_dir)
-    base = re.sub(r"[^A-Za-z0-9]+", "_", doc["name"]).strip("_") + "_Resume"
+    plain = unicodedata.normalize("NFKD", doc["name"]).encode("ascii", "ignore").decode()       # José García -> Jose_Garcia
+    base = "_".join(x for x in (re.sub(r"[^A-Za-z0-9]+", "_", plain).strip("_"), "Resume") if x)
     if opt("--suffix"):
         base += "_" + re.sub(r"[^A-Za-z0-9]+", "_", opt("--suffix")).strip("_")
     created = dt.datetime.strptime(opt("--meta-date"), "%Y-%m-%d") if opt("--meta-date") else None
@@ -522,9 +528,11 @@ def main():
         die("--paper is a4 or letter")
 
     if "--publish" in args:
-        ready = sorted(draft.glob(f"{base}.*"))
+        ready = sorted(f for f in draft.glob(f"{base}.*") if f.suffix in (".docx", ".pdf"))
         if not ready:
             die(f"There is no draft called {base} in {draft}.")
+        if (draft / f"{base}.failed").exists():
+            die("This draft did not pass the checks. Fix resume.md and build again.")
         moved = publish(ready, live, base, keep_history)
         for f in ready:
             f.unlink()
@@ -560,6 +568,7 @@ def main():
             text, n = pdf_text(tpdf)
             res["pages"] = res["pages"] or n
             imgs = render_pages(tpdf, Path(tmp) / tier)
+            res["pages"] = res["pages"] or len(imgs) or None
             fill = page_fill(imgs[-1]) if imgs else None
             score = (res["pages"] is None or res["pages"] <= allowed, fill or 0)
             if best is None or score > best[0]:
@@ -576,10 +585,12 @@ def main():
         built, moved = sorted((Path(tmp) / "best").iterdir()), None
         if created:
             scrub_pdf(Path(tmp) / "best" / f"{base}.pdf", doc, created)
-        if fails:
-            files = to_draft(built)
-        else:
+        if opt("--out"):
             moved, files = publish(built, live, base, keep_history), [live / f.name for f in built]
+        else:
+            files = to_draft(built)
+            if fails:
+                (draft / f"{base}.failed").write_text("see the quality gate", encoding="utf-8")
     out_docx, out_pdf = files
     imgs = render_pages(out_pdf, previews)
 
@@ -592,14 +603,15 @@ def main():
     print("\nQUALITY GATE")
     for name, status, note in rows:
         print(f"  {status:<4}  {name:<{pad}}  {note}")
-    print(f"\n{'FAIL: fix ' + str(fails) + ' item(s) in resume.md and build again. This is a draft, the live resume was not touched.' if fails else 'Automatic checks passed.'}")
+    print(f"\n{'FAIL: fix ' + str(fails) + ' item(s) in resume.md and build again.' if fails else 'Automatic checks passed.'}")
     if imgs:
         print("Now OPEN AND LOOK AT every page image (Claude Code: read the PNG. Codex: view the image):")
         print("\n".join(f"  {p}" for p in imgs))
     else:
         print("No page image could be made. Ask the user's OK for '<python> -m pip install pypdfium2 pillow' and build "
               "again, or open the PDF on screen, take a screenshot and look at it.")
-    print("Then the visual checklist in docs/03, the gate line in PROGRESS.md, and show the page to the user.")
+    print("Then the visual checklist in docs/03, and show the page to the user."
+          + ("" if opt("--out") else " This is a draft: the live resume only changes when the user approves it and you run this again with --publish."))
     sys.exit(1 if fails else 0)
 
 

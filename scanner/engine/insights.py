@@ -284,10 +284,13 @@ def report(lines, postings, raw, days):
         return "\n".join([*out, "No scans yet. Run one first, then come back in a few days."])
     dates = {r["at"][:10] for r in runs}
     opened, refused, asked = (sum(r.get(k, 0) for r in runs) for k in ("opened", "refused", "requests"))
-    unread = sum(j["result"] == "unread" for j in d["jobs"].values())
+    waiting = sum(j["result"] == "unread" and str(j.get("why", "")).startswith("not opened") for j in d["jobs"].values())
+    unread = sum(j["result"] == "unread" for j in d["jobs"].values()) - waiting
+    many = lambda n, word: f"{n} {word}{'' if n == 1 else 's'}"
     picks = sum(r.get("picks", 0) for r in runs)
     out += ["1. Is it running?",
-            f"   {len(runs)} scans on {len(dates)} days. {picks} picks. {opened} postings opened, {unread} could not be opened."]
+            f"   {many(len(runs), 'scan')} on {many(len(dates), 'day')}. {many(picks, 'pick')}. {many(opened, 'posting')} opened, {unread} could not be "
+            f"opened, {waiting} still waiting for their turn."]
     if asked and refused / asked > 0.2:
         out.append(f"   LinkedIn refused {refused} of {asked} requests. Fewer keywords or pages would get more postings opened.")
     common = Counter(p for r in runs for p in r.get("problems", []))
@@ -308,7 +311,7 @@ def report(lines, postings, raw, days):
 
     out += ["", "3. What is being kept out?", "   " + (", ".join(f"{n} {why}" for why, n in d["hidden"].most_common(6)) or "nothing")]
     for why, jobs in hidden_alone(d, s)[:3]:
-        out.append(f"   {SETTING[why]} alone kept out {len(jobs)} with a title from your list. Too strict?")
+        out.append(f"   {SETTING[why]} alone kept out {len(jobs)} with a title from your list." + (" Too strict?" if why in DEGREE | {"location"} else ""))
         out += [f"   - {j['title']} - {j['company']}: {j.get('close') or why}" for j in jobs[-3:]]
 
     out += ["", "4. What did you think of the picks?"]

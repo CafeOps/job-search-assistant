@@ -71,21 +71,29 @@ class LocalModel:
     def __init__(self, url="", model="", ask=call, think=False):
         self.ask, self.think = ask, think
         for place in [url.rstrip("/").removesuffix("/v1")] if url else PLACES:
-            for self.ollama, names in ((True, self._ollama), (False, self._others)):
+            for is_ollama, names in ((True, self._ollama), (False, self._others)):
                 try:
                     found = [n for n in names(place) if "embed" not in n.lower()]
                 except (NoAnswer, AttributeError, KeyError, TypeError):
                     continue
+                if is_ollama and not found:
+                    break               # Ollama is there, but only with models that run elsewhere
                 if found:
-                    self.url, self.model = place, model or found[0]
+                    self.url, self.model, self.ollama = place, model or found[0], is_ollama
                     return
         raise NoAnswer("no local AI app answered. Start Ollama, LM Studio, Jan or llama.cpp with a model loaded and its local server "
                        "on, or say where it is with --url")
 
     def _ollama(self, place):
         """Ollama can also list models that run on its own servers. Those are never picked by themselves."""
-        models = self.ask(place + "/api/tags", timeout=5)["models"]
-        return [m["name"] for m in models if not m.get("remote_host") and not m["name"].endswith("cloud")]
+        here = lambda path: [m["name"] for m in self.ask(place + path, timeout=5)["models"]
+                             if not m.get("remote_host") and not m["name"].endswith("cloud")]
+        installed = here("/api/tags")
+        try:
+            running = here("/api/ps")       # the one the user has open comes first
+        except (NoAnswer, KeyError, TypeError):
+            running = []
+        return running + installed
 
     def _others(self, place):
         """LM Studio lists every model on the disk. The one that is loaded comes first."""
@@ -122,8 +130,9 @@ def read_answer(reply, posting):
     line = lambda name: (re.findall(rf"^\W*{name}\W*[:\-]\s*(.+)$", reply, re.I | re.M) or [""])[-1].strip().strip("*\"'\u201c\u201d ")
     fit = re.match(r"(yes|maybe|no)\b", line("FIT").lower())
     quote = line("QUOTE")
+    parts = [squash(p) for p in re.split(r"\.{3}|\u2026|\[[^\]]*\]", quote) if squash(p)]     # "2 years ... food safety": both halves have to be there
     return {"fit": fit.group(1) if fit else "?", "why": line("WHY"), "quote": quote,
-            "checked": bool(squash(quote)) and squash(quote) in squash(posting)}
+            "checked": bool(parts) and all(f" {p} " in f" {squash(posting)} " for p in parts)}      # "SQL" is not in "NoSQL"
 
 
 def rate_one(j, about, model):

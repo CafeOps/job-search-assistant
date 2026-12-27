@@ -70,7 +70,7 @@ nothing through.
 2. `<python> scanner/jobscan.py --dry`: the full scan, 5 to 15 minutes. Run it in the background, tell the user, and watch the progress lines. The first
    scan looks two weeks back (`first_scan_days`), a new employer a month. After that it is two days. What it can't open today, the next scans open.
 
-A dry run writes `<data>/scan/out/preview-<date>.txt`, and keeps the postings it opened so that `--try` works at once. Read it with the user:
+A dry run writes `<data>/scan/out/preview-<date>.txt`, and keeps the postings it opened so that `--try` works at once. Employers the user named come first in the list, then permanent jobs in their town. Read it with the user:
 
 - **SCAN PROBLEMS** first. "No matches" means nothing until these are gone.
 - **Asks for** on each pick is the posting's own wording. When most picks ask for things the user doesn't have, change `keywords` and `wanted_titles`.
@@ -114,7 +114,10 @@ pass it to the run script.
 
 `"skip_empty": true` in the email block sends nothing on a day without news, but at least one email a week.
 
-`none` is digest only. The picks stay queued and come back in the next digest until the user has read them and you run
+`none` with `"open_list": true` opens the list on the screen after a scheduled scan (Windows and Mac), which needs no email at all. `scanner/start.py`
+sets it up this way.
+
+`none` alone is digest only. The picks stay queued and come back in the next digest until the user has read them and you run
 `<python> scanner/jobscan.py --mark-read-latest`.
 
 Send one approved test, have the user confirm it arrived, and record the standing permission in `<data>/AUTHORIZATIONS.md`.

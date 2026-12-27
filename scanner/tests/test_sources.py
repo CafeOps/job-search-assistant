@@ -2,7 +2,7 @@ import datetime as dt
 import unittest
 from email.message import EmailMessage
 
-from helpers import BASE, NOW, Case, Web, card, client, posting, settings
+from helpers import NOW, Case, Web, card, client, job, posting, settings
 
 from engine import find_employer, mailbox
 from engine.report import Report
@@ -167,6 +167,14 @@ class Boards(unittest.TestCase):
         self.assertEqual(jobs[0]["link"], "https://jobs.smartrecruiters.com/Acme/9")
         self.assertEqual(BOARDS["smartrecruiters"].read(jobs[0], ctx), "ok")
         self.assertEqual(jobs[0]["desc"], "SQL\nPython")
+
+    def test_a_page_that_describes_its_job_for_search_engines(self):
+        page = """<html><script type="application/ld+json">{"@graph": [{"@type": "JobPosting", "description": "&lt;p&gt;Cook for 80 guests.&lt;/p&gt;%s",
+          "employmentType": "PART_TIME", "baseSalary": {"currency": "USD", "value": {"minValue": 19, "maxValue": 22, "unitText": "HOUR"}}}]}</script>menu</html>""" % (" Grill." * 40)
+        j = job(src="breezy", desc="", title="Cook")
+        self.assertEqual(BOARDS["breezy"].read(j, context(Web().add("jobs.example.com", page))), "ok")
+        self.assertTrue(j["desc"].startswith("Cook for 80 guests."))
+        self.assertEqual((j["type"], j["salary_struct"]["min"]), ("part-time", 19))
 
     def test_what_came_before_a_failure_is_kept(self):
         full = [{"id": str(n), "name": f"Analyst {n}", "releasedDate": "2027-02-10T01:00:00Z", "location": {"city": "Chicago"}} for n in range(100)]

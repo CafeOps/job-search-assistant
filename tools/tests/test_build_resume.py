@@ -67,6 +67,7 @@ class BuildResume(unittest.TestCase):
                 self.assertIn(words, "; ".join(build_resume.check_numbers([line], numbers)))
         unconfirmed = numbers.replace("| 2027-01-17 | 2027-01-20 |", "| no | |", 1)
         self.assertIn("not confirmed", build_resume.check_numbers(good[:1], unconfirmed)[0])
+        self.assertIn("not confirmed", build_resume.check_numbers(good[:1], unconfirmed.replace("| no | |", "| pending | |"))[0])
 
     def test_text_that_got_lost_in_the_pdf_is_noticed(self):
         doc = build_resume.parse(SAMPLE.read_text(encoding="utf-8"))
@@ -76,11 +77,11 @@ class BuildResume(unittest.TestCase):
         phone = doc["contact"].split("|")[1].strip()
         self.assertEqual(build_resume.missing_text(doc, everything.replace(phone, "")), [phone])
 
-    def test_only_a_build_that_passed_replaces_the_live_resume(self):
+    def test_the_live_resume_changes_only_when_the_user_approves(self):
         def pretend_pdf(docx_path, pdf_path):
             pdf_path.write_bytes(b"new")
             return dict(ok=True, pages=pages, how="test", wraps=[])
-        for pages, live_now, drafts in ((2, b"approved", 2), (1, b"new", 0)):
+        for pages in (2, 1):
             with self.subTest(pages=pages), tempfile.TemporaryDirectory() as t:
                 live = Path(t) / "resume" / "live"
                 live.mkdir(parents=True)
@@ -91,14 +92,33 @@ class BuildResume(unittest.TestCase):
                         mock.patch.object(sys, "argv", ["x", str(SAMPLE)]), self.assertRaises(SystemExit) as done:
                     build_resume.main()
                 self.assertEqual(done.exception.code, int(pages == 2))
-                self.assertEqual((live / "John_Smith_Resume.pdf").read_bytes(), live_now)
-                self.assertEqual(len(list((live.parent / "draft").glob("*"))), drafts)
+                self.assertEqual((live / "John_Smith_Resume.pdf").read_bytes(), b"approved")
+                with mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": t}), mock.patch.object(sys, "argv", ["x", str(SAMPLE), "--publish"]):
+                    if pages == 2:
+                        with self.assertRaises(SystemExit):         # it failed the checks
+                            build_resume.main()
+                    else:
+                        build_resume.main()
+                self.assertEqual((live / "John_Smith_Resume.pdf").read_bytes(), b"approved" if pages == 2 else b"new")
 
     def test_an_honest_short_resume_with_years_only_passes(self):
         doc = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Stylist | 2013 to Present\n- Cut and colour\n### Junior | 2010 to 2013\n- Washed hair\n")
         prof = build_resume.read_profile(None)
-        rows = {name: status for name, status, _ in build_resume.gate(doc, prof, {"pages": 1, "wraps": []}, None, 0.58, 1)}
-        self.assertEqual((rows["Page fill"], rows["One date format"]), ("LOOK", "PASS"))
+        text = "Ana Lopez Bristol ana@example.com Ten years of experience. EXPERIENCE Stylist 2013 to Present Cut and colour Junior 2010 to 2013 Washed hair"
+        rows = {name: status for name, status, _ in build_resume.gate(doc, prof, {"pages": 1, "wraps": []}, text, 0.58, 1)}
+        self.assertEqual((rows["Page fill"], rows["One date format"], rows["ATS text order"]), ("LOOK", "PASS", "PASS"))
+
+    def test_numbers_that_are_part_of_a_name(self):
+        numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
+        for line in ("Supported Microsoft 365, Windows 11 and AWS S3.", "Kept the kitchen to ISO 22000 standards.", "Gave Tier 2 support 24/7.", "Drove Class 1 vehicles."):
+            self.assertEqual(build_resume.check_numbers([line], numbers), [], line)
+        for line in ("Managed 37 people.", "Cut Costs by 35%.", "Ran 8 sites."):
+            self.assertEqual(len(build_resume.check_numbers([line], numbers)), 1, line)
+
+    def test_dates(self):
+        for good in ("Expected May 2027", "March 2023 to Present", "Sep 2019 to Aug 2021", "2013 to 2016", "2020"):
+            self.assertRegex(good, build_resume.DATE_RE)
+        self.assertNotRegex("a while ago", build_resume.DATE_RE)
 
     def test_a_number_used_for_something_else(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")

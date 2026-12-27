@@ -4,9 +4,12 @@ from __future__ import annotations
 import re
 
 # 59 500 | 90,000.50 | 6,00,000 | 3.500,00 | 90.000 | 15,50 | 90000.50
-_NUM = (r"\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?![\d,.])|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:\.\d{3})+,\d{2}(?!\d)|\d{1,3}(?:\.\d{3})+(?![\d.])|"
+_NUM = (r"\d{1,3}(?:[ \u00a0\u202f'\u2019]\d{3})+(?![\d,.])|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:\.\d{3})+,\d{2}(?!\d)|\d{1,3}(?:\.\d{3})+(?![\d.])|"
         r"\d+,\d{2}(?!\d)|\d+(?:\.\d+)?")
-_CUR = r"(?:USD|CAD|AUD|NZD)\s?\$|US\s?\$|CA\s?\$|CDN\s?\$|CAD\s?\$|C\$|AU\s?\$|A\$|NZ\s?\$|\$|\u00a3|\u20ac|\u20b9|USD|CAD|CDN|AUD|NZD|EUR|GBP|CHF|INR|SGD"
+# Currencies written as a code, and roughly how many of them make a dollar.
+MORE_MONEY = {"SEK": 10, "NOK": 11, "DKK": 7, "PLN": 4, "CZK": 23, "HUF": 360, "RON": 5, "ZAR": 18, "AED": 4, "SAR": 4, "QAR": 4, "ILS": 4, "TRY": 30,
+              "BRL": 5, "MXN": 18, "PHP": 57, "MYR": 5, "THB": 35, "HKD": 8, "TWD": 32, "JPY": 150, "KRW": 1350, "KES": 130, "NGN": 1500, "PKR": 280}
+_CUR = r"(?:USD|CAD|AUD|NZD)\s?\$|US\s?\$|CA\s?\$|CDN\s?\$|CAD\s?\$|C\$|AU\s?\$|A\$|NZ\s?\$|\$|\u00a3|\u20ac|\u20b9|USD|CAD|CDN|AUD|NZD|EUR|GBP|CHF|INR|SGD|" + "|".join(MORE_MONEY)
 _TO = r"\s*(?:-|\u2013|\u2014|to|and|through|rising to|up to)\s*"
 _UNIT = r"(?:p\.?a\b|p\.?h\b|p\.?d\b|p\.?w\b|pcm\b|/|per\b)"      # may touch the number: 30,000pa, 12.60ph
 
@@ -22,18 +25,18 @@ _RANGE = re.compile(r"(?<![\w.,])" + _amount(1) + _PER + _TO + _amount(2))
 _SINGLE = re.compile(r"(?<![\w.,])" + _amount(1))
 _CODES = {"us$": "USD", "usd$": "USD", "aud$": "AUD", "nzd$": "NZD", "usd": "USD", "ca$": "CAD", "c$": "CAD", "cdn$": "CAD", "cad$": "CAD", "cad": "CAD",
           "cdn": "CAD", "au$": "AUD", "a$": "AUD", "aud": "AUD", "nz$": "NZD", "nzd": "NZD", "\u00a3": "GBP",
-          "gbp": "GBP", "\u20ac": "EUR", "eur": "EUR", "chf": "CHF", "\u20b9": "INR", "inr": "INR", "sgd": "SGD"}
-SMALL_UNITS = {"INR"}         # a yearly salary has more digits
-SYMBOL = {"GBP": "\u00a3", "EUR": "\u20ac", "CHF": "CHF ", "INR": "INR "}
+          "gbp": "GBP", "\u20ac": "EUR", "eur": "EUR", "chf": "CHF", "\u20b9": "INR", "inr": "INR", "sgd": "SGD", **{c.lower(): c for c in MORE_MONEY}}
+PER_DOLLAR = {"INR": 85, **MORE_MONEY}      # for the check whether a number can be a year's pay
+SYMBOL = {"GBP": "\u00a3", "EUR": "\u20ac", "CHF": "CHF "}
 
 PER_YEAR = {"hour": 2080, "day": 260, "week": 52, "two weeks": 26, "month": 12, "year": 1}
 _PERIODS = [
     ("two weeks", r"bi-?weekly|fortnightly|(?:/|per|a) fortnight|every (?:two|2) weeks|(?:/|per )\s*pay period"),
-    ("hour", r"(?:/|per|an?)\s*(?:hr|hour)\b|hourly|p\.?h\b|/\s*h\b"),
+    ("hour", r"(?:/|per|an?)\s*(?:hr|hour)\b|hourly|p\.?h\b|/\s*h\b|pro stunde|/\s*std\b|par heure|de l'heure|por hora"),
     ("day", r"(?:/|per|a)\s*day\b|daily|p\.?d\b"),
     ("week", r"(?:/|per|a)\s*(?:wk|week)\b|weekly|p\.?w\b"),
-    ("month", r"(?:/|per|a)\s*(?:mo|mth|month)\b|monthly|pcm\b"),
-    ("year", r"(?:/|per|a)\s*(?:yr|year|annum)\b|annual(?:ly)?|annuali[sz]ed|yearly|p\.?\s?a\b\.?"),
+    ("month", r"(?:/|per|a)\s*(?:mo|mth|month)\b|monthly|pcm\b|(?:pro|/)\s*monat|par mois|al mes|por m[e\u00ea]s"),
+    ("year", r"(?:/|per|a)\s*(?:yr|year|annum)\b|annual(?:ly)?|annuali[sz]ed|yearly|p\.?\s?a\b\.?|(?:pro|/|im)\s*jahr|par an\b|al a\u00f1o|por ano"),
 ]
 # A period only counts when it touches the amount, apart from words like "CAD" or "gross".
 _FILLER = r"^(?:[\s,(+*]|CAD|USD|CDN|AUD|GBP|EUR|gross|base|salary|pay|DOE|total)*"
@@ -73,7 +76,7 @@ def number(s):
     m = re.search(_NUM, str(s or ""))
     if not m:
         return None
-    n = re.sub(r"\s", "", m.group(0))
+    n = re.sub(r"[\s'\u2019]", "", m.group(0))
     if re.fullmatch(r"\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d+,\d{2}", n):     # a comma for the cents, as in much of Europe
         return float(n.replace(".", "").replace(",", "."))
     return float(n.replace(",", ""))
@@ -110,7 +113,7 @@ def _record(low, high, currency, period, raw, home, open_top=False):
     if low is None or high is None or low <= 0 or high < low:
         return None
     for p in (period or _guess_period(low, high),):      # a period that is written down is believed, or the number isn't pay
-        if p and 8000 <= high * PER_YEAR[p] <= (80_000_000 if currency in SMALL_UNITS else 2_000_000) and high <= low * 6:
+        if p and (8000 if currency not in PER_DOLLAR else 3000 * PER_DOLLAR[currency]) <= high * PER_YEAR[p] <= 2_000_000 * PER_DOLLAR.get(currency, 1) and high <= low * 6:
             return {"low": low, "high": high, "currency": currency, "period": p, "raw": re.sub(r"\s+", " ", raw).strip(),
                     "annual_low": low * PER_YEAR[p], "annual_high": high * PER_YEAR[p],
                     "comparable": currency in (None, home), "open_top": open_top}
@@ -164,7 +167,8 @@ def _candidates(src, home, prefer, avoid, trusted):
             if not trusted and (nearest == "extra" or (_EXTRA_AFTER.search(after) and not (is_range and nearest == "base"))):
                 continue            # "Salary: 31,000 to 37,500 pension" is a salary all the same
             k2 = g.get("k2")
-            if not any(marks) and not (is_range and (k2 or g.get("k1")) and says_pay):
+            named = (is_range or trusted) and says_pay and re.search(r"[,.]", g["n1"]) and _period(after, before)      # "Salary: 32,000 to 38,000 per annum"
+            if not any(marks) and not named and not (is_range and (k2 or g.get("k1")) and says_pay):
                 continue            # "100 to 200 employees" and "50k to 100k users" are not pay
             period = _period(after, before)
             if not is_range and not (period or says_pay):
@@ -225,7 +229,8 @@ def _find(j, home, prefer, avoid):
 
 
 def pay_label(p, home="USD"):
-    sign = SYMBOL.get(p["currency"] or home, "$")
+    code = p["currency"] or home
+    sign = SYMBOL.get(code) or (f"{code} " if code in PER_DOLLAR else "$")
     if p["annual_low"] == p["annual_high"]:
         label = f"{sign}{p['annual_low']:,.0f} a year"
     else:

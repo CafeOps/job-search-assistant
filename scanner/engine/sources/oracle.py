@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from linkedin_jobs import paragraphs
 
-from ..jobs import make_job
+from ..jobs import make_job, parse_when
 from .base import Board, SourceError, collect, fetch_json, newest_first
 
 API = "https://{}/hcmRestApi/resources/latest/"
@@ -36,7 +36,7 @@ class Oracle(Board):
                                                           f"&finder=findReqs;{finder}")
                 rows = ((data.get("items") or [{}])[0]).get("requisitionList") or []
                 limit = (ctx.now.date().toordinal() - ctx.hours / 24 - 1)
-                old = lambda r: bool(r.get("PostedDate")) and ctx.now.date().fromisoformat(r["PostedDate"][:10]).toordinal() < limit
+                old = lambda r: (lambda when: bool(when) and when.toordinal() < limit)(parse_when(r.get("PostedDate"))[0])
                 yield collect(ctx, name, rows, make), len(rows) < PAGE or all(old(r) for r in rows)
                 offset += PAGE
         return newest_first(ctx, pages, entry.get("keywords"), int(entry.get("max_results") or 300))

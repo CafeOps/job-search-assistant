@@ -9,11 +9,12 @@ from .base import Source
 SEARCH_SHARE = 0.5      # at most half of the scan's time goes to searching, so there is time left to read
 
 
-def job_from(card, found_by, remote=False, in_range=False):
+def job_from(card, found_by, remote=False, in_range=False, chosen=False):
     """maybe_remote: found in a search for remote work. LinkedIn doesn't check that, so the posting's own words have to.
-    in_range: found around a town, within the distance the user set. LinkedIn does check that."""
+    in_range: found around a town, within the distance the user set. LinkedIn does check that.
+    chosen: at an employer that the user named."""
     return make_job("linkedin", "", card["id"], card["title"], card["company"], card["location"],
-                    card.get("posted", ""), card["link"], maybe_remote=remote, in_range=in_range, found_by=found_by)
+                    card.get("posted", ""), card["link"], maybe_remote=remote, in_range=in_range, chosen=chosen, found_by=found_by)
 
 
 class LinkedInSource(Source):
@@ -33,7 +34,7 @@ class LinkedInSource(Source):
             tag = where["location"] + (" (remote)" if where["remote"] else "")
             for i in range(0, len(employers), 10):
                 some = employers[i:i + 10]
-                out.append((f"employers {i + 1} to {i + len(some)} | {tag}", {**where, "companies": some, "pages": max(pages, 3)}))
+                out.append((f"employers {i + 1} to {i + len(some)} | {tag}", {**where, "companies": some, "pages": max(pages, 2)}))
             out += [(f"{word} | {tag}", {**where, "keyword": str(word), "pages": pages}) for word in s.keywords]
         return out
 
@@ -51,7 +52,7 @@ class LinkedInSource(Source):
                 r = li.search(hours=ctx.hours, **args)
                 fresh = [c for c in r["jobs"] if c["id"] not in jobs]
                 for c in r["jobs"]:         # every search that found a job gets the credit, not only the first
-                    j = job_from(c, tag, r["remote"], near)
+                    j = job_from(c, tag, r["remote"], near, bool(args.get("companies")))
                     absorb(jobs.setdefault(c["id"], j), j)
                 ctx.report.received(self.label, len(r["jobs"]))
                 ctx.report.searches.append({"search": tag, "found": len(r["jobs"]), "new": len(fresh), "status": r["status"],

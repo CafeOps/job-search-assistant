@@ -205,6 +205,10 @@ class Levels(unittest.TestCase):
         self.assertIsNone(want("Seasonal", exclude_types=[]))
         self.assertEqual(want("Bank", exclude_types=["bank", "part-time"]), "job type you don't want")
         self.assertIsNone(want("Full-time, Part-time", exclude_types=["part-time"]))        # it can be had full-time
+        titled = lambda title, **over: rules.judge(job(title=title, type="Full-time"), settings(lane_title_words=[], **over))
+        self.assertEqual(titled("Data Support Volunteer"), "job type you don't want")
+        self.assertEqual(titled("Cook, Part-Time", exclude_types=["part-time"]), "job type you don't want")
+        self.assertIsNone(titled("Cook (full-time or part-time)", exclude_types=["part-time"]))
 
     def test_the_text_can_name_the_job_when_the_title_does_not(self):
         s = settings(lane_title_words=["nurse"], stack_terms=[], core_terms=[], title_exclude_words=["veterinary"])
@@ -238,7 +242,7 @@ class Signals(unittest.TestCase):
     def test_what_a_posting_asks_for(self):
         text = "About us: 40 years of history.\n- Minimum of five (5) years of hands-on kitchen experience\n- Food handler certificate\n- Weekends"
         self.assertEqual(signals.asks_for(text), ["Minimum of five (5) years of hands-on kitchen experience", "Food handler certificate"])
-        self.assertEqual(signals.asks_for("Be kind."), [])
+        self.assertEqual(signals.asks_for("Be kind.\n- NMC registration fees paid\n- Over 30 years of experience as builders\n- A high degree of care"), [])
         self.assertEqual(signals.years_asked(text), 5)
 
     def test_office_days(self):

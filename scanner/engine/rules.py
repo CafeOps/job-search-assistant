@@ -7,7 +7,7 @@ import re
 from . import contracts, signals
 from .jobs import job_key, norm_company, norm_title, old_key, same_place, text_mark, title_key
 from .pay import PER_YEAR, find_pay, pay_label
-from .places import eligible, place_unknown
+from .places import eligible, place_unknown, same_region
 
 KEY_DAYS = 60            # a job sent once isn't sent again under a new id for this many days
 _INSIDERS = r"(?:current|internal|existing) (?:[\w&'.-]+ ){0,3}?(?:employees?|staff|applicants?|candidates?|colleagues?|associates?|team members?)"
@@ -94,11 +94,21 @@ def early(j, s, seen, queued, today):
     return by_listing(j, s)
 
 
+def too_old(j, s):
+    """look_back is how far back the source that found it was searched."""
+    return j["age_hours"] > max(s.max_age_hours, j.get("look_back") or 0)
+
+
 def late(j, s):
-    """Age and place, once the date is known. look_back is how far back the source that found it was searched."""
-    if j["age_hours"] > max(s.max_age_hours, j.get("look_back") or 0):
+    """Age and place, once the date is known."""
+    if too_old(j, s):
         return "too old"
-    return None if place_unknown(j) or eligible(j, s)[0] else "location"
+    if place_unknown(j) or eligible(j, s)[0]:
+        return None
+    wanted = not s.lane or s.lane.search(j["title"])
+    if j.get("chosen") and wanted and same_region(j, s):      # an employer they named, a town they didn't
+        return _near(j, "location", 1, f"it is in {j['location']}. Near enough? Then add the town to location_words")
+    return "location"
 
 
 def rejudge(j, s):
@@ -163,6 +173,15 @@ def _skills(j, s):
     return None
 
 
+def _unwanted(kind, s):
+    """Does the employment type, or the title, name a type the user doesn't want? LinkedIn calls a "Support Volunteer" full-time, so the
+    title counts too. "Full-time or part-time" is a choice, so that is fine."""
+    kind = re.sub(r"\b(full|part)[\s_-]?time\b", r"\1-time", str(kind or ""), flags=re.I)
+    if not s.exclude_types.search(kind):
+        return False
+    return not ("full-time" in kind.lower() and "part-time" in kind.lower())
+
+
 def _near(j, why, gap, note):
     """Remember how close a rejected job came. The digest shows the closest ones, so a filter that is too tight
     can be seen."""
@@ -176,7 +195,7 @@ def _contract(j, s):
         return None
     if not s.contracts_allowed:
         return "contract"
-    kind, flags = str(j.get("type") or ""), j["flags"]
+    kind, flags, j["temporary"] = str(j.get("type") or ""), j["flags"], True
     to_perm = contracts.can_turn_permanent(j)
     if s.contract_to_perm_only and not to_perm:
         return "contract (not to perm)"
@@ -199,11 +218,11 @@ def _pay(j, s):
     p = find_pay(j, s.currency, s.pay_prefer, s.pay_avoid)
     if not p:
         return "no pay posted" if s.require_pay else None
-    # Contracts are held to the hourly floor. So is any job paid by the hour when that is the only floor there is.
-    # Then the rate counts and not the year, so part-time hours don't make it look low.
-    hourly = bool(s.hourly_floor and (contracts.is_contract(j) or (p["period"] == "hour" and not s.pay_floor)))
-    low, high = ((p["low"] * PER_YEAR["hour"], p["high"] * PER_YEAR["hour"]) if hourly and p["period"] == "hour" else
-                 (p["annual_low"], p["annual_high"]))
+    # Contracts are held to the hourly floor, and so is every job when that is the only floor. Then the rate counts and not the year,
+    # so part-time hours don't make it look low. With both floors, a permanent job paid by the hour has to meet one of them.
+    by_rate = p["high"] * PER_YEAR["hour"] if p["period"] == "hour" else 0
+    hourly = bool(s.hourly_floor and (contracts.is_contract(j) or not s.pay_floor or by_rate / PER_YEAR["hour"] >= s.hourly_floor))
+    low, high = ((p["low"] * PER_YEAR["hour"], by_rate) if hourly and by_rate else (p["annual_low"], p["annual_high"]))
     label = pay_label(p, s.currency)
     j.update(pay=label, pay_annual_high=high, pay_comparable=p["comparable"], pay_hourly_basis=hourly, pay_open_top=p["open_top"])
     if not p["comparable"]:
@@ -251,8 +270,7 @@ def judge(j, s):
         return None
     if INTERNAL.search(j.get("desc", "")):
         return "internal applicants only"
-    kinds = [k for k in re.split(r"[,;/|]|\band\b|\bor\b", str(j.get("type") or "")) if k.strip()]
-    if s.exclude_types and kinds and all(s.exclude_types.search(k) for k in kinds):
+    if s.exclude_types and (_unwanted(j.get("type"), s) or _unwanted(s.own_titles.sub(" ", j["title"]) if s.own_titles else j["title"], s)):
         return "job type you don't want"
     why = settle(j, [r for r in (_skills(j, s), _contract(j, s), _pay(j, s)) if r])
     if j.get("also"):               # more than one setting is in the way, so it did not "just miss"

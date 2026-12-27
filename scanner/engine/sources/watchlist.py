@@ -36,7 +36,7 @@ class Watchlist(Source):
                 ctx.report.problem(f"Watchlist: {name} ({board.label}) failed: {type(e).__name__}: {e}", f"watchlist {board.name}: {type(e).__name__}")
             for j in found:
                 j.setdefault("found_by", me)
-                j["look_back"] = ctx.hours
+                j.update(look_back=ctx.hours, chosen=True)
                 jobs[j["id"]] = j
             ctx.report.searches.append({"search": me, "found": len(found), "new": len(found), "status": 0 if me in ctx.report.incomplete else 200})
         return list(jobs.values())

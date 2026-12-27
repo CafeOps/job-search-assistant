@@ -8,11 +8,13 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 ### Start in minutes, without an AI
 - `start.bat` (Mac and Linux: `scanner/start.py`) asks a few plain questions and shows the first jobs a few minutes later. Then it is a small menu.
 - It finds a local AI (Ollama, LM Studio, Jan, llama.cpp) by itself and lets it read each job and say why it fits. It never hides a job.
+- Every day by itself, without email: new jobs open on your screen, and nothing opens on a day without news.
 - Ready settings for twelve kinds of work in `examples/searches`. Skills are optional.
 - Settings have plain names: `wanted_titles`, `skills`, `must_mention`, `min_skills`, `min_skills_other_titles`. The old names still work.
 
 ### Finds more real jobs
-- **Employers by name:** `--find-employer "Cleveland Clinic"` looks it up in an open list of 210,000. A careers link works too.
+- **Employers by name:** `--find-employer "Cleveland Clinic"` looks it up in an open list of 210,000, and the scan can read the job sites of
+  80,000 of them. A careers link works too.
 - **Seventeen job systems** and RSS feeds instead of four, among them the ones that hospitals, hotels, cities, counties and school districts use.
 - **Official job services:** Job Bank (Canada), NHS Jobs, Teaching Vacancies (England).
 - **LinkedIn by employer** (`linkedin.employers`), and from LinkedIn's own alert emails (`job_alerts`), read only, if you turn it on.
@@ -31,6 +33,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - Bank, casual, supply and cover work is recognised as temporary. "Contract administrator" is not.
 
 ### Shows why, and learns
+- Employers you named come first, then permanent jobs in your own town.
 - Each pick shows what the posting **asks for**, how old it is and how many people applied.
 - The digest shows what just missed and which setting kept it out.
 - `--insights` explains the log, `--answer "1 yes" "2 no, too junior"` adds your opinion, `--try min_skills=2` shows what a change would have done to last
@@ -43,7 +46,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - `rate_jobs.py` lets a local model say which jobs fit, and checks that the words it quotes are really in the posting.
 
 ### Resume and applications
-- A resume that fails the check no longer replaces the approved one. It lands in `resume/draft`.
+- Your approved resume stays put. A new build is a draft until you approve it (`--publish`).
 - A4 paper. Years without months. A short honest page is fine.
 - Every number in a bullet is compared with your confirmed list, and shown when it was confirmed for something else.
 - `tools/pipeline.py`: what is due today, and whether your applications get answers. `--who "Acme"`: people you know there.

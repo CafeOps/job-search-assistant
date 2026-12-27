@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest import mock
 
 from helpers import Case, Web, card, client, job, posting
 
@@ -27,8 +28,35 @@ class Answers(unittest.TestCase):
         self.assertEqual(judge("Registered Nurse", type="Full-time"), "job type you don't want")
         self.assertEqual(judge("Truck Driver"), "title not on your list")
 
+    def test_the_least_pay_however_it_is_typed(self):
+        for typed, want in {"38000": (38000, 18.27), "\u00a338,000 a year": (38000, 18.27), "40k": (40000, 19.23), "2600 a month": (31200, 15.0), "21.50": (0, 21.5),
+                            "$22/hr": (0, 22), "": (0, 0)}.items():
+            self.assertEqual(start.least_pay(typed), want, typed)
+
+    def test_part_time_and_salaried_jobs_against_an_hourly_wish(self):
+        s = Settings(start.make_settings({**NURSE, "hours": "both", "pay": "17.50"}))
+        judge = lambda text, **more: rules.rejudge(job(title="Nurse", desc="Ward. " + text, location="Leeds, England", **more), s)
+        self.assertIsNone(judge("\u00a322 per hour, 20 hours per week"))
+        self.assertEqual(judge("Salary: \u00a320,000 a year"), "under hourly floor")
+        yearly = Settings(start.make_settings({**NURSE, "hours": "both", "pay": "40k"}))
+        self.assertIsNone(rules.rejudge(job(title="Nurse", desc="\u00a322 per hour, 20 hours per week", location="Leeds, England"), yearly))
+
     def test_the_word_that_counts(self):
-        self.assertEqual(start.title_words(["Registered Nurse", "Warehouse Worker", "cook"]), ["registered nurse", "warehouse worker", "cook", "nurse", "warehouse"])
+        fits = lambda wanted, title: rules.by_listing(job(title=title), Settings({"wanted_titles": start.title_words([wanted])})) is None and bool(
+            Settings({"wanted_titles": start.title_words([wanted])}).lane.search(title))
+        for wanted, good, bad in (("Registered Nurse", "RN - Med Surg", "Nursing Home Cook"), ("data analyst", "BI Analyst", "Data Entry Clerk"),
+                                  ("warehouse worker", "Warehouse Associate", "Truck Driver"), ("finance assistant", "Finance Officer", "Finance Director"),
+                                  ("pediatric nurse", "Nurse, Children's Ward", "Pediatric Dentist"), ("cashier", "Store Associate", "Cash Management Lead")):
+            self.assertTrue(fits(wanted, good), f"{wanted}: {good}")
+            self.assertFalse(fits(wanted, bad), f"{wanted}: {bad}")
+        self.assertIsNone(rules.judge(job(title="Director of Sales", seniority="Director"), Settings({"keywords": ["director of sales"], "location_words": ["chicago"]})))
+
+    def test_only_a_changed_answer_changes_a_setting(self):
+        old = start.make_settings(NURSE)
+        old["min_skills"], old["contracts"]["min_months"], old["linkedin"]["enabled"], old["wanted_titles"] = 1, 12, False, ["nurse", "matron"]
+        new = start.make_settings({**NURSE, "pay": "21.50"}, old)
+        self.assertEqual((new["min_skills"], new["contracts"], new["linkedin"]["enabled"], new["wanted_titles"]),
+                         (1, {"allowed": False, "hourly_floor": 21.5, "min_months": 12}, False, ["nurse", "matron"]))
 
     def test_what_was_set_by_hand_stays(self):
         old = {**start.make_settings(NURSE), "max_picks": 5, "email": {"mode": "smtp", "to": "sam@example.com"}}
@@ -79,7 +107,7 @@ class Conversation(Case):
         return web.add("seeMoreJobPostings", "").add("jobPosting/", posting("<p>We care for patients. Five years of experience and NMC registration.</p>"))
 
     def test_from_nothing_to_a_first_list_and_an_opinion(self):
-        said, store = self.talk(self.web(), "registered nurse", "Leeds", "yes", "", "", "", "", "", "Leeds Trust", "", "", "", "", "1 yes", "6")
+        said, store = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "Leeds Trust", "", "", "", "", "1 yes", "7")
         cfg = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg["linkedin"]["searches"], [{"location": "Leeds, England, United Kingdom", "distance": 25}])
         self.assertEqual(cfg["linkedin"]["employers"], ["Leeds Trust"])
@@ -98,9 +126,54 @@ class Conversation(Case):
         self.ai = Model
         original, start.Scan.__init__.__defaults__ = start.Scan.__init__.__defaults__, (*start.Scan.__init__.__defaults__[:-1], Model())
         self.addCleanup(setattr, start.Scan.__init__, "__defaults__", original)
-        said, store = self.talk(self.web(), "registered nurse", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "nights", "yes", "", "6")
-        self.assertIn("My skills and licences: phlebotomy", (self.folder / "about.txt").read_text(encoding="utf-8"))
+        said, store = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "nights", "yes", "8 years on a ward", "", "7")
+        self.assertIn("My experience: 8 years on a ward", (self.folder / "about.txt").read_text(encoding="utf-8"))
         self.assertIn('Your local AI: yes. It is ward work. ("We care for patients")', said)
+
+    def test_a_changed_answer_keeps_employers_that_were_added_by_hand(self):
+        by_hand = {"company": "Acme", "ats": "lever", "slug": "acme"}
+        cfg = {**start.make_settings(NURSE), "watchlist": [by_hand], "_added": {"watchlist": [], "employers": ["Old Trust"]}}
+        cfg["linkedin"]["employers"] = ["Old Trust", "Added By Hand"]
+        (self.folder / "scanner-config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        self.talk(self.web(), "3", "", "", "", "", "", "", "", "", "Leeds Trust", "", "", "", "", "7")
+        new = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
+        self.assertEqual((new["watchlist"], new["linkedin"]["employers"]), ([by_hand], ["Added By Hand", "Leeds Trust"]))
+
+    def test_a_name_that_several_employers_share(self):
+        t = start.Talk(self.store, client(), ask=lambda prompt: "2", say=lambda line: None)
+        found = [{"company": "Lakeside Health Ohio"}, {"company": "Lakeside Health Texas"}]
+        self.assertEqual(t.which("Lakeside Health", found), found[1])
+        self.assertEqual(t.which("Home Depot", [{"company": "The Home Depot"}, {"company": "Home Depot Canada"}]), {"company": "The Home Depot"})
+        self.assertIsNone(t.which("Nobody", []))
+
+    def test_an_area_instead_of_a_town(self):
+        web = self.web().add("typeaheadType=GEO", [{"id": "5", "displayName": "New York City Metropolitan Area"}])
+        web.add("/jobs/search?", card(1, "Line Cook", "Diner", "New York, NY"))
+        said, _ = self.talk(web, "cook", "", "New York", "yes", "", "", "", "", "18", "", "", "", "", "", "1 applied", "6", "7")
+        cfg = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
+        self.assertEqual((cfg["currency"], cfg["remote_country"]), ("USD", "United States"))
+        self.assertIn("1. Line Cook - Diner", said)
+        self.assertEqual(cfg["exclude_postings"], ["Diner | Line Cook | https://www.linkedin.com/jobs/view/1/"])     # applied: never offered again
+        self.assertIn("| Diner | Line Cook |  | Applied. Source: linkedin |", (self.folder / "PIPELINE.md").read_text(encoding="utf-8"))
+        self.assertIn("1 applications sent", said)
+
+    def test_an_employer_without_openings_today_is_kept(self):
+        web = self.web().add("companies.csv", "ats,name,slug,url,options\nlever,Acme,acme,https://jobs.lever.co/acme,\n").add("postings/acme", [])
+        t = start.Talk(self.store, client(web), say=lambda line: None)
+        self.assertEqual(t.employers(["Acme"], start.make_settings(NURSE))["watchlist"], [{"company": "Acme", "ats": "lever", "slug": "acme"}])
+
+    def test_times_and_folders(self):
+        typed, ran = ["25:00", "soon", "7:30 pm"], []
+        t = start.Talk(self.store, client(), ask=lambda prompt: typed.pop(0), say=lambda line: None)
+        t.file, cfg = self.folder / "c.json", start.make_settings(NURSE)
+        with mock.patch.object(start.subprocess, "run", lambda command, check: ran.append(command) or mock.Mock(returncode=0)), \
+                mock.patch.object(start.sys, "platform", "win32"):
+            t.daily(cfg)
+        self.assertEqual((ran[0][-1], cfg["email"]["open_list"]), ("19:30", True))
+        folders = [str(start.HERE), str(self.folder / "mine")]
+        with mock.patch.object(start.paths, "is_chosen", lambda: False), mock.patch.object(start.paths, "data_dir", lambda: self.folder), \
+                mock.patch.object(start.paths, "set_data_dir", lambda p: p):
+            self.assertEqual(start.data_folder(lambda prompt: folders.pop(0), lambda line: None).name, "mine")      # never inside the kit
 
     def test_the_second_time_it_is_a_menu(self):
         (self.folder / "scanner-config.json").write_text(json.dumps(start.make_settings(NURSE)), encoding="utf-8")

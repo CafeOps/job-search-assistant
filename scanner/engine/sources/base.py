@@ -139,12 +139,35 @@ def page_text(page):
     return paragraphs(html.unescape(out)) if re.search(r"</?(?:p|li|div|ul|h\d)>", out) else out       # some pages escape their HTML twice
 
 
+def job_data(page):
+    """The posting as many sites write it for search engines (schema.org JobPosting), or {}."""
+    for block in re.findall(r"""(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>""", page or ""):
+        try:
+            found = json.loads(html.unescape(block) if "&quot;" in block else block, strict=False)
+        except ValueError:
+            continue
+        todo = found if isinstance(found, list) else [found, *(found.get("@graph") or [])] if isinstance(found, dict) else []
+        for x in todo:
+            if isinstance(x, dict) and "JobPosting" in str(x.get("@type")):
+                return x
+    return {}
+
+
 def read_page(job, ctx, label, address=None):
     """read() for a site whose postings are plain web pages."""
     status, page = ctx.client.get(address or job["link"])
     if status in (404, 410):
         return "closed"
-    job["desc"] = page_text(page) if status == 200 else ""
+    facts = job_data(page) if status == 200 else {}
+    text = paragraphs(html.unescape(str(facts.get("description") or "")))
+    job["desc"] = text if len(text) > 200 else page_text(page) if status == 200 else ""
+    pay = facts.get("baseSalary") if isinstance(facts.get("baseSalary"), dict) else {}
+    value = pay.get("value") if isinstance(pay.get("value"), dict) else {}
+    if value.get("minValue") and not job.get("salary_box") and not job.get("salary_struct"):
+        job["salary_struct"] = {"min": value["minValue"], "max": value.get("maxValue"), "currency": pay.get("currency"), "interval": value.get("unitText")}
+    if facts.get("employmentType") and not job.get("type"):
+        kinds = facts["employmentType"] if isinstance(facts["employmentType"], list) else [facts["employmentType"]]
+        job["type"] = ", ".join(str(k).replace("_", "-").lower() for k in kinds)
     if len(job["desc"]) > 200:
         return "ok"
     ctx.report.could_not_read(label, f"HTTP {status}" if status != 200 else "the page has no text without a browser")

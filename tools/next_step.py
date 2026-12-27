@@ -33,6 +33,8 @@ def statuses(text):
 def next_step(text):
     """-> (what, guide), or None when nothing is pending."""
     now = statuses(text)
+    if now.get("intake", "").startswith("quick start (five") and now.get("scan", "").startswith(("tested", "not wanted")):
+        return "the rest of the interview (AGENTS.md, quick start, step 5)", "docs/01-intake-interview.md"
     for key, what, guide in STEPS:
         value = now.get(key, "")
         if key == "persona":
@@ -45,6 +47,9 @@ def next_step(text):
 
 def describe(data):
     file = Path(data) / "PROGRESS.md"
+    if not file.exists() and (Path(data) / "scanner-config.json").exists():
+        return ("Next: this user already finds jobs with scanner/start.py. Keep scanner-config.json as it is and don't ask again what it answers. Then "
+                "start at stage 0 in AGENTS.md for the rest.")
     if not file.exists():
         return "Next: a new user. Start at stage 0 in AGENTS.md."
     step = next_step(file.read_text(encoding="utf-8", errors="replace"))

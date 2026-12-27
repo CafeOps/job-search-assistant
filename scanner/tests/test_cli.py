@@ -7,7 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from helpers import BASE, HERE, Case, job
+from helpers import HERE, Case
 
 SCANNER = HERE.parent
 QUIET = {"keywords": [], "linkedin": {"enabled": False}, "watchlist": []}

@@ -7,7 +7,7 @@
 - Reads your mailbox only if you turn on `job_alerts`: read only, and only mail from LinkedIn's alert addresses.
 - Keeps your email app password in your computer's own password store (Windows Credential Manager, macOS Keychain).
 - Keeps your files in a folder you choose, outside the kit. The scan's log stays there too.
-- Downloads a public list of employers once a month when you look one up by name. Nobody learns which one you looked for.
+- Downloads a public list of employers once a month, to look employers up on your computer. LinkedIn also sees the names you look for there.
 
 ## What the scan does not do
 

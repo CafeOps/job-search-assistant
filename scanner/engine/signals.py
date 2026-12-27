@@ -20,7 +20,7 @@ _WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven
 _Y = r"(?:\d{1,2}|" + "|".join(_WORDS) + r")"
 _YEARS = re.compile(rf"\b({_Y})\s*(?:\(\d+\)\s*)?(?:\+|plus)?\s*(?:(?:-|\u2013|to)\s*{_Y}\s*)?(?:\(\d+\)\s*)?(?:\+\s*)?(?:or more\s+)?years?['\u2019]?\s*"
                     rf"(?:of\s+)?(?:[\w/&,'-]+\s+){{0,6}}?experience|experience\s*(?:of\s*|:\s*)?(?:at least\s*)?({_Y})\s*\+?\s*years", re.I)
-_PAPER = re.compile(r"\b(?:degree|diploma|certificate|certification|licen[cs]ed?|registration|registered with|nvq|"
+_PAPER = re.compile(r"\b(?:(?<!high )(?<!strong )(?<!great )degree(?! of (?!science|arts|education|nursing))|diploma|certificate|certification|licen[cs]ed?|registration(?! (?:fee|form|number))|registered with|nvq|"
                     r"red seal|journeyman|apprenticeship|ged|high school|bachelor|master'?s|driver'?s? licen[cs]e|driving licen[cs]e)\b", re.I)
 
 
@@ -46,6 +46,8 @@ def asks_for(desc, most=110):
     out = []
     for rx in (_YEARS, _PAPER):
         for m in rx.finditer(desc or ""):
+            if rx is _YEARS and (years_asked(m.group(0)) or 99) > 25:
+                continue                # "celebrating over 30 years of experience" is about the employer
             start = max(desc.rfind(x, 0, m.start()) for x in ("\n", ". ", "; ", "\u2022")) + 1
             end = min((i for i in (desc.find(x, m.end()) for x in ("\n", ". ", "; ", "\u2022")) if i > 0), default=len(desc))
             line = " ".join(desc[start:end].split()).strip(" -*.:")

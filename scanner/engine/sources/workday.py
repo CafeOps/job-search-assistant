@@ -12,9 +12,11 @@ PAGE = 20
 
 
 def days_ago(posted):
-    """'Posted 3 Days Ago' -> 3. None when it says nothing useful."""
+    """'Posted 3 Days Ago' -> 3. '30+ Days Ago' can be a year, so it counts as 365. None when it says nothing useful."""
     posted = (posted or "").lower()
     n = re.search(r"\d+", posted)
+    if "+" in posted:
+        return 365
     return 0 if "today" in posted else 1 if "yesterday" in posted else int(n.group()) if n else None
 
 

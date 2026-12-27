@@ -9,7 +9,7 @@ def _pick(n, j, s, today):
     if s.flag_companies and s.flag_companies.search(j["company"]):
         flags.append("Check first: on your flag list.")
     if s.agencies and s.agencies.search(j["company"]):
-        flags.append("Agency: RATE-FIRST. No resume until the client and rate are settled.")
+        flags.append("A staffing agency: ask who the employer is and what it pays before you send a resume.")
     if not j.get("pay"):
         flags.append("No pay posted: get the number first.")
     if j.get("date_unknown"):
@@ -33,7 +33,7 @@ def _pick(n, j, s, today):
 
 def _close(near, picks, limit):
     """The jobs that just missed. On a day without picks, show more of them."""
-    near = sorted((j for j in near if j.get("gap", 9) <= (1 if picks else 2)), key=lambda j: (j["gap"], j["age_hours"]))
+    near = sorted((j for j in near if j.get("gap", 9) <= (1 if picks else 2)), key=lambda j: (not j.get("chosen"), j["gap"], j["age_hours"]))
     near = near[:limit if picks else max(limit, 5) if limit else 0]
     if not near:
         return []

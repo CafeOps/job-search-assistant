@@ -55,7 +55,7 @@ After stage 0, ask: "What would help most right now?
 | 2. Harvest | `docs/02-document-harvest.md` | `harvest: done (N files)` or `harvest: skipped` |
 | 3. Intake | `docs/01-intake-interview.md` | `intake: confirmed` |
 | 4. Rules | `docs/03-resume-rules.md` (the rules) | `rules: confirmed` |
-| 5. Resume | `docs/03-resume-rules.md` (the resume pass) | `resume: approved YYYY-MM-DD (gate: automatic PASS, visual PASS, user approved): <paths>`, written only after the quality gate: `<python> tools/build_resume.py` shows no FAIL, you have OPENED AND LOOKED AT every page image in `<data>/resume/preview/` and passed the visual checklist in `docs/03-resume-rules.md`, and the user approved the page |
+| 5. Resume | `docs/03-resume-rules.md` (the resume pass) | `resume: approved YYYY-MM-DD (gate: automatic PASS, visual PASS, user approved): <paths>`, written only after the quality gate: `<python> tools/build_resume.py` shows no FAIL, you have OPENED AND LOOKED AT every page image in `<data>/resume/preview/` and passed the visual checklist in `docs/03-resume-rules.md`, the user approved the page, and you ran it with `--publish` |
 | 6. Daily scan | `docs/06-daily-scan.md` | `scan: tested`, then `email: verified (date)`, or `email: not wanted` for digest only |
 | 7. Applying | `docs/07-apply-on-behalf.md` | `browser: ready` or `browser: manual packets` |
 

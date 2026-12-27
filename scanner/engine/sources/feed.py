@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import email.utils
 
+from linkedin_jobs import paragraphs
+
 from ..jobs import make_job, parse_when
 from .base import Board, collect, fetch_xml, read_page
 
@@ -36,4 +38,7 @@ class Feed(Board):
         return collect(ctx, entry.get("company") or "RSS feed", [*root.iter("item"), *root.iter(ATOM + "entry")], make)
 
     def read(self, job, ctx):
-        return read_page(job, ctx, self.label)
+        state = read_page(job, ctx, self.label)
+        if state == "failed" and len(job.get("headline") or "") > 80:        # better the feed's own words than nothing
+            job["desc"], state = paragraphs(job["headline"]), "ok"
+        return state
