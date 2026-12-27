@@ -6,6 +6,7 @@ Staleness triggers (check once per resume session): new title, new cert, degree 
 with a number, 8 weeks passed.
 
 - Line width band (Rule 1): ___ to ___ characters, measured on: <font, size, file>
+- Paper: Letter
 - Bullets per role (Rule 2): current ___, previous ___, older ___
 - Lanes for the current role:
 - Title layers (Rule 3): HR title ______ / resume title ______ / LinkedIn title ______

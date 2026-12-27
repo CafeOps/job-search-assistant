@@ -1,10 +1,11 @@
 # 09. What your tool can do, and the fallbacks
 
-Two families, both on a paid plan:
+Tested with two families, both on a paid plan:
 - **ChatGPT:** Codex (app or terminal), or the ChatGPT desktop app.
 - **Claude:** Claude Code (the Code tab in the desktop app, or a terminal), or the Claude desktop app.
 
-The workflow is the same in both. Decide from abilities, not the app's name.
+Any other assistant that can read files and run commands on the user's computer should manage the same workflow (`GEMINI.md`
+points to AGENTS.md for Gemini CLI). It is not tested, so go one step at a time. Decide from abilities, not the app's name.
 
 ## Abilities and fallbacks
 
@@ -17,13 +18,19 @@ connected in their app. Browser control needs the readiness test below.
 | Runs on the user's own computer (a cloud sandbox can't reach their folders or scheduler) | harvest, scheduling, password store | the user runs that command on their computer |
 | Network | the job scan | the user runs the scan on their computer |
 | Scheduler | the daily run | the user runs the scan when they want it |
-| Mail connector (Gmail connected in ChatGPT or Claude settings) | daily email, no password stored | SMTP app password, or digest-only |
-| Password store plus a window or terminal | SMTP fallback | digest-only |
+| Password store plus a window or terminal | daily email by app password, reading job alert emails | mail connector, or digest-only |
+| Mail connector (Gmail connected in ChatGPT or Claude settings) | daily email without a stored password, "check my replies" | app password, or digest-only |
 | Browser control | filling in applications | application packet the user fills in |
 
 ## The daily email: pick one
 
-1. **Mail connector** (simplest). The user connects Gmail in the app's settings once. The scheduled run asks
+1. **App password (SMTP). Recommended:** plain Python sends the file, no AI reads it, and the same password lets the scan read
+   LinkedIn's job alert emails (`docs/06-daily-scan.md`). `tools/email_setup.py --install-deps` (ask first), then
+   `--configure --provider gmail --from <sender> --to <recipient>`. The user makes an app password (Gmail: turn
+   on 2-Step Verification, then https://myaccount.google.com/apppasswords. Work, school and security-key-only
+   accounts often can't, and Outlook.com accounts are often refused), runs `--password` themselves and pastes it into the box
+   that opens. The password never goes through the chat. Then an approved `--test`.
+2. **Mail connector** (nothing to set up beyond connecting Gmail in the app). The scheduled run asks
    the app's command line to send the digest file:
    - Claude: `scanner/run.ps1 -Mail claude` or `MAIL=claude bash scanner/run.sh` (runs `claude -p`). Check the
      Gmail tool's name with `/mcp` in Claude Code and set `email.claude_tool` if it differs.
@@ -38,12 +45,7 @@ connected in their app. Browser control needs the readiness test below.
    First, in a fresh PowerShell or Terminal, check that the command exists (`Get-Command codex` or
    `Get-Command claude`, Mac `which codex`): the scheduled task can only run what is on the PATH. Then do
    one approved real run (`scanner\run.ps1 -Mail codex`). It fails safe: with no `SENT` line it stops with
-   "email not confirmed" and the picks stay queued. Read `<data>/scan/out/<date>.log`. If it fails, use SMTP.
-2. **SMTP fallback** (no connector). `tools/email_setup.py --install-deps` (ask first), then
-   `--configure --provider gmail --from <sender> --to <recipient>`. The user makes an app password (Gmail: turn
-   on 2-Step Verification, then https://myaccount.google.com/apppasswords. Work, school and security-key-only
-   accounts often can't), runs `--password` themselves and pastes it into the box that opens. The password
-   never goes through the chat. Then an approved `--test`.
+   a failure that `--status` and the next digest show, and the picks stay queued. If it fails, use the app password.
 3. **Digest-only.** No email. The scan writes the digest file and the picks stay queued until the user has read
    it (`docs/06-daily-scan.md`).
 

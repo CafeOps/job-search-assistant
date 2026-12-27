@@ -1,0 +1,19 @@
+{
+  "keywords": ["administrative assistant", "receptionist", "office coordinator", "customer service representative"],
+  "wanted_titles": ["administrative assistant", "receptionist", "office coordinator", "customer service representative", "administrative", "office", "customer service"],
+  "title_exclude_words": ["senior", "manager", "sales"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Phoenix, Arizona, United States", "distance": 20}]},
+  "skills": ["phones", "scheduling", "microsoft office", "data entry", "front desk"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["weekends", "commission"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": false,
+  "remote_country": "United States",
+  "currency": "USD",
+  "pay_floor": 0,
+  "contracts": {"allowed": true, "hourly_floor": 20.0},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": []
+}

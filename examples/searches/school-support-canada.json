@@ -1,0 +1,19 @@
+{
+  "keywords": ["school secretary", "office administrator", "educational assistant", "custodian"],
+  "wanted_titles": ["school secretary", "office administrator", "educational assistant", "custodian", "secretary", "office", "educational"],
+  "title_exclude_words": ["senior", "director", "principal"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Winnipeg, Manitoba, Canada", "distance": 20}]},
+  "skills": ["student records", "front office", "first aid", "scheduling"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["split shift", "evenings"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": false,
+  "remote_country": "Canada",
+  "currency": "CAD",
+  "pay_floor": 0,
+  "contracts": {"allowed": true, "hourly_floor": 20.0},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": ["canada-job-bank"]
+}

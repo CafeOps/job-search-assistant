@@ -1,0 +1,286 @@
+import datetime as dt
+import unittest
+
+from helpers import NOW, job, settings
+
+from engine import contracts, places, rules, signals
+from engine.jobs import (cities, job_key, merge_duplicates, ms_to_iso, norm_company, norm_title, old_key, parse_when,
+                         resolve_dates)
+from engine.settings import words
+from engine.sources import rank
+
+TODAY = NOW.date()
+NOTHING = ({"ids": {}, "keys": {}}, {"ids": set(), "keys": {}}, TODAY)
+
+
+def ago(days):
+    return (TODAY - dt.timedelta(days=days)).isoformat()
+
+
+class Words(unittest.TestCase):
+    def test_boundaries(self):
+        self.assertIsNone(words(["sql"]).search("We use NoSQL"))
+        self.assertIsNone(words(["excel"]).search("an excellent team"))
+        self.assertTrue(words(["c++"]).search("Skills: C++, Python"))
+        self.assertTrue(words([".net"]).search("uses .NET today"))
+
+    def test_one_skill_with_several_names_counts_once(self):
+        s = settings(stack_terms=[["sql", "postgresql", "t-sql"], "python"], core_terms=[["sql", "postgresql"]])
+        j = job(desc="PostgreSQL, T-SQL and SQL")
+        self.assertEqual(rules.judge(j, s), "too few of your skills")
+        self.assertEqual(j["stack_hits"], ["sql"])
+        self.assertIsNone(rules.judge(job(desc="PostgreSQL and Python"), s))
+
+    def test_skill_in_the_title_counts(self):
+        self.assertIsNone(rules.judge(job(title="SQL Data Analyst", desc="Python daily"), settings()))
+
+    def test_core_skill_is_needed_even_without_other_skills(self):
+        s = settings(stack_terms=[], core_terms=["registered nurse"], lane_title_words=[])
+        self.assertEqual(rules.judge(job(title="Ward Clerk", desc="Answer phones"), s), "a must-have word is missing")
+        self.assertIsNone(rules.judge(job(title="Registered Nurse", desc="Care for patients"), s))
+
+
+class Contracts(unittest.TestCase):
+    def test_months(self):
+        for text, want in {"6 month contract": 6, "Term: 1 year": 12, "six (6) month contract": 6, "Term: 6 months in Toronto": 6,
+                           "contract of 6 to 12 months": 6, "long-term contract": 999, "10 years experience in a contract role": None,
+                           "5 years in a similar role, contract": None}.items():
+            with self.subTest(text):
+                self.assertEqual(contracts.contract_months(text), want)
+
+    def judge(self, title="Data Analyst", kind="Contract", text="", **c):
+        j = job(title=title, desc="SQL Python Tableau. " + text, type=kind)
+        return rules.judge(j, settings(contracts={"allowed": True, "min_months": 12, **c})), j["flags"]
+
+    def test_length(self):
+        self.assertEqual(self.judge(text="3 month contract.")[0], "short contract")
+        self.assertEqual(self.judge(text="10 years experience. 3 month contract.")[0], "short contract")
+        self.assertEqual(self.judge(title="Data Analyst (3 month contract)", text="Contract role.")[0], "short contract")
+        self.assertIn("contract length unknown", self.judge(text="Contract role.")[1])
+
+    def test_kind_is_read_from_the_text_when_the_type_only_says_full_time(self):
+        self.assertEqual(self.judge(kind="Full time", text="This is a 3 month contract position.")[0], "short contract")
+        self.assertEqual(self.judge(title="Data Analyst (Contract)", kind="", text="3 month contract.")[0], "short contract")
+
+    def test_short_contract_that_can_turn_permanent_is_kept_and_says_so(self):
+        why, flags = self.judge(text="3 month contract-to-hire")
+        self.assertIsNone(why)
+        self.assertIn("the first term is 3 months, under your 12", flags)
+
+    def test_choices(self):
+        self.assertEqual(self.judge(allowed=False)[0], "contract")
+        self.assertEqual(self.judge(text="12 month contract.", contract_to_perm_only=True)[0], "contract (not to perm)")
+        self.assertEqual(self.judge(text="12 month contract. $35 - $45 per hour", hourly_floor=50)[0], "under hourly floor")
+
+
+class Places(unittest.TestCase):
+    def ok(self, location, s=None, **extra):
+        return places.eligible(job(location=location, **extra), s or settings())
+
+    def test_city_and_remote(self):
+        self.assertEqual(self.ok("Chicago, IL"), (True, None))
+        self.assertEqual(self.ok("Remote - US"), (True, None))
+        self.assertFalse(self.ok("Remote - Canada")[0])
+        self.assertFalse(self.ok("Boston, MA")[0])
+        self.assertFalse(self.ok("London, United Kingdom", src="linkedin", remote_search=True)[0])
+
+    def test_unknown_country_is_kept_with_a_note(self):
+        for where in ("Remote", "Remote - Narnia"):
+            ok, note = self.ok(where)
+            self.assertTrue(ok)
+            self.assertIn("remote country unknown", note)
+
+    def test_a_whole_country_is_probably_remote(self):
+        ok, note = self.ok("United States", src="linkedin")
+        self.assertTrue(ok)
+        self.assertIn("probably remote", note)
+        self.assertFalse(self.ok("Canada", src="linkedin")[0])
+
+    def test_country_code_ca_is_canada_not_california(self):
+        canada = settings(location_words=["toronto"], remote_country="Canada")
+        self.assertEqual(self.ok("Remote", canada, remote_search=True, country_hint="CA"), (True, None))
+        self.assertFalse(self.ok("Remote", canada, remote_search=True, country_hint="US")[0])
+        self.assertEqual(self.ok("Remote, ON", canada), (True, None))
+
+    def test_country_names(self):
+        self.assertIn("united states", places.countries_in("Austin, TX"))
+        self.assertNotIn("united states", places.countries_in("Remote in or around town"))
+        self.assertNotIn("mexico", places.countries_in("Santa Fe, New Mexico"))
+
+    def test_place_that_is_not_known_yet_is_never_a_no(self):
+        two = job(location="2 Locations", src="workday")
+        self.assertIsNone(rules.late({**two, "age_hours": 1}, settings()))
+        two["uncertain"] = "the full posting could not be opened"
+        self.assertIsNone(rules.judge(two, settings()))
+
+
+class SameJob(unittest.TestCase):
+    def test_names(self):
+        self.assertEqual(norm_company("Acme, Inc."), norm_company("ACME"))
+        self.assertNotEqual(norm_company("Acme Health"), norm_company("Acme"))
+        self.assertEqual(norm_title("Analyst I"), norm_title("Analyst 1"))
+        self.assertNotEqual(norm_title("Analyst I"), norm_title("Analyst II"))
+        self.assertEqual(norm_title("Data Analyst (Hybrid)"), norm_title("Data Analyst"))
+        self.assertEqual(cities(job(location="Greater Chicago Area")), {"chicago"})
+
+    def merge(self, *jobs):
+        kept, dropped = merge_duplicates(jobs, rank)
+        return [j["id"] for j in kept], len(dropped)
+
+    def test_two_sites_one_job(self):
+        li, gh = job(src="linkedin", jid="9", desc="", published="2027-02-06"), job(published="", company="Acme Inc.")
+        kept, dropped = merge_duplicates([li, gh], rank)
+        self.assertEqual([k["source"] for k in kept], ["greenhouse"])
+        self.assertEqual(kept[0]["published_at"], "2027-02-06")     # the missing date comes from the other copy
+        self.assertEqual(len(dropped), 1)
+
+    def test_the_same_title_in_another_city_is_another_job(self):
+        ids, dropped = self.merge(job(location="Vancouver, BC"), job(src="linkedin", jid="2", location="Chicago, IL"))
+        self.assertEqual((len(ids), dropped), (2, 0))
+
+    def test_two_openings_on_one_site_are_two_jobs(self):
+        self.assertEqual(self.merge(job(jid="1"), job(jid="2"))[1], 0)
+
+
+class AlreadyKnown(unittest.TestCase):
+    def sent(self, j, key, value):
+        return rules.early(j, settings(), {"ids": {}, "keys": {key: value}}, *NOTHING[1:]) == "already sent"
+
+    def test_repost_under_a_new_id(self):
+        j = job(src="linkedin", jid="77")
+        self.assertTrue(self.sent(j, job_key(j), f"{ago(10)}|linkedin"))
+        self.assertFalse(self.sent(j, job_key(j), f"{ago(61)}|linkedin"))
+        self.assertFalse(self.sent(job(src="linkedin", location="Boston, MA"), job_key(j), f"{ago(10)}|linkedin"))
+
+    def test_second_opening_on_an_employers_own_board_is_new(self):
+        j = job(jid="2")
+        self.assertFalse(self.sent(j, job_key(j), f"{ago(3)}|greenhouse"))
+        self.assertTrue(self.sent(j, job_key(j), f"{ago(3)}|linkedin"))
+
+    def test_memory_from_older_versions_still_counts(self):
+        j = job()
+        self.assertTrue(self.sent(j, old_key(j), ago(10)))
+
+    def test_applied(self):
+        s = settings(exclude_postings=["Acme | Data Analyst (Term)", "Bolt | Clerk | https://jobs.example.com/linkedin/5", "no bar here"])
+        same = job(src="linkedin", company="Acme Inc.", title="Data Analyst - Term")
+        self.assertEqual(rules.early(same, s, *NOTHING), "already applied")
+        self.assertIsNone(rules.early(job(company="Acme Health", title="Data Analyst (Term)"), s, *NOTHING))
+        self.assertIsNone(rules.early(job(title="Data Lead"), s, *NOTHING))
+        self.assertEqual(rules.early(job(src="linkedin", company="Bolt", title="Clerk", jid="5"), s, *NOTHING), "already applied")
+        self.assertIsNone(rules.early(job(src="linkedin", company="Bolt", title="Clerk", jid="6"), s, *NOTHING))
+
+    def test_include_companies_limits_linkedin_only(self):
+        s = settings(include_companies=["university", "school board"])
+        self.assertEqual(rules.early(job(src="linkedin"), s, *NOTHING), "employer not on include list")
+        self.assertIsNone(rules.early(job(src="linkedin", company="Lakeside University"), s, *NOTHING))
+        self.assertIsNone(rules.early(job(), s, *NOTHING))
+
+
+class TemporaryWork(unittest.TestCase):
+    def test_every_trade_has_its_own_word_for_it(self):
+        for title, text in (("Bank Nurse", ""), ("RN - PRN", ""), ("Supply Teacher", ""), ("Office Administrator (Maternity Cover)", ""), ("Receptionist", "12 month FTC."),
+                            ("Clerk", "This is a temporary full-time position."), ("Cook", "Casual position, as needed."), ("Nurse", "Contract length: 6 months"),
+                            ("Project Officer", "Fixed-term contract until March."), ("Aide", "Per diem position.")):
+            with self.subTest(title + " " + text):
+                self.assertEqual(rules.judge(job(title=title, desc="SQL Python Tableau. " + text), settings(contracts={"allowed": False}, lane_title_words=[])), "contract")
+
+    def test_a_permanent_job_about_contracts_is_not_one(self):
+        for title, text in (("Contract Administrator", ""), ("Buyer", "Negotiate contract terms with vendors."), ("Trainer", "Help people on temporary assignments settle in."),
+                            ("Clerk", "Contract length: permanent"), ("Teller", "TD Bank is hiring. Bank holidays off."), ("Driver", "Per diem for travel.")):
+            with self.subTest(title + " " + text):
+                self.assertIsNone(rules.judge(job(title=title, desc="SQL Python Tableau. " + text), settings(contracts={"allowed": False}, lane_title_words=[])))
+
+
+class Levels(unittest.TestCase):
+    def test_someone_who_wants_director_roles_gets_them(self):
+        j = lambda: job(title="Director of Data", seniority="Director", desc="SQL Python Tableau Excel")
+        self.assertEqual(rules.judge(j(), settings(title_exclude_seniority=["director"], title_exceptions=["director of data"])), "level too senior")
+        self.assertIsNone(rules.judge(j(), settings(title_exclude_seniority=["junior"])))
+
+    def test_job_types(self):
+        want = lambda kind, **over: rules.judge(job(type=kind), settings(**over))
+        self.assertEqual(want("Seasonal"), "job type you don't want")
+        self.assertIsNone(want("Internship", keywords=["marketing intern"]))
+        self.assertIsNone(want("Seasonal", exclude_types=[]))
+        self.assertEqual(want("Bank", exclude_types=["bank", "part-time"]), "job type you don't want")
+        self.assertIsNone(want("Full-time, Part-time", exclude_types=["part-time"]))        # it can be had full-time
+
+    def test_the_text_can_name_the_job_when_the_title_does_not(self):
+        s = settings(lane_title_words=["nurse"], stack_terms=[], core_terms=[], title_exclude_words=["veterinary"])
+        judge = lambda text: rules.judge(job(title="Screening Practitioner", desc=text), s)
+        self.assertIsNone(judge("Clinics in Leeds. We are looking for a registered nurse to join us."))
+        self.assertEqual(judge("We are looking for a registered veterinary nurse."), "title not on your list")
+        self.assertEqual(judge("You will work next to a nurse."), "title not on your list")
+
+    def test_a_word_in_the_users_own_title_is_not_held_against_it(self):
+        s = settings(keywords=["staff nurse", "account manager"], title_exclude_seniority=["senior", "staff", "manager"])
+        title = lambda t: rules.by_listing(job(title=t), s)
+        self.assertIsNone(title("Staff Nurse - Ward 4"))
+        self.assertIsNone(title("Account Manager"))
+        self.assertEqual(title("Senior Staff Nurse"), "title too senior")
+        self.assertEqual(title("Staff Engineer"), "title too senior")
+
+    def test_jobs_nobody_outside_can_get(self):
+        self.assertEqual(rules.early(job(title="Data Analyst (Internal Applicants Only)"), settings(), *NOTHING), "internal applicants only")
+        self.assertEqual(rules.judge(job(desc="SQL Python Tableau. Open to current employees only."), settings()), "internal applicants only")
+        self.assertEqual(rules.judge(job(desc="SQL Python Tableau. This post is only open to existing Leeds Teaching Hospitals staff."), settings()),
+                         "internal applicants only")
+        self.assertIsNone(rules.judge(job(desc="SQL Python Tableau. Work with internal applicants and teams."), settings()))
+        self.assertIsNone(rules.judge(job(desc="SQL Python Tableau. This job is only open to current residents of Illinois."), settings()))
+
+    def test_internship_is_not_internal(self):
+        self.assertEqual(rules.judge(job(type="Internship"), settings()), "job type you don't want")
+        self.assertIsNone(rules.judge(job(type="Internal transfer"), settings()))
+
+
+class Signals(unittest.TestCase):
+    def test_what_a_posting_asks_for(self):
+        text = "About us: 40 years of history.\n- Minimum of five (5) years of hands-on kitchen experience\n- Food handler certificate\n- Weekends"
+        self.assertEqual(signals.asks_for(text), ["Minimum of five (5) years of hands-on kitchen experience", "Food handler certificate"])
+        self.assertEqual(signals.asks_for("Be kind."), [])
+        self.assertEqual(signals.years_asked(text), 5)
+
+    def test_office_days(self):
+        for text, days in {"Hybrid, 3 days a week in the office": 3, "2 required office days a week": 2, "in office 4 days": 4,
+                           "fully on-site role": 5, "Work from home": None, "5 days of paid leave": None,
+                           "three days per week on-site": 3}.items():
+            with self.subTest(text):
+                self.assertEqual(signals.office_days(text), days)
+
+    def test_years(self):
+        for text, years in {"5+ years of experience": 5, "3-5 years experience": 3, "minimum 8 years of progressive HR experience": 8,
+                            "our 25 year history": None, "experience: 4 years": 4}.items():
+            with self.subTest(text):
+                self.assertEqual(signals.years_asked(text), years)
+
+    def test_notes_never_reject(self):
+        s = settings(max_office_days=2, years_experience=4, watch_for=["on-call", ["travel", "travelling"]])
+        j = job(desc="SQL Python Tableau. 4 days a week in the office. 8+ years of experience. On-call rotation, some travelling.")
+        self.assertIsNone(rules.judge(j, s))
+        self.assertEqual(j["concerns"], ["Asks for 4 office days a week. Your limit is 2.",
+                                         "Asks for 8 years of experience. You have 4.", "Mentions: on-call, travel."])
+
+
+class Dates(unittest.TestCase):
+    def test_reading(self):
+        self.assertEqual(ms_to_iso(0), "")
+        self.assertEqual(parse_when("1970-01-01"), (None, False))
+        self.assertEqual(parse_when(1770000000000), (None, False))     # a number where text belongs
+
+    def test_age(self):
+        now = dt.datetime(2026, 11, 7, 12, tzinfo=dt.timezone.utc)
+        j = job(published="2026-11-05T00:00:00+01:00")
+        resolve_dates(j, now, {})
+        self.assertAlmostEqual(j["age_hours"], 61, delta=0.1)
+
+    def test_no_date_uses_first_seen(self):
+        j = job(published="", updated="2026-01-01T00:00:00Z")
+        resolve_dates(j, NOW, {})
+        self.assertTrue(j["date_unknown"])
+        self.assertIn("date unknown", j["posted"])
+        self.assertLess(j["age_hours"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

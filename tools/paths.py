@@ -28,7 +28,7 @@ def config_path():
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
         return Path(base) / APP / "config.json"
-    return Path.home() / ".config" / APP / "config.json"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / APP / "config.json"
 
 
 def legacy_dir():

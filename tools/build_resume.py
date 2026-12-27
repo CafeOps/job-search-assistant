@@ -3,17 +3,20 @@
 Usage:
   <python> tools/build_resume.py <data>/resume/resume.md
   options: --pages 2 (allowed pages, default 1)   --spacing compact|normal|roomy|relaxed|airy (force a layout)
-           --suffix Endpoint (variant name)       --profile <folder> (where RESUME-RULES, VOICE, NUMBERS live)
+           --suffix Healthcare (variant name)       --profile <folder> (where RESUME-RULES, VOICE, NUMBERS live)
            --out <folder> (write elsewhere, for samples and tests)   --no-pdf (Word file only, no gate)
+           --paper a4|letter (default: the "Paper:" line in RESUME-RULES.md, else letter, for the US and Canada)
+           --publish (a draft that was checked by hand becomes the live resume)
 
 What it does:
   1. Builds First_Last_Resume.docx: one column, Calibri, real Title, Heading and bullet styles, contact details
      in the page body, no tables, text boxes, images, headers or footers. That is what ATS software reads best.
   2. Makes the PDF (Word on Windows, LibreOffice on Mac/Linux) in five layouts, compact to airy, and keeps the
      one that fills the page best without going past the allowed page count.
-  3. Moves the previous live files to <data>/resume/history/NN_YYYY-MM-DD/ first. Nothing is deleted.
+  3. Runs the QUALITY GATE. Only a build without a FAIL replaces the files in <data>/resume/live/, and the previous ones go to
+     <data>/resume/history/NN_YYYY-MM-DD/. A build that fails lands in <data>/resume/draft/ and live/ stays as it was.
   4. Renders every page to <data>/resume/preview/page-N.png.
-  5. Prints the QUALITY GATE and exits 1 if anything FAILs. Fix it in resume.md, then build again.
+  5. Exits 1 if anything FAILs. Fix it in resume.md, then build again.
   6. The AI then OPENS AND LOOKS AT the page images and works through the visual checklist in docs/03.
      A script can't judge how a page looks.
 Needs python-docx. Better with pypdf (text check) and pypdfium2 + pillow (page images). pdftoppm also works.
@@ -43,7 +46,8 @@ DEFAULT_BANNED = ["leveraged", "spearheaded", "streamlined", "seamless", "seamle
                   "passionate", "dynamic", "results-driven", "go-getter", "in order to", "it is worth noting",
                   "responsible for", "helped to", "utilized", "cutting-edge", "best-in-class", "proven track record"]
 MONTH = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec) \d{4}"
-DATE_RE = re.compile(rf"^({MONTH} to ({MONTH}|Present)|\d{{4}}|In progress)$")
+DATE_RE = re.compile(rf"^(({MONTH}|\d{{4}}) to ({MONTH}|\d{{4}}|Present)|{MONTH}|\d{{4}}|In progress)$")
+PAPER = {"letter": (8.5, 11), "a4": (8.27, 11.69)}       # inches
 
 
 def die(msg):
@@ -90,7 +94,7 @@ def parse(md):
     return doc
 
 
-def build_docx(doc, path, tier="normal", created=None):
+def build_docx(doc, path, tier="normal", created=None, paper="letter"):
     try:
         import docx
         from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
@@ -102,7 +106,7 @@ def build_docx(doc, path, tier="normal", created=None):
     t, navy = TIERS[tier], RGBColor(*ACCENT)
     d = docx.Document()
     s = d.sections[0]
-    s.page_width, s.page_height = Inches(8.5), Inches(11)
+    s.page_width, s.page_height = (Inches(x) for x in PAPER[paper])
     s.left_margin = s.right_margin = Inches(t["lr"])
     s.top_margin = s.bottom_margin = Inches(t["tb"])
     width = s.page_width - s.left_margin - s.right_margin
@@ -297,14 +301,16 @@ def scrub_pdf(pdf_path, doc, when):
     tmp.replace(pdf_path)
 
 
-def archive_live(live):
-    """Move the current live files to history/NN_YYYY-MM-DD/. Nothing is deleted."""
-    current = [p for p in live.glob("*") if p.suffix.lower() in (".docx", ".pdf")]
+def archive_live(live, base=None):
+    """Move the current live files to history/NN_YYYY-MM-DD/. Nothing is deleted. With base, only the files of that
+    resume, so building one version never touches another."""
+    current = [p for p in live.glob("*") if p.suffix.lower() in (".docx", ".pdf") and (base is None or p.stem == base)]
     if not current:
         return None
     hist = live.parent / "history"
     hist.mkdir(parents=True, exist_ok=True)
-    dest = hist / f"{len([p for p in hist.iterdir() if p.is_dir()]) + 1:02d}_{dt.date.today().isoformat()}"
+    used = [int(p.name[:2]) for p in hist.iterdir() if p.is_dir() and p.name[:2].isdigit()]
+    dest = hist / f"{max(used, default=0) + 1:02d}_{dt.date.today().isoformat()}"
     dest.mkdir()
     for p in current:
         shutil.move(str(p), dest / p.name)
@@ -313,20 +319,97 @@ def archive_live(live):
     return dest
 
 
+def publish(built, live, base, archive=True):
+    """Put finished files in live/, after moving the old ones to history/. Called only once a build has worked, so a
+    failed build never leaves the user without their approved resume."""
+    moved = archive_live(live, base) if archive else None
+    for f in built:
+        shutil.copy(f, live / f.name)
+    return moved
+
+
+FIGURE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+ESTIMATE_WORDS = re.compile(r"\b(?:estimated?|about|around|roughly|approximately|nearly|almost|up to|identified|potential|possible)\b|~", re.I)
+
+
+def locked_figures(numbers_md):
+    """NUMBERS.md -> [(set of numbers, row as {column: text})]. Only the Figure column counts: a date or an ID in
+    another column is not a figure."""
+    rows, head = [], None
+    for line in numbers_md.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.lstrip().startswith("|") else None
+        if not cells or set("".join(cells)) <= set("-: "):
+            continue
+        if head is None:
+            head = [c.lower() for c in cells]
+            continue
+        row = dict(zip(head, cells))
+        figure = re.sub(r"^\s*[A-Z]\d+\s*:", "", row.get("figure", cells[0]))
+        rows.append(({n.replace(",", "") for n in FIGURE.findall(figure)}, row))
+    return rows
+
+
+def check_numbers(lines, numbers_md):
+    """Every number in a bullet must be a locked, confirmed figure, used the way it was locked. -> list of problems."""
+    rows, out = locked_figures(numbers_md), []
+    for text in lines:
+        for n in (x.replace(",", "") for x in FIGURE.findall(text)):
+            mine = [row for figures, row in rows if n in figures]
+            where = f"in '{text[:40]}...'"
+            if not mine:
+                out.append(f"{n} {where} is not a locked figure")
+                continue
+            whole = lambda row: " ".join(row.values()).lower()
+            usable = [r for r in mine if "interview only" not in whole(r) and r.get("confirmed by user", "yes").lower() not in ("no", "")]
+            if not usable:
+                out.append(f"{n} {where} is " + ("for interviews only" if "interview only" in whole(mine[0]) else "not confirmed by the user yet"))
+            elif all(re.match(r"estimated|identified", r.get("status", ""), re.I) for r in usable) and not ESTIMATE_WORDS.search(text):
+                out.append(f"{n} {where} is an estimate, so the line has to say so")
+    return out
+
+
+def number_meanings(lines, numbers_md):
+    """Confirmed numbers in a line that shares no word with what they were confirmed for, like "14 depots" turned into "14 employees".
+    A script can't judge meaning, so these are for the eye. -> list of notes."""
+    rows, out = locked_figures(numbers_md), []
+    stems = lambda s: {w[:5] for w in re.findall(r"[a-z]{4,}", s.lower())}
+    for text in lines:
+        for m in FIGURE.finditer(text):
+            n, percent = m.group().replace(",", ""), text[m.end():m.end() + 1] == "%"
+            mine = [f"{row.get('figure', '')} {row.get('meaning', '')}" for figures, row in rows if n in figures]
+            mine = [r for r in mine if (f"{n}%" in r.replace(",", "")) == percent] if percent else mine
+            if any(n in figures for figures, _ in rows) and not any(stems(text) & stems(r) for r in mine):
+                was = next(row.get("meaning") or row.get("figure", "") for figures, row in rows if n in figures)
+                out.append(f"{m.group()}{'%' * percent} in '{text[:40]}...' was confirmed for: {was[:60]}")
+    return out
+
+
+def missing_text(doc, flat):
+    """Parts of the resume that a machine can't read back from the PDF: contact details, dates and whole lines."""
+    squash = lambda s: re.sub(r"[\W_]+", "", s).lower()
+    page = squash(flat)
+    parts = [*re.split(r"\s*[|\u2022]\s*", doc["contact"]), doc["headline"], *(x for s in doc["sections"] for _, a, b in s["items"] for x in (a, b))]
+    return [x for x in parts if squash(x) and squash(x) not in page]
+
+
 def read_profile(folder):
     """Width band, bullets per role, banned words and locked numbers from the user's files."""
-    prof = {"band": None, "per_role": None, "banned": list(DEFAULT_BANNED), "numbers": None}
+    prof = {"band": None, "per_role": None, "banned": list(DEFAULT_BANNED), "numbers": None, "paper": None}
     if not folder:
         return prof
     read = lambda name: (folder / name).read_text(encoding="utf-8", errors="replace") if (folder / name).exists() else ""
     rules, voice = read("RESUME-RULES.md"), read("VOICE.md")
     m = re.search(r"line width band.*?(\d{2,3})\s*(?:-|to)\s*(\d{2,3})", rules, re.I)
     prof["band"] = (int(m.group(1)), int(m.group(2))) if m else None
+    m = re.search(r"^\W*paper\b[^:\n]*:\s*(a4|letter)\b", rules, re.I | re.M)
+    prof["paper"] = m.group(1).lower() if m else None
     m = re.search(r"bullets per role.*?current\s+(\d+).*?previous\s+(\d+)", rules, re.I)
     prof["per_role"] = (int(m.group(1)), int(m.group(2))) if m else None
     section = lambda title: voice.split(title, 1)[1].split("\n## ", 1)[0] if title in voice else ""
     banned_block = "\n".join(l for l in section("## Banned").splitlines() if not l.lower().startswith("punctuation"))
-    words = re.findall(r'"([^"]+)"', banned_block + section("## Added by the user"))
+    added = section("## Added by the user")
+    words = re.findall(r'"([^"]+)"', banned_block + added)
+    words += re.findall(r"^\s*[-*]\s+([^\"\n(]+?)\s*$", added, re.M)      # "- rockstar" without quotes counts too
     words += [w for w in re.split(r",\s*|\n", re.sub(r'"[^"]*"', "", banned_block)) if re.fullmatch(r"[a-z][a-z -]+", w.strip())]
     for w in (x.strip(" ,.;:").lower() for x in words):
         if len(w) > 3 and w not in prof["banned"]:
@@ -346,8 +429,9 @@ def gate(doc, prof, res, text, fill, allowed):
     add("Page count", res["pages"] is not None and res["pages"] <= allowed, f"{res['pages']} of {allowed} allowed")
     if fill is None:
         rows.append(("Page fill", "LOOK", "no pillow: judge it in the visual check"))
-    else:
-        add("Page fill", fill >= 0.85, f"{int(fill * 100)}% of the last page used (85%+ needed, else add true content)")
+    else:       # room on the page is never a reason to pad it
+        rows.append(("Page fill", "PASS" if fill >= 0.85 else "LOOK", f"{int(fill * 100)}% of the last page used" + (
+            "" if fill >= 0.85 else ". Is there true content worth adding? If not, this is fine")))
     if res["wraps"] is None:
         rows.append(("Wrapped bullets", "LOOK", "no Word: check every bullet is one line in the images"))
     else:
@@ -373,12 +457,18 @@ def gate(doc, prof, res, text, fill, allowed):
     add("Banned words", not hits, ", ".join(hits) or f"none of {len(prof['banned'])}")
     add("No em or en dashes", "\u2014" not in full and "\u2013" not in full, "checked every line")
     if prof["numbers"]:
-        locked = prof["numbers"].replace(",", "")
-        missing = [f"{n} in '{b[:30]}...'" for b in bullets for n in re.findall(r"\d[\d,.]*", b)
-                   if n.rstrip(".").replace(",", "") not in locked]
-        add("Numbers in NUMBERS.md", not missing, "; ".join(missing) or "every figure is locked")
+        wrong = check_numbers(bullets, prof["numbers"])
+        add("Numbers in NUMBERS.md", not wrong, "; ".join(wrong) or "every number in a bullet is a confirmed, locked figure")
+        odd = number_meanings(bullets, prof["numbers"])
+        if odd:
+            rows.append(("What numbers mean", "LOOK", "; ".join(odd)))
+        others = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if k in ("text", "labelled")
+                  and s["title"].lower() in ("summary", "projects", "experience")]
+        loose = check_numbers(others, prof["numbers"])
+        if loose:
+            rows.append(("Other numbers", "LOOK", "not in NUMBERS.md, so check each against PROFILE.md: " + "; ".join(loose)))
     bad_dates = [b for s in doc["sections"] for k, _, b in s["items"] if k == "role" and b and not DATE_RE.match(b)]
-    add("One date format", not bad_dates, "; ".join(bad_dates) or "Mon YYYY to Mon YYYY or Present")
+    add("One date format", not bad_dates, "; ".join(bad_dates) or "Mon YYYY or YYYY, to Mon YYYY, YYYY or Present")
     if text is None:
         rows.append(("ATS text order", "LOOK", "install pypdf to check"))
     else:
@@ -390,7 +480,9 @@ def gate(doc, prof, res, text, fill, allowed):
             if i < 0 or i < pos:
                 probs.append(f"'{s['title']}' missing or out of order")
             pos = max(pos, i)
-        add("ATS text order", not probs, "; ".join(probs) or "selectable, name first, headings in order")
+        lost = missing_text(doc, text)
+        probs += [f"can't be read back: '{x[:40]}'" for x in lost[:4]]
+        add("ATS text order", not probs, "; ".join(probs) or "every line can be selected, name first, headings in order")
     rows.append(("Visual check", "TODO", "open every page image and work through the visual checklist (docs/03)"))
     return rows
 
@@ -415,31 +507,55 @@ def main():
         except Exception:
             live = src.parent / "live"
         previews = live.parent / "preview"
+    draft = live.parent / "draft" if not opt("--out") else live / "draft"
     live.mkdir(parents=True, exist_ok=True)
     candidates = [Path(opt("--profile")).resolve()] if opt("--profile") else [src.parent, src.parent.parent]
     prof_dir = next((c for c in candidates if (c / "RESUME-RULES.md").exists()), None)
+    prof = read_profile(prof_dir)
     base = re.sub(r"[^A-Za-z0-9]+", "_", doc["name"]).strip("_") + "_Resume"
     if opt("--suffix"):
         base += "_" + re.sub(r"[^A-Za-z0-9]+", "_", opt("--suffix")).strip("_")
     created = dt.datetime.strptime(opt("--meta-date"), "%Y-%m-%d") if opt("--meta-date") else None
-    moved = None if opt("--out") else archive_live(live)
-    out_docx, out_pdf = live / f"{base}.docx", live / f"{base}.pdf"
+    keep_history = not opt("--out")
+    paper = (opt("--paper") or prof["paper"] or "letter").lower()
+    if paper not in PAPER:
+        die("--paper is a4 or letter")
+
+    if "--publish" in args:
+        ready = sorted(draft.glob(f"{base}.*"))
+        if not ready:
+            die(f"There is no draft called {base} in {draft}.")
+        moved = publish(ready, live, base, keep_history)
+        for f in ready:
+            f.unlink()
+        print(f"Live now: {', '.join(f.name for f in ready)}" + (f"\nThe previous version is in {moved}" if moved else ""))
+        return
+
+    def to_draft(files):
+        """A build that isn't finished or didn't pass. The live resume is not touched."""
+        draft.mkdir(parents=True, exist_ok=True)
+        for old in draft.glob(f"{base}.*"):
+            old.unlink()
+        return [Path(shutil.copy(f, draft / f.name)) for f in files]
 
     if "--no-pdf" in args:
-        build_docx(doc, out_docx, opt("--spacing") or "normal", created)
-        print(f"Word file: {out_docx}\nNo PDF and no quality gate. Build again without --no-pdf before calling it done.")
+        with tempfile.TemporaryDirectory() as tmp:
+            tdocx = Path(tmp) / f"{base}.docx"
+            build_docx(doc, tdocx, opt("--spacing") or "normal", created, paper)
+            made, = to_draft([tdocx])
+        print(f"Draft: {made}\nNo PDF and no quality gate. Build again without --no-pdf before calling it done.")
         return
 
     best = None  # ((fits, fill), tier, result, text, fill): the fullest layout that stays inside the page limit
     with tempfile.TemporaryDirectory() as tmp:
         for tier in [opt("--spacing")] if opt("--spacing") else list(TIERS):
             tdocx, tpdf = Path(tmp) / f"{base}.docx", Path(tmp) / f"{base}.pdf"
-            build_docx(doc, tdocx, tier, created)
+            build_docx(doc, tdocx, tier, created, paper)
             res = make_pdf(tdocx, tpdf)
             if not res["ok"]:
-                shutil.copy(tdocx, out_docx)
-                print(f"Word file: {out_docx}\nNo Word or LibreOffice found, so no PDF and no gate. Open the .docx in "
-                      "Word, Google Docs or Pages, save it as a PDF with the same name, then screenshot the page and LOOK at it.")
+                made, = to_draft([tdocx])
+                print(f"Draft: {made}\nNo Word or LibreOffice found, so no PDF and no gate. Open the .docx in Word, Google Docs or Pages, save "
+                      "it as a PDF with the same name next to it, and LOOK at the page. When the user approves it, run this again with --publish.")
                 return
             text, n = pdf_text(tpdf)
             res["pages"] = res["pages"] or n
@@ -448,27 +564,35 @@ def main():
             score = (res["pages"] is None or res["pages"] <= allowed, fill or 0)
             if best is None or score > best[0]:
                 best = (score, tier, res, text, fill)
-                shutil.copy(tdocx, out_docx)
-                shutil.copy(tpdf, out_pdf)
+                done = Path(tmp) / "best"
+                done.mkdir(exist_ok=True)
+                shutil.copy(tdocx, done / tdocx.name)
+                shutil.copy(tpdf, done / tpdf.name)
             if not score[0] and best[0][0]:
                 break  # roomier layouts only overflow more
-    _, tier, res, text, fill = best
-    if created:
-        scrub_pdf(out_pdf, doc, created)
+        _, tier, res, text, fill = best
+        rows = gate(doc, prof, res, text, fill, allowed)
+        fails = sum(r[1] == "FAIL" for r in rows)
+        built, moved = sorted((Path(tmp) / "best").iterdir()), None
+        if created:
+            scrub_pdf(Path(tmp) / "best" / f"{base}.pdf", doc, created)
+        if fails:
+            files = to_draft(built)
+        else:
+            moved, files = publish(built, live, base, keep_history), [live / f.name for f in built]
+    out_docx, out_pdf = files
     imgs = render_pages(out_pdf, previews)
 
-    print(f"Word file: {out_docx}\nPDF ({res['how']}): {out_pdf}\nLayout: {tier}")
+    print(f"Word file: {out_docx}\nPDF ({res['how']}): {out_pdf}\nLayout: {tier}, {paper.upper() if paper == 'a4' else 'Letter'} paper")
     if moved:
         print(f"Previous version moved to {moved}. Say what changed in history/README.md.")
     if not prof_dir:
         print("No RESUME-RULES.md found: band, bullet counts and numbers were not checked. Use --profile <data folder>.")
-    rows = gate(doc, read_profile(prof_dir), res, text, fill, allowed)
     pad = max(len(r[0]) for r in rows)
     print("\nQUALITY GATE")
     for name, status, note in rows:
         print(f"  {status:<4}  {name:<{pad}}  {note}")
-    fails = sum(r[1] == "FAIL" for r in rows)
-    print(f"\n{'FAIL: fix ' + str(fails) + ' item(s) in resume.md and build again.' if fails else 'Automatic checks passed.'}")
+    print(f"\n{'FAIL: fix ' + str(fails) + ' item(s) in resume.md and build again. This is a draft, the live resume was not touched.' if fails else 'Automatic checks passed.'}")
     if imgs:
         print("Now OPEN AND LOOK AT every page image (Claude Code: read the PNG. Codex: view the image):")
         print("\n".join(f"  {p}" for p in imgs))

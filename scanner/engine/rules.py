@@ -1,0 +1,262 @@
+"""The user's filters. Every function takes a job and the settings, and returns a reason to reject it or None."""
+from __future__ import annotations
+
+import datetime as dt
+import re
+
+from . import contracts, signals
+from .jobs import job_key, norm_company, norm_title, old_key, same_place, text_mark, title_key
+from .pay import PER_YEAR, find_pay, pay_label
+from .places import eligible, place_unknown
+
+KEY_DAYS = 60            # a job sent once isn't sent again under a new id for this many days
+_INSIDERS = r"(?:current|internal|existing) (?:[\w&'.-]+ ){0,3}?(?:employees?|staff|applicants?|candidates?|colleagues?|associates?|team members?)"
+INTERNAL = re.compile(rf"internal (?:applicants?|candidates?|staff|employees)(?: \w+)? only|only (?:open|available) to {_INSIDERS}|"
+                      rf"open to {_INSIDERS} only", re.I)
+
+
+# ---------- before the posting is opened ----------
+
+def same_opening(j, notes, today):
+    """Is there an earlier job with this employer, title and city? notes: key -> 'day|source|text mark'.
+    -> 'same', None, or (day, mark) when only the text can tell a repost from another opening with the same title: a hospital
+    can have ten "Staff Nurse" jobs at once.
+    An employer's own job board gives each opening its own id, so two ids on one board are two jobs."""
+    cutoff = (today - dt.timedelta(days=KEY_DAYS)).isoformat()
+    start = title_key(j) + "|"
+    # The employer's site writes "Hybrid - Leeds" where LinkedIn writes "Leeds, England": from another site, a similar place will do.
+    # Only for two weeks: later it is more likely to be a new opening.
+    lately = (today - dt.timedelta(days=14)).isoformat()
+    alike = [k for k, v in notes.items() if k.startswith(start) and str(v) >= lately and f"|{j['source']}" not in str(v)
+             and same_place(j, {"location": k[len(start):]})]
+    for key in (job_key(j), old_key(j), *alike):
+        day, source, mark = (str(notes.get(key, "")) + "||").split("|")[:3]
+        if day < cutoff or source == j["source"] != "linkedin":
+            continue
+        if source and source != j["source"]:
+            return "same"
+        mine = text_mark(j.get("desc"))
+        if not mark or mark == mine:
+            return "same"
+        return None if mine else (day, mark)
+    return None
+
+
+def already_applied(j, s):
+    """exclude_postings: 'Employer | Job title' hides that title at that employer.
+    'Employer | Job title | link or id' hides only that one opening."""
+    title, company = norm_title(j["title"]), norm_company(j["company"])
+    for co, t, ref in s.applied:
+        if "://" in ref or ref.isdigit():
+            if ref == j.get("link") or ref.rstrip("/") == str(j.get("link", "")).rstrip("/") or ref == j["id"].split(":")[-1]:
+                return True
+        elif co == company and title in (t, norm_title(f"{t} {ref}")):       # a title can hold a bar itself: "Clerk | Remote"
+            return True
+    return False
+
+
+def listing_reasons(j, s):
+    """Every reason that the title and employer alone give against a job."""
+    keep = s.title_exceptions and s.title_exceptions.search(j["title"])
+    title = s.own_titles.sub(" ", j["title"]) if s.own_titles else j["title"]
+    checks = (
+        ("excluded employer", s.exclude_companies and s.exclude_companies.search(j["company"])),
+        # include_companies limits LinkedIn only. The user picked the watchlist employers one by one.
+        ("employer not on include list", s.include_companies and j["source"] == "linkedin" and not s.include_companies.search(j["company"])),
+        ("already applied", already_applied(j, s)),
+        ("internal applicants only", INTERNAL.search(j["title"])),
+        ("title too senior", s.title_seniority and s.title_seniority.search(title) and not keep),
+        ("title you don't want", s.title_words and s.title_words.search(title) and not keep))
+    return [why for why, true in checks if true]
+
+
+def settle(j, reasons):
+    """The first reason is the one shown. The others are kept, so the log can tell which setting hid a job alone."""
+    if len(reasons) > 1:
+        j["also"] = reasons[1:]
+    return reasons[0] if reasons else None
+
+
+def by_listing(j, s):
+    """What the title and employer alone can settle."""
+    return settle(j, listing_reasons(j, s))
+
+
+def early(j, s, seen, queued, today):
+    for notes, why in ((seen, "already sent"), (queued, "already queued")):
+        if j["id"] in notes["ids"]:
+            return why
+        like = same_opening(j, notes["keys"], today)
+        if like == "same":
+            return why
+        if like:
+            j["like_sent"] = like       # settled once its text is known
+    return by_listing(j, s)
+
+
+def late(j, s):
+    """Age and place, once the date is known. look_back is how far back the source that found it was searched."""
+    if j["age_hours"] > max(s.max_age_hours, j.get("look_back") or 0):
+        return "too old"
+    return None if place_unknown(j) or eligible(j, s)[0] else "location"
+
+
+def rejudge(j, s):
+    """A posting that was read before, against other settings. Fills in j like judge() does. -> reason or None."""
+    for old in ("near_miss", "gap", "also", "concerns", "uncertain", "pay", "stack_hits"):
+        j.pop(old, None)
+    j["flags"] = []
+    return by_listing(j, s) or (None if eligible(j, s)[0] else "location") or judge(j, s)
+
+
+def recheck_queued(j, s, desc=""):
+    """A job still waiting to be emailed, against today's settings. desc is its saved text, when there is one."""
+    if desc:
+        kept = [f for f in j.get("flags") or [] if f.startswith(("Listed before", "posting date", "from your LinkedIn"))]
+        fresh = {**j, "desc": desc}
+        why = rejudge(fresh, s)
+        if why is None:
+            j.update({k: v for k, v in fresh.items() if k != "desc"}, flags=kept + fresh["flags"])
+        return why
+    why = by_listing(j, s)
+    if why or not eligible(j, s)[0]:
+        return why or "location"
+    high = j.get("pay_annual_high")
+    if high and j.get("pay_comparable", True) and not j.get("pay_open_top"):
+        return _under_floor(high, j.get("pay_hourly_basis"), s)
+    return None
+
+
+# ---------- after the posting is opened ----------
+
+def _under_floor(annual_high, hourly_basis, s):
+    if hourly_basis and s.hourly_floor:
+        return "under hourly floor" if annual_high / PER_YEAR["hour"] < s.hourly_floor else None
+    return "under pay floor" if s.pay_floor and annual_high < s.pay_floor else None
+
+
+_HIRING = r"(?:looking for|seeking|hiring|recruiting|searching for|in need of|join (?:us|our team|the team) as|opportunity for|vacancy for|role of)\s+"
+
+
+def named_in_text(j, s):
+    """A posting often names the job in its text and not in its title: "Screening Practitioner. We are looking for a registered nurse"."""
+    if not s.lane:
+        return False
+    text = j.get("desc", "")
+    m = (re.search(_HIRING + r"((?:[\w&'/-]+[ ,]+){0,8}[\w&'/-]+)", text, re.I)
+         or re.search(r"((?:[\w&'/-]+ ){1,4})(?:wanted|needed|required|sought)\b", text, re.I))      # "Care assistant wanted"
+    said = m.group(1) if m else ""
+    return bool(s.lane.search(said)) and not any(rx and rx.search(s.own_titles.sub(" ", said) if s.own_titles else said) for rx in (s.title_seniority, s.title_words))
+
+
+def _skills(j, s):
+    body = f"{j['title']}\n{j.get('desc', '')}"
+    j["stack_hits"] = hits = [label for label, rx in s.stack if rx.search(body)]
+    if s.lane and not s.lane.search(j["title"]) and len(hits) < s.min_hits_off_title and not named_in_text(j, s):
+        return _near(j, "title not on your list", s.min_hits_off_title - len(hits),
+                     f"the title is outside your list, and then it needs {s.min_hits_off_title} of your skills (has {len(hits)})")
+    if s.core and not any(rx.search(body) for _, rx in s.core):
+        return _near(j, "a must-have word is missing", 1 if hits and len(hits) >= s.min_hits else 9,
+                     f"it never mentions {' or '.join(label for label, _ in s.core[:3])}, which you said it must")
+    if s.stack and len(hits) < s.min_hits:
+        return _near(j, "too few of your skills", s.min_hits - len(hits), f"it names {len(hits)} of your skills, you ask for {s.min_hits}")
+    return None
+
+
+def _near(j, why, gap, note):
+    """Remember how close a rejected job came. The digest shows the closest ones, so a filter that is too tight
+    can be seen."""
+    if gap <= 2:
+        j["near_miss"], j["gap"] = note, gap
+    return why
+
+
+def _contract(j, s):
+    if not contracts.is_contract(j):
+        return None
+    if not s.contracts_allowed:
+        return "contract"
+    kind, flags = str(j.get("type") or ""), j["flags"]
+    to_perm = contracts.can_turn_permanent(j)
+    if s.contract_to_perm_only and not to_perm:
+        return "contract (not to perm)"
+    if not contracts.CONTRACT_TYPE.search(kind):
+        flags.append("temporary, contract or cover: the posting's text says so")
+    if to_perm:
+        flags.append("contract to perm")
+    if s.min_months:
+        months = contracts.contract_months(f"{j['title']}. {kind}. {j.get('desc', '')}")
+        if months is None:
+            flags.extend([] if to_perm else ["contract length unknown"])
+        elif months < s.min_months:
+            if not to_perm:
+                return "short contract"
+            flags.append(f"the first term is {months:g} months, under your {s.min_months:g}")
+    return None
+
+
+def _pay(j, s):
+    p = find_pay(j, s.currency, s.pay_prefer, s.pay_avoid)
+    if not p:
+        return "no pay posted" if s.require_pay else None
+    # Contracts are held to the hourly floor. So is any job paid by the hour when that is the only floor there is.
+    # Then the rate counts and not the year, so part-time hours don't make it look low.
+    hourly = bool(s.hourly_floor and (contracts.is_contract(j) or (p["period"] == "hour" and not s.pay_floor)))
+    low, high = ((p["low"] * PER_YEAR["hour"], p["high"] * PER_YEAR["hour"]) if hourly and p["period"] == "hour" else
+                 (p["annual_low"], p["annual_high"]))
+    label = pay_label(p, s.currency)
+    j.update(pay=label, pay_annual_high=high, pay_comparable=p["comparable"], pay_hourly_basis=hourly, pay_open_top=p["open_top"])
+    if not p["comparable"]:
+        j["flags"].append(f"Pay is in {p['currency']}: not compared with your floor.")
+        return None
+    floor = s.hourly_floor * PER_YEAR["hour"] if hourly else s.pay_floor
+    if not p["open_top"]:
+        why = _under_floor(high, hourly, s)
+        if why:
+            short = 1 - high / floor
+            return _near(j, why, 1 if short <= 0.1 else 2 if short <= 0.2 else 9, f"the pay is under your floor: {label}")
+    if floor and low < floor:
+        j["flags"].append("Only a starting figure is posted, and it is under your floor." if p["open_top"] else
+                          "Pay range crosses your floor: the bottom is under it, the top is not.")
+    if s.pay_ceiling and low > s.pay_ceiling:
+        return "pay says too senior"
+    return None
+
+
+def judge(j, s):
+    """The final word on one job. -> reject reason or None. Sets flags, stack_hits, pay and near_miss.
+    A job whose posting could not be read keeps j['uncertain'] and is never rejected for what is missing."""
+    j["flags"] = list(j.get("flags") or [])
+    if j.get("closed"):
+        return "closed"
+    if j.get("like_sent") and j.get("desc"):
+        day, mark = j["like_sent"]
+        if text_mark(j["desc"]) == mark:
+            return "already sent"
+        j["flags"].append(f"You got a job with this title here on {day}. The text is different, so it is probably another opening.")
+    ok, note = eligible(j, s)
+    if not ok and not (j.get("uncertain") and place_unknown(j)):
+        if not j.get("maybe_remote"):
+            return "location"
+        wanted = not s.lane or s.lane.search(j["title"])       # some remote jobs never say so, so the good titles can be looked at
+        return _near(j, "not remote", 2 if wanted else 9, "your remote search found it, but the posting never says it is remote")
+    if note:
+        j["flags"].append(note)
+    if str(j.get("seniority") or "").lower() in s.exclude_levels:
+        return "level too senior"
+    if j.get("uncertain"):
+        return None
+    if not j.get("desc", "").strip() and (s.stack or s.core):
+        j["uncertain"] = "the posting text was empty"
+        return None
+    if INTERNAL.search(j.get("desc", "")):
+        return "internal applicants only"
+    kinds = [k for k in re.split(r"[,;/|]|\band\b|\bor\b", str(j.get("type") or "")) if k.strip()]
+    if s.exclude_types and kinds and all(s.exclude_types.search(k) for k in kinds):
+        return "job type you don't want"
+    why = settle(j, [r for r in (_skills(j, s), _contract(j, s), _pay(j, s)) if r])
+    if j.get("also"):               # more than one setting is in the way, so it did not "just miss"
+        j.pop("near_miss", None)
+    if why is None:
+        j["concerns"], j["asks"] = signals.concerns(j, s), signals.asks_for(j.get("desc"))
+    return why

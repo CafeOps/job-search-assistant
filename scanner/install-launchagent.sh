@@ -18,7 +18,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DATA="${DATA_DIR:-${JOBHUNT_DATA_DIR:-}}"
 if [ -z "$DATA" ]; then
   SAVED="${XDG_CONFIG_HOME:-$HOME/.config}/job-search-assistant/config.json"
-  [ -f "$SAVED" ] && DATA="$( (command -v python3 >/dev/null 2>&1 && python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("data_dir", ""))' "$SAVED" 2>/dev/null) || sed -n 's/.*"data_dir"[[:space:]]*:[[:space:]]*"\(.*\)".*/\1/p' "$SAVED" | head -n 1 )"
+  [ -f "$SAVED" ] && DATA="$( (command -v python3 >/dev/null 2>&1 && python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("data_dir", ""))' "$SAVED" 2>/dev/null) || sed -n 's/.*"data_dir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$SAVED" | head -n 1 )"
 fi
 DATA="${DATA:-$ROOT/profile}"
 mkdir -p "$DATA"
@@ -43,8 +43,8 @@ if [ -z "$PYBIN" ] && [ -f "$DATA/SETUP.md" ]; then
   PYBIN="$(sed -n 's/.*Python command to use for every kit command: *`\([^`]*\)`.*/\1/p' "$DATA/SETUP.md" | head -n 1)"
 fi
 if [ -z "$PYBIN" ]; then PYBIN="$(command -v python3 || true)"; fi
-if [ -z "$PYBIN" ] || [ "$("$PYBIN" -c 'print(1)' 2>/dev/null)" != "1" ]; then
-  echo "No working Python 3 found. Install it (python.org or brew install python) and run this again." >&2; exit 1
+if [ -z "$PYBIN" ] || [ "$("$PYBIN" -c 'import sys; print(int(sys.version_info >= (3, 9)))' 2>/dev/null)" != "1" ]; then
+  echo "No working Python 3.9 or newer found. Install it (python.org or brew install python) and run this again." >&2; exit 1
 fi
 PYBIN="$(command -v "$PYBIN")"   # absolute path, so launchd does not depend on PATH
 

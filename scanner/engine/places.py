@@ -1,0 +1,125 @@
+"""Where a job is, and whether the user can take it from where they live."""
+from __future__ import annotations
+
+import re
+
+REMOTE_RE = re.compile(r"remote|work from home|\bwfh\b|anywhere|telecommut", re.I)
+WORLDWIDE_RE = re.compile(r"worldwide|global(?:ly)?|anywhere in the world", re.I)
+US_STATES = ("alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|"
+             "illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|"
+             "mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|"
+             "north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|"
+             "south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|"
+             "district of columbia")
+# State abbreviations only count after a comma or bar ("Chicago, IL"), so "in" and "or" in plain text don't match.
+US_ABBR = (r"(?:(?<=,)|(?<=, )|(?<=\| )|(?<=\|))(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|"
+           r"MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)")
+# (case-insensitive aliases, case-sensitive aliases). A short list; extend it if you search elsewhere.
+COUNTRIES = {
+    "united states": (r"united states|america(?!s)|u\.s\.a?\b|" + US_STATES, r"US|USA|" + US_ABBR),
+    "canada": (r"canada|ontario|qu(?:e|\u00e9)bec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|"
+               r"newfoundland|prince edward island", r"(?:(?<=,)|(?<=, ))(?:ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)"),
+    "united kingdom": (r"united kingdom|england|scotland|wales|northern ireland|great britain", r"UK|U\.K\."),
+    "ireland": (r"(?<!northern )ireland", ""), "india": (r"india", ""), "germany": (r"germany|deutschland", ""),
+    "france": (r"france", ""), "australia": (r"australia", ""), "netherlands": (r"netherlands|holland", ""),
+    "spain": (r"spain|espa\u00f1a", ""), "mexico": (r"(?<!new )mexico|m\u00e9xico", ""), "brazil": (r"brazil|brasil", ""),
+    "poland": (r"poland|polska", ""), "singapore": (r"singapore", ""), "philippines": (r"philippines", ""),
+    "japan": (r"japan", ""), "israel": (r"israel", ""), "new zealand": (r"new zealand", ""),
+    "portugal": (r"portugal", ""), "italy": (r"italy|italia", ""), "sweden": (r"sweden", ""),
+    "norway": (r"norway", ""), "denmark": (r"denmark", ""), "finland": (r"finland", ""),
+    "switzerland": (r"switzerland", ""), "austria": (r"austria", ""), "belgium": (r"belgium", ""),
+    "czech republic": (r"czech republic|czechia", ""), "romania": (r"romania", ""), "hungary": (r"hungary", ""),
+    "greece": (r"greece", ""), "turkey": (r"turkey|t\u00fcrkiye|turkiye", ""), "ukraine": (r"ukraine", ""),
+    "lithuania": (r"lithuania", ""), "estonia": (r"estonia", ""), "latvia": (r"latvia", ""),
+    "bulgaria": (r"bulgaria", ""), "serbia": (r"serbia", ""), "croatia": (r"croatia", ""),
+    "luxembourg": (r"luxembourg", ""), "south africa": (r"south africa", ""), "nigeria": (r"nigeria", ""),
+    "kenya": (r"kenya", ""), "egypt": (r"egypt", ""), "morocco": (r"morocco", ""),
+    "united arab emirates": (r"united arab emirates|dubai|abu dhabi", r"UAE"),
+    "saudi arabia": (r"saudi arabia", ""), "china": (r"china", ""), "hong kong": (r"hong kong", ""),
+    "taiwan": (r"taiwan", ""), "south korea": (r"south korea|korea, republic", ""), "vietnam": (r"vietnam", ""),
+    "thailand": (r"thailand", ""), "malaysia": (r"malaysia", ""), "indonesia": (r"indonesia", ""),
+    "pakistan": (r"pakistan", ""), "bangladesh": (r"bangladesh", ""), "sri lanka": (r"sri lanka", ""),
+    "argentina": (r"argentina", ""), "chile": (r"chile", ""), "colombia": (r"colombia", ""), "peru": (r"peru", ""),
+    "costa rica": (r"costa rica", ""), "uruguay": (r"uruguay", ""),
+}
+_COMPILED = {k: (re.compile(r"(?<![\w])(?:" + ci + r")(?![\w])", re.I),
+                 re.compile(r"(?<![\w])(?:" + cs + r")(?![\w])") if cs else None)
+             for k, (ci, cs) in COUNTRIES.items()}
+# Job sites send the country as a two-letter code. CA is Canada there, never California.
+ISO = {"us": "united states", "ca": "canada", "gb": "united kingdom", "uk": "united kingdom", "ie": "ireland",
+       "in": "india", "de": "germany", "fr": "france", "au": "australia", "nl": "netherlands", "es": "spain",
+       "mx": "mexico", "br": "brazil", "pl": "poland", "sg": "singapore", "ph": "philippines", "jp": "japan",
+       "il": "israel", "nz": "new zealand", "pt": "portugal", "it": "italy", "se": "sweden", "no": "norway",
+       "dk": "denmark", "fi": "finland", "ch": "switzerland", "at": "austria", "be": "belgium",
+       "cz": "czech republic", "ro": "romania", "hu": "hungary", "gr": "greece", "tr": "turkey", "ua": "ukraine",
+       "lt": "lithuania", "ee": "estonia", "lv": "latvia", "bg": "bulgaria", "rs": "serbia", "hr": "croatia",
+       "lu": "luxembourg", "za": "south africa", "ng": "nigeria", "ke": "kenya", "eg": "egypt", "ma": "morocco",
+       "ae": "united arab emirates", "sa": "saudi arabia", "cn": "china", "hk": "hong kong", "tw": "taiwan",
+       "kr": "south korea", "vn": "vietnam", "th": "thailand", "my": "malaysia", "id": "indonesia", "pk": "pakistan",
+       "bd": "bangladesh", "lk": "sri lanka", "ar": "argentina", "cl": "chile", "co": "colombia", "pe": "peru",
+       "cr": "costa rica", "uy": "uruguay"}
+
+
+def countries_in(s):
+    found = {k for k, (ci, cs) in _COMPILED.items() if ci.search(s) or (cs and cs.search(s))}
+    if {"canada", "united states"} <= found:        # "Toronto, ON, CA": here CA is Canada, not California
+        ci, cs = _COMPILED["united states"]
+        rest = re.sub(r",\s*CA\b", "", s)
+        if not ci.search(rest) and not cs.search(rest):
+            found.discard("united states")
+    if re.search(r"north america|\bamericas\b", s, re.I):
+        found |= {"united states", "canada"}
+    return found
+
+
+def country_from_hint(hint):
+    """A country field from a job site ('CA', 'Canada') -> set of country names."""
+    hint = str(hint or "").strip()
+    if len(hint) == 2:
+        return {ISO[hint.lower()]} if hint.lower() in ISO else set()
+    return countries_in(hint)
+
+
+def location_text(j):
+    return " | ".join([j.get("location", "")] + list(j.get("extra_loc") or []))
+
+
+def place_unknown(j):
+    """True when the listing names no place yet ('', '2 Locations'). The full posting has to settle it."""
+    loc = (j.get("location") or "").strip()
+    return not loc or bool(re.search(r"\d+\s+locations?", loc, re.I))
+
+
+def eligible(j, s):
+    """Can the user take this job, going by place? -> (ok, note or None). Unknown is never a no."""
+    where = location_text(j)
+    home = s.remote_country if s.remote_country in COUNTRIES else None
+    abroad = bool(home and countries_in(where) and home not in countries_in(where))     # London, Ontario is not London, England
+    if s.places and s.places.search(where) and not abroad:
+        return True, None
+    if j.get("in_range") and not s.strict_places and not abroad:
+        searched = s.places and j.get("source") in ("linkedin", "nhs-jobs")     # else it is an employer that the user picked by hand
+        return True, "inside your search distance, but the town is not in your list" if searched else None
+    remote = s.allow_remote and (j.get("remote_search") or REMOTE_RE.search(where) or REMOTE_RE.search(j.get("title", "")))
+    if not remote and s.allow_remote and s.remote_country and (j.get("location") or "").strip().lower() == s.remote_country:
+        return True, "listed for the whole country, so probably remote: check the posting"
+    if not remote and s.allow_remote and j.get("maybe_remote") and not j.get("desc"):
+        return True, "found in a search for remote work, check that it is"
+    if not remote:
+        if place_unknown(j) and not j.get("extra_loc"):
+            return True, "location unknown, check the posting"
+        return False, None
+    want = s.remote_country
+    if not want:
+        return True, None
+    found = countries_in(where) | country_from_hint(j.get("country_hint"))
+    if want in COUNTRIES:
+        if found:
+            return want in found, None
+    elif re.search(re.escape(want), f"{where} | {j.get('country_hint') or ''}", re.I):
+        return True, None
+    elif found:
+        return False, None
+    if WORLDWIDE_RE.search(where):
+        return True, None
+    return True, "remote country unknown, check the posting"

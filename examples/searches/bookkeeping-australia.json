@@ -1,0 +1,19 @@
+{
+  "keywords": ["bookkeeper", "accounts payable officer", "payroll officer"],
+  "wanted_titles": ["bookkeeper", "accounts payable officer", "payroll officer", "accounts payable", "payroll"],
+  "title_exclude_words": ["senior", "manager", "financial controller"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Brisbane, Queensland, Australia", "distance": 20}]},
+  "skills": ["xero", "myob", "reconciliations", "payroll", "accounts payable", "invoices"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["month end", "overtime"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": false,
+  "remote_country": "Australia",
+  "currency": "AUD",
+  "pay_floor": 65000.0,
+  "contracts": {"allowed": true, "hourly_floor": 31.25},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": []
+}

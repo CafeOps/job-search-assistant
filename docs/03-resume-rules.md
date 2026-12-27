@@ -93,12 +93,13 @@ If it can't read the file, no person sees it.
 
 ## Files and names
 
-Files are `First_Last_Resume.docx` and `.pdf`. A variant adds one word: `First_Last_Resume_Endpoint`.
+Files are `First_Last_Resume.docx` and `.pdf`. A variant adds one word: `First_Last_Resume_Healthcare`.
 Recruiters see the file name, so never "resume_final_v3".
 
 ```
 <data>/resume/resume.md                source text (the AI edits this, then builds)
-<data>/resume/live/                    ONLY the current .docx and .pdf
+<data>/resume/live/                    ONLY the current .docx and .pdf. Never upload from anywhere else
+<data>/resume/draft/                   a build that did not pass the checks, or has no PDF yet
 <data>/resume/history/NN_YYYY-MM-DD/   every replaced version, with a line in history/README.md
 <data>/resume/preview/page-N.png       the page images from the last build
 <data>/source/harvest/                 old resumes found on the computer (docs/02)
@@ -116,10 +117,10 @@ Write `<data>/resume/resume.md` in the format of `examples/john-smith/resume.md`
 1. **Facts.** List every claim the version needs. Confirm them with the user in ONE numbered message.
 2. **Draft once**, all sections, against Rules 0 to 7. Cut any line you yourself think is risky. Read it as
    the user would say it: if it sounds like an AI resume, rewrite it.
-3. **Build:** `<python> tools/build_resume.py <data>/resume/resume.md`. It tries five layouts, keeps the
-   fullest one that fits the page limit, archives the old version, renders the page images and prints the
-   QUALITY GATE. Fix every FAIL in resume.md and build again. "Page fill" fails below 85%: add true content
-   from STORIES (another bullet, a Projects line), never filler.
+3. **Build:** `<python> tools/build_resume.py <data>/resume/resume.md`. It tries five layouts, keeps the fullest one that fits the page
+   limit, runs the QUALITY GATE and renders the page images. A build with a FAIL lands in `draft/` and the live resume stays as it was: fix it in
+   resume.md and build again. LOOK lines are for you to judge. A page that isn't full asks for more true content from STORIES. If there is none, a
+   short honest page is fine: never pad it. Paper is US Letter unless RESUME-RULES.md says `Paper: A4`.
 4. **Look at it.** Open every `preview/page-N.png` with your image viewer (Claude Code: read the PNG file.
    Codex: view the image). Go through the visual checklist below. Fix and rebuild until every item passes.
    Never skip this step. A script can't see a page.
@@ -131,8 +132,8 @@ Write `<data>/resume/resume.md` in the format of `examples/john-smith/resume.md`
    reruns).
 7. **Record** in PROGRESS.md: `resume: approved YYYY-MM-DD (gate: automatic PASS, visual PASS, user approved): <paths>`.
 
-No Word and no LibreOffice? Give the user the finished text to paste into Word, Google Docs or Pages, ask
-for the exported PDF, then render or screenshot it and do step 4 on that.
+No Word and no LibreOffice? The Word file is in `draft/`. The user opens it in Word, Google Docs or Pages and saves it as a PDF with the same name next to
+it. Render or screenshot that, do step 4 on it, and when the user approves: `<python> tools/build_resume.py <data>/resume/resume.md --publish`.
 
 ### Visual checklist (step 4)
 

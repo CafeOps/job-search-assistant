@@ -1,0 +1,200 @@
+"""Everything the scan remembers between runs, in <data folder>/scan/. Every write goes to a temporary file first,
+so a crash never leaves half a file.
+
+  out/YYYY-MM-DD.txt     the digest that gets emailed (contains "Batch: <id>")
+  out/YYYY-MM-DD.json    every listing of that run with its reject reason
+  out/preview-*.txt      what --dry and --try show. Never emailed
+  outbox.json            picks not yet confirmed as sent, and the batch ids handed to the mail step
+  seen.json              picks already sent: ids for good, employer|title|city for 60 days
+  firstseen.json         when a posting with no date was first seen
+  read.json              postings already opened and rejected, so they aren't opened again
+  unread.json            postings that were found but not opened yet. The next scans open them
+  lookups.json           LinkedIn's numbers for places and employers
+  status.json            last scan, last delivery, problems
+  log/YYYY-MM.jsonl      the run log (engine/runlog.py)
+  postings/*.jsonl.gz    the postings that were opened, for --try (30 days)
+  picks/*.txt            the full text of every pick, kept for interview preparation: job pages disappear
+  alerts/                job alert emails saved as files, if the user saves them there
+  run.lock               exists only while a scan is running"""
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import gzip
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+from .jobs import job_key
+from .rules import KEY_DAYS
+
+UTC = dt.timezone.utc
+LOCK_STALE_HOURS = 3
+POSTING_DAYS = 30
+READ_DAYS = 30
+
+
+class Busy(Exception):
+    """Another scan is running."""
+
+
+def load(path, default):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8")) if Path(path).exists() else default
+    except (ValueError, OSError):
+        return default
+
+
+def write_text(path, body):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(body, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def write_json(path, obj):
+    write_text(path, json.dumps(obj, indent=1))
+
+
+def sent_note(j, day):
+    """What is remembered about a job that was sent or is waiting: 'day|source|text mark' (rules.same_opening reads it)."""
+    return f"{day}|{j['source']}|{j.get('mark') or ''}"
+
+
+class Store:
+    def __init__(self, folder):
+        self.folder = f = Path(folder)
+        self.out, self.log, self.postings, self.alerts, self.picks = (f / x for x in ("out", "log", "postings", "alerts", "picks"))
+        self.seen_file, self.outbox_file, self.status_file = f / "seen.json", f / "outbox.json", f / "status.json"
+        self.firstseen_file, self.read_file, self.lookups_file = f / "firstseen.json", f / "read.json", f / "lookups.json"
+        self.unread_file, self.lock_file = f / "unread.json", f / "run.lock"
+
+    @contextlib.contextmanager
+    def lock(self):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(self.lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            age = (time.time() - self.lock_file.stat().st_mtime) / 3600 if self.lock_file.exists() else 0
+            if age < LOCK_STALE_HOURS:
+                raise Busy(f"Another scan is running (lock file {self.lock_file}). Try again later.") from None
+            self.lock_file.unlink(missing_ok=True)      # left behind by a crash
+            fd = os.open(self.lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        try:
+            os.write(fd, f"{os.getpid()} {dt.datetime.now(UTC).isoformat()}".encode())
+            os.close(fd)
+            yield
+        finally:
+            self.lock_file.unlink(missing_ok=True)
+
+    # ---------- what was sent, and what is waiting ----------
+
+    def seen(self):
+        seen, today = load(self.seen_file, {}), dt.date.today().isoformat()
+        ids, keys = seen.get("ids", {}), seen.get("keys", {})
+        return {"ids": dict.fromkeys(ids, today) if isinstance(ids, list) else ids,       # the oldest format had lists
+                "keys": dict.fromkeys(keys, today) if isinstance(keys, list) else keys}
+
+    def outbox(self, now=None, days=None):
+        ob = load(self.outbox_file, {})
+        jobs, cutoff = ob.get("jobs") or [], ""
+        if now is not None and days:
+            cutoff = (now - dt.timedelta(days=days)).isoformat()
+        fresh = [j for j in jobs if j.get("queued_at", cutoff) >= cutoff]
+        return {"jobs": fresh, "batches": ob.get("batches") or {}, "expired": len(jobs) - len(fresh)}
+
+    def save_outbox(self, queue, batches):
+        slim = [{k: v for k, v in j.items() if k != "desc"} for j in queue]
+        write_json(self.outbox_file, {"jobs": slim, "batches": dict(sorted(batches.items())[-10:])})
+
+    def status(self):
+        return load(self.status_file, {})
+
+    def update_status(self, **changes):
+        write_json(self.status_file, {**self.status(), **changes})
+
+    def mark_sent(self, batch_id, now=None):
+        """The email with this batch went out: move exactly its jobs from the outbox to seen. -> (ok, message)."""
+        now = now or dt.datetime.now(UTC)
+        ob, today = self.outbox(), now.astimezone().date()
+        if batch_id not in ob["batches"]:
+            if (self.status().get("last_delivery") or {}).get("batch") == batch_id:
+                return True, f"Batch {batch_id} was already acknowledged."
+            return False, f"Unknown batch {batch_id}. Nothing was marked as sent."
+        ids = set(ob["batches"].pop(batch_id))
+        seen = self.seen()
+        sent = [j for j in ob["jobs"] if j["id"] in ids]
+        for j in sent:
+            seen["ids"][j["id"]] = today.isoformat()
+            seen["keys"][job_key(j)] = sent_note(j, today)
+        cutoff = (today - dt.timedelta(days=KEY_DAYS)).isoformat()
+        seen["keys"] = {k: v for k, v in seen["keys"].items() if v >= cutoff}
+        write_json(self.seen_file, seen)        # seen first: a crash here only leaves a harmless copy in the outbox
+        left = [j for j in ob["jobs"] if j["id"] not in ids]
+        waiting = {j["id"] for j in left}
+        self.save_outbox(left, {b: x for b, x in ob["batches"].items() if waiting & set(x)})
+        self.update_status(last_delivery={"batch": batch_id, "at": now.astimezone().strftime("%Y-%m-%d %H:%M"),
+                                          "count": len(sent)}, last_failure=None)
+        return True, f"Marked {len(sent)} picks as sent (batch {batch_id}); {len(left)} still queued."
+
+    def mark_latest(self, now=None):
+        """Digest-only mode: the user has read the newest digest."""
+        newest = max(self.outbox()["batches"], default="")
+        if not newest or newest <= (self.status().get("last_delivery") or {}).get("batch", ""):
+            return True, "No unacknowledged batch. Nothing to do."
+        return self.mark_sent(newest, now)
+
+    def mark_failed(self, batch_id, reason):
+        self.update_status(last_failure={"batch": batch_id, "reason": reason[:300],
+                                         "at": dt.datetime.now().strftime("%Y-%m-%d %H:%M")})
+
+    # ---------- postings that still have to be opened ----------
+
+    def unread(self):
+        return [j for j in load(self.unread_file, []) if isinstance(j, dict) and j.get("id")]
+
+    def save_unread(self, jobs, now, days=14, tries=3, most=400):
+        """Listings that no scan got to yet. One that would not open is tried three times."""
+        oldest = (now - dt.timedelta(days=days)).isoformat()
+        for j in jobs:
+            j.setdefault("waiting_since", now.isoformat())
+        keep = [j for j in jobs if j["waiting_since"] >= oldest and j.get("tries", 0) < tries]
+        write_json(self.unread_file, [{k: v for k, v in j.items() if k != "desc"} for j in keep[:most]])
+
+    # ---------- postings that were opened ----------
+
+    def save_postings(self, jobs, day):
+        """Keep what was opened today, so a change of settings can be tried on real postings."""
+        if not jobs:
+            return
+        self.postings.mkdir(parents=True, exist_ok=True)
+        with gzip.open(self.postings / f"{day}.jsonl.gz", "at", encoding="utf-8") as f:
+            for j in jobs:
+                f.write(json.dumps(j, ensure_ascii=False) + "\n")
+        oldest = (dt.date.fromisoformat(str(day)) - dt.timedelta(days=POSTING_DAYS)).isoformat()
+        for old in self.postings.glob("*.jsonl.gz"):
+            if old.name[:10] < oldest:
+                old.unlink()
+
+    def save_picks(self, jobs, day):
+        """The posting as it was on the day it was found. The page itself is often gone by the interview."""
+        for j in jobs:
+            town, number = j["location"].split(",")[0][:30], re.sub(r"\W", "", j["id"])[-6:]
+            name = re.sub(r"[^\w&+ ().-]+", " ", f"{day} {j['company'][:40]} - {j['title'][:60]} ({town}) {number}")
+            write_text(self.picks / f"{' '.join(name.split())}.txt",
+                       "\n".join([j["title"], j["company"], j["location"], f"Pay: {j.get('pay', 'not posted')}", j["link"], "", j["desc"]]))
+
+    def saved_postings(self, days=POSTING_DAYS):
+        """-> the newest copy of every saved posting."""
+        oldest, jobs = (dt.date.today() - dt.timedelta(days=days)).isoformat(), {}
+        for f in sorted(self.postings.glob("*.jsonl.gz")) if self.postings.is_dir() else []:
+            if f.name[:10] < oldest:
+                continue
+            with contextlib.suppress(OSError, EOFError, ValueError), gzip.open(f, "rt", encoding="utf-8") as lines:
+                for line in lines:
+                    j = json.loads(line)
+                    jobs[j["id"]] = j
+        return list(jobs.values())

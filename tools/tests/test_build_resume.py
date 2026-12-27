@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -37,6 +38,79 @@ class BuildResume(unittest.TestCase):
             out = live / "John_Smith_Resume.docx"
             build_resume.build_docx(build_resume.parse(SAMPLE.read_text(encoding="utf-8")), out)
             self.assertTrue(out.exists() and out.stat().st_size > 5000)
+
+    def test_a_failed_build_leaves_the_approved_resume_alone(self):
+        with tempfile.TemporaryDirectory() as t:
+            live = Path(t) / "resume" / "live"
+            live.mkdir(parents=True)
+            for name in ("Sam_Resume.docx", "Sam_Resume.pdf", "Sam_Resume_Sales.docx"):
+                (live / name).write_bytes(b"approved")
+            broken = mock.patch.object(build_resume, "build_docx", side_effect=RuntimeError("Word crashed"))
+            with broken, mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": t}), mock.patch.object(sys, "argv", ["x", str(SAMPLE)]):
+                with self.assertRaises(RuntimeError):
+                    build_resume.main()
+            self.assertEqual(len(list(live.iterdir())), 3)
+            new = Path(t) / "Sam_Resume.docx"
+            new.write_bytes(b"new")
+            moved = build_resume.publish([new], live, "Sam_Resume")
+            self.assertEqual(sorted(p.name for p in moved.iterdir()), ["Sam_Resume.docx", "Sam_Resume.pdf"])
+            self.assertEqual((live / "Sam_Resume_Sales.docx").read_bytes(), b"approved")      # another version stays
+
+    def test_numbers_have_to_be_the_locked_ones(self):
+        numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
+        good = ["Saved 6.5 preparation hours per week across 14 depots.", "Labels, with an estimated 31% drop in questions.",
+                "Cut manual steps from 12 to 3."]
+        self.assertEqual(build_resume.check_numbers(good, numbers), [])
+        for line, words in (("Built a report for 2027 depots.", "2027 in"), ("Saved $84,000 in freight.", "interviews only"),
+                            ("Labels, with a 31% drop in questions.", "is an estimate"), ("Led 20 teams.", "20 in")):
+            with self.subTest(line):
+                self.assertIn(words, "; ".join(build_resume.check_numbers([line], numbers)))
+        unconfirmed = numbers.replace("| 2027-01-17 | 2027-01-20 |", "| no | |", 1)
+        self.assertIn("not confirmed", build_resume.check_numbers(good[:1], unconfirmed)[0])
+
+    def test_text_that_got_lost_in_the_pdf_is_noticed(self):
+        doc = build_resume.parse(SAMPLE.read_text(encoding="utf-8"))
+        everything = " ".join([doc["contact"], doc["headline"], *(f"{a} {b}" for s in doc["sections"] for _, a, b in s["items"])])
+        self.assertEqual(build_resume.missing_text(doc, everything), [])
+        self.assertEqual(len(build_resume.missing_text(doc, everything.replace("Trained 9 operations supervisors", ""))), 1)
+        phone = doc["contact"].split("|")[1].strip()
+        self.assertEqual(build_resume.missing_text(doc, everything.replace(phone, "")), [phone])
+
+    def test_only_a_build_that_passed_replaces_the_live_resume(self):
+        def pretend_pdf(docx_path, pdf_path):
+            pdf_path.write_bytes(b"new")
+            return dict(ok=True, pages=pages, how="test", wraps=[])
+        for pages, live_now, drafts in ((2, b"approved", 2), (1, b"new", 0)):
+            with self.subTest(pages=pages), tempfile.TemporaryDirectory() as t:
+                live = Path(t) / "resume" / "live"
+                live.mkdir(parents=True)
+                (live / "John_Smith_Resume.pdf").write_bytes(b"approved")
+                fakes = dict(build_docx=lambda doc, path, *a: Path(path).write_bytes(b"new"), make_pdf=pretend_pdf, pdf_text=lambda p: (None, None),
+                             render_pages=lambda *a, **k: [])
+                with mock.patch.multiple(build_resume, **fakes), mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": t}), \
+                        mock.patch.object(sys, "argv", ["x", str(SAMPLE)]), self.assertRaises(SystemExit) as done:
+                    build_resume.main()
+                self.assertEqual(done.exception.code, int(pages == 2))
+                self.assertEqual((live / "John_Smith_Resume.pdf").read_bytes(), live_now)
+                self.assertEqual(len(list((live.parent / "draft").glob("*"))), drafts)
+
+    def test_an_honest_short_resume_with_years_only_passes(self):
+        doc = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Stylist | 2013 to Present\n- Cut and colour\n### Junior | 2010 to 2013\n- Washed hair\n")
+        prof = build_resume.read_profile(None)
+        rows = {name: status for name, status, _ in build_resume.gate(doc, prof, {"pages": 1, "wraps": []}, None, 0.58, 1)}
+        self.assertEqual((rows["Page fill"], rows["One date format"]), ("LOOK", "PASS"))
+
+    def test_a_number_used_for_something_else(self):
+        numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
+        odd = "; ".join(build_resume.number_meanings(["Managed 14 employees.", "Saved 14% on transport.", "Reports for 14 depots."], numbers))
+        self.assertIn("14 in 'Managed 14 employees", odd)
+        self.assertIn("14% in 'Saved", odd)
+        self.assertNotIn("Reports for", odd)
+
+    def test_banned_words_without_quotes(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "VOICE.md").write_text('## Added by the user\n- rockstar\n- "ninja"\n', encoding="utf-8")
+            self.assertLessEqual({"rockstar", "ninja"}, set(build_resume.read_profile(Path(t))["banned"]))
 
     def test_help_exits_clean(self):
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_resume.py"), "--help"],

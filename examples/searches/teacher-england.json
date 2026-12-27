@@ -1,0 +1,19 @@
+{
+  "keywords": ["primary teacher", "teaching assistant", "SEN teacher"],
+  "wanted_titles": ["primary teacher", "teaching assistant", "sen teacher", "teacher", "teaching"],
+  "title_exclude_words": ["head of", "headteacher", "nursery"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Birmingham, England, United Kingdom", "distance": 15}]},
+  "skills": ["QTS", "phonics", "safeguarding", "SEN", "behaviour management"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["term time", "supply"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": false,
+  "remote_country": "United Kingdom",
+  "currency": "GBP",
+  "pay_floor": 0,
+  "contracts": {"allowed": true, "hourly_floor": 0},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": ["teaching-vacancies"]
+}

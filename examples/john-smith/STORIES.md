@@ -92,6 +92,16 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - Lanes: reporting automation / Power Query / finance
 - Use on resume: yes. Approved wording: "Rebuilt the month-end remittance summary in Power Query, cutting manual steps from 12 to 3."
 
+## Weekly export check
+- When / where: Lakeshore Logistics, Sep 2025.
+- Situation: Depot exports sometimes arrived with missing or doubled rows, found only after a report looked wrong.
+- Their part: "I wrote a small pandas script that I run on each export before I load it."
+- Result: Missing and duplicated rows are flagged before loading. No time or error figure was measured.
+- Proof: The script and its change notes.
+- Who else was involved: Nobody. A local check John runs himself, not a production pipeline.
+- Lanes: data validation / scripting (basic)
+- Use on resume: yes, under Projects. Approved wording: "A pandas script that flags missing or duplicated rows in each depot export."
+
 ## Duplicate-charge review
 - When / where: Lakeshore Logistics, Aug 2026.
 - Situation: A reconciliation check found possible repeated freight charges. Finance and vendor review had to decide whether they were duplicates.

@@ -13,11 +13,14 @@ import os
 import platform
 import shutil
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import next_step  # noqa: E402
 import paths  # noqa: E402
 
 ROOT = paths.kit_root()
@@ -86,6 +89,19 @@ def gui_available():
     return True
 
 
+def word_installed(os_name):
+    """Path of Microsoft Word, or None."""
+    if os_name == "Windows":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Winword.exe") as key:
+                return winreg.QueryValueEx(key, "")[0]
+        except OSError:
+            return None
+    app = Path("/Applications/Microsoft Word.app")
+    return str(app) if app.exists() else None
+
+
 def scheduler_state(os_name):
     if os_name == "Windows":
         found = tool("schtasks") or tool("powershell") or tool("pwsh")
@@ -146,8 +162,13 @@ def check(data, write=True):
     row("Operating system", True, f"{os_name} {platform.release()}")
     v = sys.version_info
     row("Python", v >= (3, 9), f"{v.major}.{v.minor}.{v.micro} at {sys.executable}",
-        "Install Python 3.12 from python.org (Windows: tick 'Add python.exe to PATH'). "
+        "Install Python from python.org (the big button, nothing to tick). "
         "Or, with the user's OK: Windows `winget install Python.Python.3.12`, macOS `brew install python`.")
+
+    # A Python that lives inside another app (for example the Codex app) moves when that app updates.
+    row("Python the schedule can rely on", "windowsapps" not in sys.executable.lower(), sys.executable,
+        "This Python belongs to another app and its path changes when that app updates, so the daily scan would stop. "
+        "With the user's OK: `winget install Python.Python.3.12`, then use `py -3`.")
 
     missing = [t for t in TEMPLATES if not (ROOT / "templates" / "profile" / t).exists()]
     row("Kit files complete", not missing, "all templates present" if not missing else f"missing: {missing}",
@@ -156,13 +177,12 @@ def check(data, write=True):
     if write:
         try:
             data.mkdir(parents=True, exist_ok=True)
-            probe = data / ".write-test"
-            probe.write_text("ok", encoding="utf-8")
-            probe.unlink()
+            with tempfile.TemporaryFile(dir=data):
+                pass
             row("Can write to the data folder", True, str(data))
         except OSError as e:
             row("Can write to the data folder", False, str(e),
-                "Pick another data folder you own (for example Documents\\Job Hunt) with --data-dir.")
+                "Pick another folder you own, for example Job Hunt in your home folder, with --data-dir.")
     else:
         row("Can write to the data folder", writable_target(data), f"{data} (checked without writing)",
             "Pick another data folder you own with --data-dir.")
@@ -178,8 +198,12 @@ def check(data, write=True):
         f"Needed to build the resume as a Word file: `\"{sys.executable}\" -m pip install python-docx`")
     row("Password store package (keyring)", has_module("keyring"), "importable" if has_module("keyring") else "not installed",
         f"Needed only for the daily email (ask the user first): `\"{sys.executable}\" tools/email_setup.py --install-deps`")
-    row("Pandoc (optional)", bool(tool("pandoc")), tool("pandoc") or "not found",
-        "Optional fallback for making a Word file from text.")
+    pdf_maker = tool("soffice") or tool("libreoffice") or word_installed(os_name)
+    row("PDF maker (Word or LibreOffice)", bool(pdf_maker), pdf_maker or "not found",
+        "Needed only for the resume. Without it you get the Word file, and the user saves the PDF from Word online or Google Docs.")
+    row("Page images (pypdfium2 or pdftoppm)", has_module("pypdfium2") or bool(tool("pdftoppm")),
+        "available" if has_module("pypdfium2") or tool("pdftoppm") else "not found",
+        f"Needed only to look at the finished resume page: `\"{sys.executable}\" -m pip install pypdfium2 pillow pypdf`")
     row("git (optional)", bool(tool("git")), tool("git") or "not found",
         "Not needed. The kit works from a downloaded ZIP.")
     return os_name, rows, fixes
@@ -212,7 +236,7 @@ def main(argv=None):
         wanted = Path(argv[i + 1]).expanduser().resolve()
         if paths.inside(wanted, ROOT):
             sys.exit("That folder is inside the kit folder. Personal files must live OUTSIDE the kit, so updating "
-                     "or sharing the kit can never touch them. Pick another folder, for example Documents\\Job Hunt.")
+                     "or sharing the kit can never touch them. Pick another folder, for example Job Hunt in your home folder.")
         data = paths.set_data_dir(argv[i + 1])
         print(f"Data folder set to: {data}")
         if paths.in_cloud_sync(data):
@@ -220,11 +244,13 @@ def main(argv=None):
                   "Drive). Your personal files will sync to that service. Tell the user; move it only if they ask.")
     elif not paths.is_chosen():
         print("No data folder chosen yet. Ask the user where to keep their job-hunt files (suggest "
-              "Documents\\Job Hunt or ~/Job Hunt), then run: "
+              "\"Job Hunt\" in their home folder, outside OneDrive), then run: "
               f"\"{sys.executable}\" tools/setup_check.py --data-dir <path>")
         print(f"(Until then the old default is used: {paths.legacy_dir()})\n")
     data = paths.data_dir()
     print(f"Data folder: {data}")
+    if not paths.is_chosen() and not data.exists():
+        read_only = True        # nothing is written before the user has picked a folder
     os_name, rows, fixes = check(data, write=not read_only)
     out = report(data, os_name, rows, fixes, abilities(data, os_name))
     if read_only:
@@ -235,6 +261,7 @@ def main(argv=None):
         except OSError:
             pass
     print(out)
+    print(next_step.describe(data))
 
 
 if __name__ == "__main__":

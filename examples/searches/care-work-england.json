@@ -1,0 +1,19 @@
+{
+  "keywords": ["care assistant", "support worker", "healthcare assistant"],
+  "wanted_titles": ["care assistant", "support worker", "healthcare assistant", "care", "support", "healthcare"],
+  "title_exclude_words": ["manager", "nurse", "senior"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Sheffield, England, United Kingdom", "distance": 15}]},
+  "skills": ["personal care", "dementia", "medication", "driving licence", "NVQ"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["nights", "sleep-in", "own car"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": false,
+  "remote_country": "United Kingdom",
+  "currency": "GBP",
+  "pay_floor": 0,
+  "contracts": {"allowed": true, "hourly_floor": 12.5},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": ["nhs-jobs"]
+}

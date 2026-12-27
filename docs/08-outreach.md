@@ -6,6 +6,19 @@
 - A submitting agency usually holds "right to represent" for that client, which blocks direct applications and better agencies. Never send a resume "to keep on file".
 - A recruiter who dodges "perm or contract, what rate?" with "send your resume" is a yellow flag. Ask again. Don't send.
 
+## Who they already know
+
+People who know someone inside get far more interviews than people who only send a form. LinkedIn lets users download their own
+connections: Settings, Data privacy, Get a copy of your data, Connections. The file arrives by email, in minutes or up to a day.
+
+It lists other people, so ask first: "May I use your connections file? The scan compares employers with it on this computer. The
+email only says how many people you know at a company and their job titles, never names." With a yes, save `Connections.csv` in
+`<data>/`. The digest then shows "You know 2 people there", and `<python> scanner/jobscan.py --who "Acme"` lists them. Use the
+script. Don't open the file yourself: what you read goes to your AI provider.
+
+Then draft a short note for the user to send: what the job is, one line on why they fit, and a question that is easy to answer
+("Would you know who runs that team?"). Ask for a referral only from someone who knows their work.
+
 ## Cold outreach
 
 - Find the talent advisor or hiring manager on LinkedIn.
@@ -21,6 +34,10 @@
 - "Open to work": recruiters-only mode at most, and only if the user agrees. It is not a guarantee: recruiters at related companies, or at agencies the employer uses, may still see it.
 
 ## Log everything
+
+`<python> tools/pipeline.py` reads the file below and says what is due today, what went quiet, and how many applications got an
+answer. Run it at the start of a session. It is only as good as the rows, so keep them current ("Check my replies":
+`docs/11-replies.md`).
 
 `<data>/PIPELINE.md`: one row per contact or application (date, company, role and req, contact, what was sent, next step, status), with client names for agencies. Read it before any follow-up. Keep offer letters and other shared documents in `<data>/files/`, never in the kit folder.
 

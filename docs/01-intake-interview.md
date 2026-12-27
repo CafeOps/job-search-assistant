@@ -16,7 +16,7 @@ Goal: learn enough to write the profile, resume rules, screening rules and scann
 2. City, province or state, country. (Street address only if a form needs it.)
 3. Email for applications, and email for the daily digest (can match).
 4. Phone, LinkedIn URL, GitHub or portfolio URL.
-5. Work authorization: which countries can they work in without sponsorship?
+5. Work authorization: which countries can they work in without sponsorship? (Outside the US and Canada, write `Paper: A4` in RESUME-RULES.md.)
 6. Status: employed, between jobs, student, contract ending? Is the search public or quiet? Does their employer, or anyone at the employer's vendors, know?
 
 Write: `<data>/PROFILE.md` (identity). Note their AI tool and OS in `<data>/PROGRESS.md` (it decides what phase 6 can set up).
@@ -37,8 +37,9 @@ Write: `<data>/PROFILE.md` (history) and `<data>/NUMBERS.md` (each figure with s
 ## Phase 3. Direction
 
 1. Which job titles do they want? Which do they refuse (too junior, wrong lane, "support", "sales")?
-2. Which industries or company types? Any to avoid? Bigger or smaller than now?
-3. Seniority, as an exact number: "How many years have you done this kind of work, counting only the real lane?" Then stretch up, stay level or step back? Then "Do you want Senior titles in your digest?" (Default no under about 5 years.) This sets `title_exclude_seniority` in the scanner config.
+2. Which industries or company types? Any to avoid? Bigger or smaller than now? Any employers they'd love to work for? A kind of
+   employer ("any hospital", "school boards") becomes a list of names in `linkedin.employers`: work it out together.
+3. Seniority, as an exact number: "How many years have you done this kind of work, counting only the real lane?" Then stretch up, stay level or step back? Then "Do you want Senior titles in your digest?" (Default no under about 5 years.) This sets `title_exclude_seniority` and `years_experience` in the scanner config.
 4. Where: cities and commute radius, remote, hybrid, on-site, relocation.
 5. Where do they want to be in 3 to 5 years? (It ranks matches. It doesn't filter.)
 6. Employers never to send them to: current and former employers, the current employer's vendors, companies with a bad history.
@@ -50,7 +51,7 @@ Write: `<data>/TARGETS.md` and `exclude_companies` in `<data>/scanner-config.jso
 1. Salaried permanent: the floor (walk away below), the target, and the "would move for" number.
 2. Contract: hourly floor, whether they take contracts at all, minimum length, contract-to-perm only?
 3. Non-negotiable benefits, pension or bonus?
-4. Hard no's: travel percentage, on-call, shifts, overtime, security clearance, relocation, a tech stack, a company size, unpaid take-home tests over N hours.
+4. Hard no's: travel percentage, on-call, shifts, overtime, security clearance, relocation, a tech stack, a company size, unpaid take-home tests over N hours. The most office days a week they'd accept goes into `max_office_days`, and words to be warned about ("on-call", "nights", "travel") into `watch_for`.
 5. Form answers: notice period, how to word start dates (for example "two weeks after an offer is accepted"), and salary answers (expected, a range, the minimum they'd accept). Record them in SCREEN.md "Form answers".
 6. Anything a form needs a careful answer for: non-compete, past employment or relatives at a target company, a degree in progress, a work gap.
 7. Has any agency or recruiter submitted their resume anywhere in the last 6 months? Which employers? Those go into `flag_companies` (an agency may already hold right-to-represent there).

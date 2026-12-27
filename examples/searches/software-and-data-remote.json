@@ -1,0 +1,19 @@
+{
+  "keywords": ["data analyst", "software developer", "qa tester"],
+  "wanted_titles": ["data analyst", "software developer", "qa tester", "data", "developer", "tester"],
+  "title_exclude_words": ["senior", "staff", "principal", "manager", "lead"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Austin, Texas, United States", "distance": 25}, {"location": "United States", "remote": true}]},
+  "skills": ["sql", "python", "javascript", "excel", "testing", "power bi"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["on-call", "clearance"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": true,
+  "remote_country": "United States",
+  "currency": "USD",
+  "pay_floor": 75000.0,
+  "contracts": {"allowed": true, "hourly_floor": 36.06},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": []
+}

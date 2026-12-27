@@ -11,7 +11,8 @@ finish it or stop it before the resume pass (AGENTS.md).
 
 ## Offer it once
 
-Right before the first resume pass (stage 5), or when a quick-start user first asks for resume work, say:
+Before the harvest (stage 2) or the first resume work, and when a quick-start user first asks for resume work. It takes the
+place of stage 2 and of intake phases 2, 5 and 6, so nobody answers the same questions twice. Say:
 "I can build your resume from what we have now. Or I can run the deep build first: I collect every document
 you're willing to share, then ask detailed questions over three to five short sittings. It takes longer and
 gives a much stronger resume, plus cover letters and LinkedIn text that match it. Which do you want?"

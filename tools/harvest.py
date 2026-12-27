@@ -17,11 +17,15 @@ Usage:
 
 --copy does NOT rescan. It reads manifest.json written by the last listing, so the numbers and ids the
 user approved always point at the same files. Before copying it checks each original still exists and
-still has the same SHA-256.
+hasn't changed.
+
+--evidence opens nothing before the user has picked it: it lists by name, size and date only.
+Work storage ("OneDrive - Company") is never searched unless the user adds it with --root or --only.
 
 Searched by default: Documents, Downloads, Desktop (real Windows known-folder paths), OneDrive, Dropbox,
 Google Drive, iCloud Drive and ~/Library/CloudStorage/* on a Mac. Matching: file name first (resume, cv,
-cover letter, ...), then, for .pdf/.docx/.rtf files with unclear names, a look at the first page of text.
+cover letter, ...), then, for .pdf/.docx/.rtf files with unclear names, a look at the first page of text. Files whose name
+says pay, tax, bank, contract, offer, medical and the like are never opened.
 """
 import argparse
 import hashlib
@@ -58,6 +62,9 @@ NAME_HINT = re.compile(r"resume|résumé|curriculum|(^|[^a-z])cv([^a-z]|$)|cover
                        r"lettre de motivation", re.I)
 TEXT_HINT = re.compile(r"\b(experience|employment history|work history)\b.*\b(education|skills)\b|"
                        r"\bdear (hiring|recruit|sir|madam)|\bsincerely\b|\bcover letter\b", re.I | re.S)
+# Papers that are never opened to see whether they might be a resume.
+PRIVATE_NAME = re.compile(r"pay ?-?_?(?:slip|stub|roll)|\btax|\bt4\b|\bw-?2\b|p60|p45|\bbank|statement|passport|\bvisa\b|medical|health|insurance|"
+                          r"\bwill\b|divorce|custody|court|invoice|receipt|mortgage|lease|contract|agreement|offer|\bnda\b|password|\bsin\b|\bssn\b", re.I)
 MAX_MB = 20
 PROGRESS_SECONDS = 2.0
 
@@ -154,6 +161,12 @@ def windows_known_folders():
     return found
 
 
+def is_work_storage(path):
+    """'OneDrive - Company' (on a Mac 'OneDrive-Company') belongs to an employer. A job search stays out of it unless the user says
+    otherwise."""
+    return any(re.match(r"onedrive\s*-\s*(?!personal$)\S", part, re.I) for part in Path(path).parts)
+
+
 def discover_roots(extra=(), only=()):
     """Return a list of (path, label). Only existing folders, de-duplicated, never the kit itself.
     With `only`, search just those folders and none of the default ones."""
@@ -163,7 +176,7 @@ def discover_roots(extra=(), only=()):
         cands = [(p, "known folder") for p in windows_known_folders()] if sys.platform == "win32" else []
         for name in ("Documents", "Downloads", "Desktop"):
             cands.append((HOME / name, "home folder"))
-        for env in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        for env in ("OneDrive", "OneDriveConsumer"):
             v = os.environ.get(env)
             if v:
                 cands.append((Path(v), "OneDrive"))
@@ -183,6 +196,7 @@ def discover_roots(extra=(), only=()):
                 except OSError:
                     pass
             cands.append((HOME / "Library" / "Mobile Documents" / "com~apple~CloudDocs", "iCloud Drive"))
+        cands = [(p, label) for p, label in cands if not is_work_storage(p)]
         cands += [(Path(x), "added with --root") for x in extra]
 
     seen, out = set(), []
@@ -363,6 +377,8 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
                 reason = evidence_kind(f)
             elif NAME_HINT.search(f.stem):
                 reason = "name"
+            elif PRIVATE_NAME.search(f.stem) or evidence_kind(f):
+                continue            # the name says it is something private, so it is not opened to find out
             elif f.suffix.lower() in CONTENT_EXTS and not is_bundle:
                 text = read_content(f)
                 if text is None:
@@ -372,7 +388,9 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
             if not reason:
                 continue
             try:
-                h = sha_of(f)
+                # Proof documents can be very private, so nothing is opened (or pulled down from a cloud) before the
+                # user has picked it. Its id comes from the name, size and date.
+                h = hashlib.sha256(f"{f.name}|{size}|{st.st_mtime}".encode()).hexdigest() if evidence else sha_of(f)
             except OSError as e:
                 skipped.append((str(f), type(e).__name__))
                 continue
@@ -380,7 +398,7 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
                 continue
             hashes.add(h)
             found.append({"path": str(f), "size": size, "mtime": st.st_mtime, "reason": reason,
-                          "sha256": h, "id": h[:8], "bundle": is_bundle})
+                          "sha256": "" if evidence else h, "id": h[:8], "bundle": is_bundle})
             progress.cands = len(found)
     except KeyboardInterrupt:
         interrupted = True
@@ -456,6 +474,14 @@ def safe_name(stem):
     return re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip("-.") or "file"
 
 
+def changed(src, c):
+    """True when the original is not the file the user saw in the list."""
+    if c["sha256"]:
+        return sha_of(src) != c["sha256"]
+    st = src.stat()
+    return st.st_mtime != c["mtime"] or (not src.is_dir() and st.st_size != c["size"])
+
+
 def dest_name(c):
     p = Path(c["path"])
     date = datetime.fromtimestamp(c["mtime"]).strftime("%Y-%m-%d")
@@ -487,12 +513,12 @@ def copy_from_manifest(dest, pick=None, copy_all=False, out=print):
             skipped.append((c, "original no longer exists"))
             continue
         try:
-            current = sha_of(src)
+            if changed(src, c):
+                skipped.append((c, "original changed since the list was made; re-run the listing"))
+                continue
+            c = {**c, "sha256": c["sha256"] or sha_of(src)}
         except OSError as e:
             skipped.append((c, f"cannot read original ({type(e).__name__})"))
-            continue
-        if current != c["sha256"]:
-            skipped.append((c, "original changed since the list was made; re-run the listing"))
             continue
         name = dest_name(c)
         target = dest / name

@@ -1,0 +1,336 @@
+"""One scan from start to finish: find, filter, open, judge, write the digest, remember."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+
+from . import insights, network, opinion, rules
+from .digest import digest
+from .jobs import UTC, absorb, job_key, merge_duplicates, parse_when, resolve_dates, text_mark, title_key
+from .places import REMOTE_RE
+from .report import Report
+from .runlog import RunLog
+from .sources import SOURCES, Context, SourceError, rank, source_for
+from .store import READ_DAYS, load, sent_note, write_json, write_text
+
+ROUTINE = {"already sent", "already queued", "already applied", "found twice", "too old", "dropped from queue",
+           "read before"}
+LINKEDIN, LINKEDIN_PACE = "www.linkedin.com", 5.0
+NOT_YET = "not opened: the scan's limit was reached"
+QUIET_DAYS = 6          # with email.skip_empty, an email still comes at least this often, so silence never means "broken"
+
+
+def look_back(s, status, now, source=""):
+    """How many hours back to search. Far back on the first scan, because a job from last week is still open. Further than
+    usual when this source could not be read, or the computer was off, for a few days."""
+    searched = status.get("searched")
+    old = str(status.get("last_scan_utc") or status.get("last_scan") or "").replace(" ", "T")      # versions before 2.0
+    last = parse_when(searched.get(source) if isinstance(searched, dict) else old)[0]
+    if not last:
+        first = max(s.first_scan_days, 30) if source.startswith("watchlist: ") and s.first_scan_days else s.first_scan_days
+        return int(max(s.max_age_hours, first * 24))
+    if not s.catch_up_days:
+        return s.max_age_hours
+    since = (now - last).total_seconds() / 3600 + 12
+    return int(min(max(s.max_age_hours, since), max(s.max_age_hours, s.catch_up_days * 24)))
+
+
+def set_pace(client, s):
+    """LinkedIn refuses fast readers, so 5 seconds is the least."""
+    client.host_pace[LINKEDIN] = max(LINKEDIN_PACE, float(s.pace or 0))
+    client.language = s.language
+
+
+def find_jobs(ctx, hours_for=None):
+    """Ask every source that is set up. One that fails is reported, what it had is kept, and the others still count."""
+    jobs = {}
+    for source in SOURCES.values():
+        if not source.active(ctx.settings):
+            continue
+        if hours_for:
+            ctx.hours = hours_for(source.name)
+        try:
+            found = source.find(ctx)
+        except SourceError as e:
+            found = e.jobs
+            ctx.report.incomplete.add(source.name)
+            ctx.report.problem(f"{source.label}: {e}." + (f" The {len(found)} jobs it gave before that are in." if found else ""),
+                               f"{source.name}: could not be read")
+        except Exception as e:
+            found = []
+            ctx.report.incomplete.add(source.name)
+            ctx.report.problem(f"{source.label} failed: {type(e).__name__}: {e}", f"{source.name}: {type(e).__name__}")
+        for j in found:
+            j["look_back"] = j.get("look_back") or ctx.hours
+            absorb(jobs.setdefault(j["id"], j), j)
+    return list(jobs.values())
+
+
+def reading_order(jobs, s, waited):
+    """The most promising first: a title from the user's list, then the rest, the newest first. Sources take turns, and so do new
+    jobs and the ones left from earlier scans, so nothing can use up the whole budget."""
+    # LinkedIn's "remote" results are mostly not remote, so those wait until the jobs in the right place are opened.
+    unproven = lambda j: bool(j.get("maybe_remote") and not j.get("in_range") and not (s.places and s.places.search(j["location"]))
+                              and not REMOTE_RE.search(f"{j['title']} {j['location']}"))
+
+    def turns(group):
+        rows = {}
+        for j in sorted(group, key=lambda j: (unproven(j), j["age_hours"])):
+            rows.setdefault((j["source"], j["id"] in waited), []).append(j)
+        rows = list(rows.values())
+        return [r[i] for i in range(max(map(len, rows), default=0)) for r in rows if i < len(r)]
+    good = [j for j in jobs if s.lane and s.lane.search(j["title"])]
+    names = {j["id"] for j in good}
+    return turns(good) + turns([j for j in jobs if j["id"] not in names])
+
+
+def one_reason_dominates(counts, total, picks, wanted=0):
+    """A day without picks where one filter threw out at least 80% of the listings means the searches are finding
+    the wrong jobs, or that one setting throws out the right ones. Say so, or the digest looks healthy every day.
+    wanted: how many of the rejected jobs have a title from the user's list. -> warning or None."""
+    if picks or total < 20:
+        return None
+    why, n = max(((k, v) for k, v in counts.items() if k not in ROUTINE), key=lambda x: x[1], default=(None, 0))
+    if not why or n < 0.8 * total:
+        return None
+    if wanted > n / 2 and why in insights.SETTING:
+        return (f"{n} of {total} listings were rejected for one reason ('{why}'), and most of them have a title you want. "
+                f"The setting {insights.SETTING[why]} is probably too strict.")
+    return (f"{n} of {total} listings were rejected for one reason ('{why}'). The searches are probably finding the "
+            "wrong jobs: change keywords, linkedin.searches or linkedin.employers (docs/06-daily-scan.md), not the filters.")
+
+
+class Scan:
+    def __init__(self, settings, store, client, now=None, dry=False, progress=lambda line: None, people=None, ask_ai=None):
+        self.s, self.store, self.client, self.dry, self.progress = settings, store, client, dry, progress
+        self.people, self.ask_ai = people or {}, ask_ai     # employer -> who the user knows there (engine/network.py)
+        self.now = now or dt.datetime.now(UTC)
+        self.day = self.now.astimezone().date()
+        self.report, self.counts, self.rows, self.opened, self.quiet = Report(), {}, [], [], False
+
+    def reject(self, j, why):
+        """Write down what happened to a listing. why is None for one that passed."""
+        if why:
+            self.counts[why] = self.counts.get(why, 0) + 1
+        j["reject"] = why
+        self.rows.append(j)
+
+    # ---------- the steps ----------
+
+    def with_leftovers(self, jobs):
+        """Add the listings that earlier scans found but did not get to. They don't have to be found again."""
+        found, self.waited = {j["id"]: j for j in jobs}, set()
+        for old in self.store.unread():
+            self.waited.add(old["id"])
+            j = found.get(old["id"])
+            if j is None:
+                jobs.append({**old, "desc": "", "flags": [], "uncertain": None, "reject": None, "look_back": 24 * 90})
+            else:
+                j.update({k: old[k] for k in ("tries", "waiting_since") if k in old})
+        return jobs
+
+    def filter_listings(self, jobs, queued):
+        """Everything that can be settled without opening the posting. -> the jobs left."""
+        seen, left = self.store.seen(), []
+        for j in jobs:
+            why = rules.early(j, self.s, seen, queued, self.day)
+            if why:
+                self.reject(j, why)
+            else:
+                left.append(j)
+        left, twins = merge_duplicates(left, rank)
+        for j in twins:
+            self.reject(j, "found twice")
+        firstseen, known, mark = load(self.store.firstseen_file, {}), load(self.store.read_file, {}), self.s.fingerprint()
+        out = []
+        for j in left:
+            resolve_dates(j, self.now, firstseen)
+            before = known.get(j["id"]) or {}
+            why = rules.late(j, self.s) or ("read before" if before.get("settings") == mark else None)
+            if why:
+                self.reject(j, why)
+            else:
+                out.append(j)
+        self.firstseen, self.known, self.mark = firstseen, known, mark
+        return out
+
+    def open_and_judge(self, jobs, ctx):
+        """-> (picks, unread). Opens postings until the limit or the time runs out."""
+        picks, unread, shown, self.read, others = [], [], set(), 0, 0
+        most_others = max(3, self.s.max_reads // 4) if self.s.lane else self.s.max_reads      # titles outside the user's list
+        self.client.second_chance(f"https://{LINKEDIN}/")       # reading a few postings can work when searching no longer did
+        todo = reading_order(jobs, self.s, self.waited)
+        for j in todo:
+            source = source_for(j["source"])
+            try:
+                if source and source.needs_reading and not j["desc"]:
+                    off_list = bool(self.s.lane and not self.s.lane.search(j["title"]))
+                    if self.read >= self.s.max_reads or self.client.out_of_time() or (off_list and others >= most_others):
+                        j["uncertain"] = NOT_YET
+                    else:
+                        self.read += 1
+                        others += off_list
+                        self.progress(f"Opening posting {self.read} of up to {min(len(todo), self.s.max_reads)}: {j['title']}")
+                        state = source.read(j, ctx)
+                        j["closed"] = state == "closed"
+                        if state == "failed":
+                            j["uncertain"] = "the full posting could not be opened"
+                j["mark"] = text_mark(j["desc"])
+                why = rules.judge(j, self.s)
+                if why is None and j["mark"]:       # one site lists the same posting under several numbers
+                    why = "found twice" if (job_key(j), j["mark"]) in shown else None
+                    shown.add((job_key(j), j["mark"]))
+            except Exception as e:      # a posting that breaks a rule is shown, never lost, and never stops the scan
+                why, j["uncertain"] = None, f"could not be judged ({type(e).__name__})"
+            if j.get("uncertain") and j["uncertain"] != NOT_YET:
+                j["tries"] = j.get("tries", 0) + 1
+            self.reject(j, why)
+            if j["desc"] and not j.get("uncertain"):
+                self.opened.append(j)
+            if why is None:
+                (unread if j.get("uncertain") else picks).append(j)
+        return picks, unread
+
+    def annotate(self, picks, history):
+        """What the user would want to know about a pick, from what they told us and from earlier scans."""
+        applied = {title_key(x): x["at"][:10] for x in history if x["kind"] == "answer" and x["answer"] == "applied"}
+        for j in picks:
+            j["queued_at"] = self.now.isoformat()
+            j["knows"] = network.note(j, self.people)
+            before = insights.listed_before(j, history, self.now)
+            if before:
+                j["flags"].append(f"Listed before, on {before}. Ask why it is open again.")
+            if title_key(j) in applied:
+                j["flags"].append(f"You applied to a job with this title here on {applied[title_key(j)]}. Check that this is another opening.")
+        if self.s.local_ai_on and picks:
+            opinion.add(picks, self.s.local_ai, self.store.folder.parent, self.report, self.progress, self.client.clock, self.ask_ai)
+        return sorted(picks, key=self.appeal)
+
+    def appeal(self, j):
+        """What goes first in the digest: what the user's own AI likes, nothing against it, someone the user knows, a title from
+        their list, the most matching skills, the newest."""
+        return (opinion.RANK.get((j.get("fit") or {}).get("fit"), 1), len(j.get("concerns", [])), not network.note(j, self.people),
+                bool(self.s.lane and not self.s.lane.search(j["title"])), -len(j.get("stack_hits", [])), j["age_hours"])
+
+    def queue_left(self):
+        """Picks that were not emailed yet, judged again: the settings may have changed. -> (outbox, jobs still good)."""
+        box, sent = self.store.outbox(self.now, self.s.outbox_days), self.store.seen()["ids"]
+        waiting = [j for j in box["jobs"] if j["id"] not in sent]
+        texts = {p["id"]: p["desc"] for p in self.store.saved_postings()} if waiting else {}
+        carried = [j for j in waiting if not rules.recheck_queued(j, self.s, texts.get(j["id"], ""))]
+        if len(waiting) > len(carried):
+            self.counts["dropped from queue"] = len(waiting) - len(carried)
+        return box, carried
+
+    def run(self):
+        """-> (digest text, batch id, digest path)."""
+        s, store, status, started = self.s, self.store, self.store.status(), self.client.clock()
+        set_pace(self.client, s)
+        for p in s.problems:
+            self.report.problem(p, "a setting has a wrong value")
+        if not s.has_sources():
+            self.report.problem("There is nothing to search. Fill in keywords and linkedin.searches, a watchlist, or job_alerts "
+                                "(run --check-config).", "nothing to search")
+        failed = status.get("last_failure")
+        if failed:
+            self.report.problem(f"The scan or email of {failed['at']} failed ({failed['reason']}). Any picks it had are in this one.",
+                                "the last run failed")
+        box, carried = self.queue_left()
+        lookups = load(store.lookups_file, {})
+        ctx = Context(s, self.client, self.report, self.now, None, lookups, self.progress)
+        ctx.alerts_folder = store.alerts
+        windows = {}
+        ctx.window = lambda name: windows.setdefault(name, look_back(s, status, self.now, name))
+        jobs = self.with_leftovers(find_jobs(ctx, ctx.window))
+        ours = [h for name, h in windows.items() if name != "watchlist"]
+        self.hours, self.first = max(ours, default=s.max_age_hours), not status.get("last_scan")
+        queued = {"ids": {j["id"] for j in carried}, "keys": {job_key(j): sent_note(j, self.day) for j in carried}}
+        picks, unread = self.open_and_judge(self.filter_listings(jobs, queued), ctx)
+        history = RunLog(store.log, s.log_days).lines(90, self.now)
+        picks = self.annotate(picks, history)
+
+        self.report.finish()
+        top = max((w for w in self.counts if w not in ROUTINE), key=self.counts.get, default=None)
+        wanted = sum(bool(s.lane and s.lane.search(j["title"])) for j in self.rows if j["reject"] == top)
+        lopsided = one_reason_dominates(self.counts, len(jobs), len(picks) + len(carried), wanted)
+        if lopsided:
+            self.report.problem(lopsided, "one filter rejects nearly everything")
+        queue = carried + picks                     # earlier unsent jobs go first
+        batch, batch_id = queue[:s.max_picks], self.now.strftime("%Y%m%d-%H%M%S")
+        near = [j for j in self.rows if j.get("near_miss") and j["reject"]]
+        tips = insights.weekly(history, store, s, self.now)
+        body = digest(self.day.isoformat(), batch_id, batch, near, unread, self.counts, len(jobs), self.report, s,
+                      queue[len(batch):], self.hours, tips, first=self.first, expired=box["expired"])
+        self.quiet = s.skip_empty and not (batch or near or self.report.problems or tips or self.first) and self.emailed_lately(status)
+        name = f"preview-{self.day}" if self.dry else f"{self.day}"
+        path = store.out / f"{name}.txt"
+        write_text(path, body)
+        write_json(store.out / f"{name}.json", [{k: v for k, v in j.items() if k != "desc"} for j in self.rows])
+        write_json(store.lookups_file, lookups)
+        store.save_postings(self.opened, self.day)      # after a preview too, so --try has something to work with
+        if not self.dry:
+            store.save_outbox(queue, {**box["batches"], batch_id: [j["id"] for j in batch]})
+            self.remember(unread, len(jobs), batch, batch_id, status, self.client.clock() - started, windows)
+            if tips:
+                store.update_status(last_advice=self.day.isoformat())
+        return body, batch_id, path
+
+    def emailed_lately(self, status):
+        last = str((status.get("last_delivery") or {}).get("at") or "")[:10]
+        return last > (self.day - dt.timedelta(days=QUIET_DAYS)).isoformat()
+
+    # ---------- memory and log ----------
+
+    def remember(self, unread, total, batch, batch_id, status, seconds, windows):
+        store, day = self.store, self.day
+        for j in self.opened:
+            if j["reject"]:
+                self.known[j["id"]] = {"why": j["reject"], "on": day.isoformat(), "settings": self.mark}
+        oldest = (day - dt.timedelta(days=READ_DAYS)).isoformat()
+        write_json(store.read_file, {k: v for k, v in self.known.items() if v.get("on", "") >= oldest})
+        cutoff = (self.now - dt.timedelta(days=90)).isoformat()
+        write_json(store.firstseen_file, {k: v for k, v in self.firstseen.items() if v >= cutoff})
+        store.save_unread([j for j in unread if getattr(source_for(j["source"]), "needs_reading", False)], self.now)
+        store.save_picks([j for j in self.opened if j["reject"] is None], day)
+        rules_now = {k: v for k, v in self.s.raw.items() if k != "email" and not k.startswith("_")}
+        log = RunLog(store.log, self.s.log_days)
+        log.add(self.log_lines(total, batch, batch_id, status.get("settings"), rules_now, seconds), self.now)
+        log.prune(self.now)
+        before = status.get("searched") if isinstance(status.get("searched"), dict) else {}
+        store.update_status(last_scan=self.now.astimezone().strftime("%Y-%m-%d %H:%M"), last_scan_utc=self.now.isoformat(),
+                            picks=len(batch), total=total, health=list(self.report.problems), last_batch=batch_id,
+                            unread=len(unread), settings=rules_now,
+                            searched={**before, **{n: self.now.isoformat() for n in windows if n not in self.report.incomplete}})
+
+    def log_lines(self, total, batch, batch_id, old_rules, new_rules, seconds):
+        if isinstance(old_rules, dict):
+            changed = {k: [old_rules.get(k), new_rules.get(k)] for k in {*old_rules, *new_rules} if old_rules.get(k) != new_rules.get(k)}
+            if changed:
+                yield {"kind": "settings", "changed": json.loads(json.dumps(changed))}
+        yield {"kind": "run", "run": batch_id, "minutes": round(seconds / 60, 1), "hours_back": self.hours, "listings": total,
+               "opened": self.read, "picks": len(batch), "requests": self.client.requests, "refused": self.client.refusals,
+               "rejected": dict(self.counts), "sources": self.report.sources, "problems": list(self.report.problems),
+               "codes": list(self.report.codes)}
+        for search in self.report.searches:
+            mine = [str(j.get("found_by", "")).split(" + ") for j in self.rows if j["reject"] is None and not j.get("uncertain")]
+            yield {"kind": "search", "run": batch_id, **search, "picks": sum(search["search"] in by for by in mine),
+                   "only": sum(by == [search["search"]] for by in mine)}
+        number = {j["id"]: n for n, j in enumerate(batch, 1)}
+        for j in self.rows:
+            if j["reject"] in ROUTINE:
+                continue
+            line = {"kind": "job", "run": batch_id, "id": j["id"], "title": j["title"], "company": j["company"],
+                    "location": j["location"], "source": j["source"], "found_by": j.get("found_by", ""), "link": j["link"],
+                    "result": "unread" if j.get("uncertain") else "rejected" if j["reject"] else "picked"}
+            for key, value in (("why", j["reject"] or j.get("uncertain")), ("also", j.get("also") if j["reject"] else None), ("close", j.get("near_miss")),
+                               ("skills", j.get("stack_hits")), ("pay", j.get("pay")), ("notes", j.get("concerns")),
+                               *((k, j.get(k)) for k in ("remote_search", "maybe_remote", "in_range", "country_hint", "extra_loc")),
+                               ("fit", (j.get("fit") or {}).get("fit")), ("number", number.get(j["id"]))):
+                if value:
+                    line[key] = value
+            yield line
+        for j in batch:     # carried over from an earlier day: it needs its number in today's email
+            if "reject" not in j or j not in self.rows:
+                yield {"kind": "job", "run": batch_id, "id": j["id"], "title": j["title"], "company": j["company"],
+                       "location": j["location"], "source": j["source"], "found_by": j.get("found_by", ""), "link": j["link"],
+                       "result": "picked", "again": True, "number": number[j["id"]]}

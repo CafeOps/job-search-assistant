@@ -30,7 +30,7 @@ def load_email_config():
     cfg_path = paths.data_dir() / "scanner-config.json"
     if not cfg_path.exists():
         sys.exit(f"No scanner-config.json in {cfg_path.parent} yet. Run the intake first.")
-    email = json.loads(cfg_path.read_text(encoding="utf-8")).get("email", {})
+    email = json.loads(cfg_path.read_text(encoding="utf-8-sig")).get("email", {})
     for key in ("to", "from", "smtp_host", "smtp_port"):
         if not email.get(key):
             sys.exit(f"Email is not set up (missing email.{key}). Run: python tools/email_setup.py")
@@ -81,6 +81,8 @@ def main():
     if not a.digest or not Path(a.digest).exists():
         sys.exit(f"Digest file not found: {a.digest}")
     body = Path(a.digest).read_text(encoding="utf-8")
+    if a.batch and f"Batch: {a.batch}" not in body:
+        sys.exit(f"The digest does not belong to batch {a.batch}. Nothing was sent.")
     send(email, f"{prefix} {dt.date.today().isoformat()}", body)
     print(f"SENT {a.batch}".rstrip())
 

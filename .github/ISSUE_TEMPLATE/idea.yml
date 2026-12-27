@@ -1,0 +1,16 @@
+name: Idea
+description: Something that would help you find a job
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Leave out personal details."
+  - type: textarea
+    id: idea
+    attributes:
+      label: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: input
+    id: trade
+    attributes:
+      label: Your line of work and country (optional)

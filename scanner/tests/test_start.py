@@ -1,0 +1,113 @@
+import json
+import unittest
+
+from helpers import Case, Web, card, client, job, posting
+
+import start
+from engine import rules
+from engine.settings import Settings, check, load_config
+from engine.sources import BOARDS
+
+NURSE = {"titles": "registered nurse, care assistant", "place": "Leeds, England, United Kingdom", "miles": "15", "remote": "no", "hours": "part-time",
+         "temporary": "no", "pay": "17.50", "employers": "", "skip_employers": "Acme Agency", "skip_titles": "manager", "skills": "phlebotomy", "warn": "nights"}
+
+
+class Answers(unittest.TestCase):
+    def test_answers_become_settings_that_work(self):
+        cfg = start.make_settings(NURSE)
+        self.assertEqual(check(cfg, {n: b.fields for n, b in BOARDS.items()}), [])
+        self.assertEqual((cfg["currency"], cfg["contracts"]["hourly_floor"], cfg["pay_floor"], cfg["job_banks"]), ("GBP", 17.5, 0, ["nhs-jobs"]))
+        s = Settings(cfg)
+        judge = lambda title, desc="Care for patients.", **more: rules.rejudge(job(title=title, desc=desc, location="Leeds, England", **more), s)
+        self.assertIsNone(judge("Staff Nurse - Ward 4"))                    # skills are a bonus, not a must
+        self.assertIsNone(judge("Healthcare Assistant", "Care Assistant wanted. \u00a318 per hour, 20 hours per week."))
+        self.assertEqual(judge("Registered Nurse", "\u00a314.20 per hour"), "under hourly floor")
+        self.assertEqual(judge("Nurse Manager"), "title you don't want")
+        self.assertEqual(judge("Bank Nurse"), "contract")
+        self.assertEqual(judge("Registered Nurse", type="Full-time"), "job type you don't want")
+        self.assertEqual(judge("Truck Driver"), "title not on your list")
+
+    def test_the_word_that_counts(self):
+        self.assertEqual(start.title_words(["Registered Nurse", "Warehouse Worker", "cook"]), ["registered nurse", "warehouse worker", "cook", "nurse", "warehouse"])
+
+    def test_what_was_set_by_hand_stays(self):
+        old = {**start.make_settings(NURSE), "max_picks": 5, "email": {"mode": "smtp", "to": "sam@example.com"}}
+        new = start.make_settings({**NURSE, "pay": "38000", "remote": "yes"}, old)
+        self.assertEqual((new["max_picks"], new["email"]["mode"], new["pay_floor"], len(new["linkedin"]["searches"])), (5, "smtp", 38000, 2))
+
+
+class ReadyMade(unittest.TestCase):
+    """examples/searches: one file per kind of work. Each has to let a fitting advert through and keep a wrong one out."""
+    FITS = {"nurse-england": ("Staff Nurse - Ward 4", "Dental Nurse"), "nurse-united-states": ("RN - Med Surg", "Travel Registered Nurse"),
+            "electrician-united-states": ("Industrial Electrician", "Electrician Sales Estimator"), "school-support-canada": ("School Secretary", "School Principal"),
+            "teacher-england": ("Year 4 Teacher", "Headteacher"), "warehouse-and-driving-canada": ("Warehouse Associate", "Warehouse Manager"),
+            "retail-and-hospitality-ireland": ("Barista", "Area Sales Manager"), "office-and-reception-united-states": ("Receptionist", "Senior Office Coordinator"),
+            "bookkeeping-australia": ("Bookkeeper", "Senior Payroll Officer"), "care-work-england": ("Care Assistant", "Care Home Manager"),
+            "software-and-data-remote": ("Data Analyst", "Senior Data Analyst"), "student-and-first-job": ("Marketing Intern", "Marketing Manager")}
+
+    def test_each_kind_of_work(self):
+        folder = start.HERE.parent / "examples" / "searches"
+        self.assertEqual(sorted(f.stem for f in folder.glob("*.json")), sorted(self.FITS))
+        for name, (good, bad) in self.FITS.items():
+            with self.subTest(name):
+                cfg = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+                self.assertEqual(check(cfg, {n: b.fields for n, b in BOARDS.items()}, example=load_config(start.HERE / "config.example.json")), [])
+                s, place = Settings(cfg), cfg["linkedin"]["searches"][0]["location"]
+                kind = "Internship" if "Intern" in good else "Full-time"
+                self.assertIsNone(rules.rejudge(job(title=good, desc="Join our team.", location=place, type=kind), s))
+                self.assertIsNotNone(rules.rejudge(job(title=bad, desc="Join our team.", location=place), s))
+                self.assertEqual(rules.rejudge(job(title=good, desc="Join our team.", location="Oslo, Norway", type=kind), s), "location")
+
+
+class Conversation(Case):
+    @staticmethod
+    def ai():
+        raise start.NoAnswer("none here")
+
+    def talk(self, web, *typed):
+        typed, said = list(typed), []
+        store_folder = self.folder / "scan"
+        t = start.Talk(start.Store(store_folder), client(web), ask=lambda prompt: typed.pop(0), say=lambda line="": said.append(str(line)), find_ai=self.ai)
+        t.menu(self.folder / "scanner-config.json")
+        self.assertEqual(typed, [])
+        return "\n".join(said), t.store
+
+    def web(self):
+        web = Web().add("typeaheadType=GEO", [{"id": "1", "displayName": "Leeds, England, United Kingdom"}]).add("search_xml", "<nhsJobs></nhsJobs>")
+        web.add("typeaheadType=COMPANY", [{"id": "9", "displayName": "Leeds Trust"}]).add("companies.csv", "ats,name,slug,url,options\nlever,Other,o,https://jobs.lever.co/o,\n")
+        web.add("/jobs/search?", card(1, "Staff Nurse", "Leeds Trust", "Leeds, England") + card(2, "Truck Driver", "Haul", "Leeds, England"))
+        return web.add("seeMoreJobPostings", "").add("jobPosting/", posting("<p>We care for patients. Five years of experience and NMC registration.</p>"))
+
+    def test_from_nothing_to_a_first_list_and_an_opinion(self):
+        said, store = self.talk(self.web(), "registered nurse", "Leeds", "yes", "", "", "", "", "", "Leeds Trust", "", "", "", "", "1 yes", "6")
+        cfg = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["linkedin"]["searches"], [{"location": "Leeds, England, United Kingdom", "distance": 25}])
+        self.assertEqual(cfg["linkedin"]["employers"], ["Leeds Trust"])
+        self.assertIn("1. Staff Nurse - Leeds Trust", said)
+        self.assertIn("Asks for: Five years of experience and NMC registration", said)
+        self.assertNotIn("Truck Driver -", said)
+        self.assertEqual(store.outbox()["jobs"], [])                # it was read, so it doesn't come back
+        self.assertIn('"answer": "yes"', "".join(f.read_text(encoding="utf-8") for f in store.log.iterdir()))
+
+    def test_a_local_ai_is_found_and_told_who_the_user_is(self):
+        class Model:
+            model = "qwen"
+
+            def answer(self, question):
+                return "FIT: yes\nWHY: It is ward work.\nQUOTE: We care for patients"
+        self.ai = Model
+        original, start.Scan.__init__.__defaults__ = start.Scan.__init__.__defaults__, (*start.Scan.__init__.__defaults__[:-1], Model())
+        self.addCleanup(setattr, start.Scan.__init__, "__defaults__", original)
+        said, store = self.talk(self.web(), "registered nurse", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "nights", "yes", "", "6")
+        self.assertIn("My skills and licences: phlebotomy", (self.folder / "about.txt").read_text(encoding="utf-8"))
+        self.assertIn('Your local AI: yes. It is ward work. ("We care for patients")', said)
+
+    def test_the_second_time_it_is_a_menu(self):
+        (self.folder / "scanner-config.json").write_text(json.dumps(start.make_settings(NURSE)), encoding="utf-8")
+        said, _ = self.talk(self.web(), "2", "4", "")
+        self.assertIn("There is no list yet", said)
+        self.assertIn("HOW YOUR JOB SEARCH IS DOING", said)
+
+
+if __name__ == "__main__":
+    unittest.main()

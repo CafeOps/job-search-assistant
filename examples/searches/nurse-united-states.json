@@ -1,0 +1,19 @@
+{
+  "keywords": ["registered nurse", "RN", "charge nurse"],
+  "wanted_titles": ["registered nurse", "rn", "charge nurse", "nurse"],
+  "title_exclude_words": ["veterinary", "travel", "director"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Cleveland, Ohio, United States", "distance": 25}]},
+  "skills": ["BLS", "ACLS", "IV therapy", "epic", "telemetry"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["nights", "weekends", "on-call"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": false,
+  "remote_country": "United States",
+  "currency": "USD",
+  "pay_floor": 0,
+  "contracts": {"allowed": true, "hourly_floor": 34.0},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": []
+}

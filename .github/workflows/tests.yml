@@ -1,0 +1,51 @@
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        python: ["3.9", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Scanner tests (no network, nothing installed)
+        run: python -m unittest discover -s scanner/tests
+      - name: Tool tests
+        run: python -m unittest discover -s tools/tests
+  resume:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tool tests with the optional resume packages
+        run: |
+          python -m pip install python-docx pypdf
+          python -m unittest discover -s tools/tests
+  scripts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts parse
+        shell: bash
+        run: for f in scanner/*.sh tools/*.sh; do bash -n "$f"; done
+      - name: PowerShell scripts parse in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $bad = 0
+          Get-ChildItem scanner, tools -Filter *.ps1 | ForEach-Object {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { Write-Output "$($_.Name): $e"; $bad = 1 }
+          }
+          exit $bad

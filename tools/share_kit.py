@@ -16,13 +16,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 
 ROOT = paths.kit_root()
-ALLOW = ["AGENTS.md", "CLAUDE.md", "README.md", ".gitignore", "docs", "scanner", "templates", "tools", "examples"]
-SKIP_PARTS = {"__pycache__", ".git", "out", "scan"}
-# Only these file types are shared. Anything else in an allowed folder (a stray .env, a PDF, a CSV, a
-# screenshot) is refused and listed, so a misplaced personal file can't ride along.
-PUBLIC_EXT = {".md", ".py", ".ps1", ".sh", ".json", ".txt", ".docx", ".pdf", ".png", ""}
-PRIVATE_NAMES = {"scanner-config.json", "seen.json", "outbox.json", "status.json", "firstseen.json",
-                 "manifest.json", ".env"}
+# The public files of the kit, one per line. Only these are shared, so a personal file saved in the wrong folder can't
+# ride along. After adding a file to the kit: git ls-files > tools/kit_files.txt (a test checks that they match).
+LIST = ROOT / "tools" / "kit_files.txt"
+
+
+def kit_files():
+    return [line.strip() for line in LIST.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def strangers(listed):
+    """Files in the kit folder that are not part of the kit."""
+    skip = {".git", "__pycache__", "profile"}
+    found = (p.relative_to(ROOT) for p in ROOT.rglob("*") if p.is_file())
+    return sorted(p.as_posix() for p in found if not skip & set(p.parts) and p.as_posix() not in listed)
 
 
 def tracked_profile_files():
@@ -37,7 +44,7 @@ def data_folder_problem():
     data = paths.data_dir()
     if paths.inside(data, ROOT) and data.is_dir() and any(f.is_file() for f in data.rglob("*")):
         return (f"STOP: the data folder {data} is inside the kit folder and holds files. "
-                "Move it outside the kit (for example Documents/Job Hunt), set it with: "
+                "Move it outside the kit (for example to a Job Hunt folder in your home folder), set it with: "
                 "python tools/setup_check.py --data-dir <new path> and then run this again.")
     return None
 
@@ -51,29 +58,19 @@ def main():
         sys.exit("STOP: git is tracking personal files:\n  " + "\n  ".join(bad) +
                  "\nRemove them from git first: git rm -r --cached profile")
     out = ROOT.parent / "job-search-assistant-share.zip"
-    n, refused = 0, []
+    listed = kit_files()
+    missing = [f for f in listed if not (ROOT / f).is_file()]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ALLOW:
-            p = ROOT / name
-            if not p.exists():
-                continue
-            files = [p] if p.is_file() else [f for f in p.rglob("*") if f.is_file()]
-            for f in files:
-                rel = f.relative_to(ROOT)
-                top, ext = rel.parts[0], f.suffix.lower()
-                if SKIP_PARTS & set(rel.parts) or f.suffix == ".pyc" or top == "profile":
-                    continue
-                private = f.name in PRIVATE_NAMES and top != "examples"
-                # Word, PDF and image files are shared only from templates/ and the fictional example.
-                binary_elsewhere = ext in (".docx", ".pdf", ".png") and top not in ("templates", "examples")
-                if f.is_symlink() or ext not in PUBLIC_EXT or private or binary_elsewhere:
-                    refused.append(str(rel))
-                    continue
-                z.write(f, Path(ROOT.name) / rel)
-                n += 1
-    print(f"Wrote {out} with {n} files. No personal data included.")
-    if refused:
-        print("Left out (not part of the public kit, check they belong here):\n  " + "\n  ".join(refused))
+        for f in listed:
+            if f not in missing:
+                z.write(ROOT / f, Path(ROOT.name) / f)
+    print(f"Wrote {out} with {len(listed) - len(missing)} files, all from the kit's own list. Easier still: share the GitHub link.")
+    if missing:
+        print("Missing from your copy (download the kit again): " + ", ".join(missing[:10]))
+    extra = strangers(set(listed))
+    if extra:
+        print(f"Left out {len(extra)} files that are not part of the kit. If any is personal, move it to your job-hunt folder:\n  "
+              + "\n  ".join(extra[:20]))
 
 
 if __name__ == "__main__":

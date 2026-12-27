@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -183,6 +184,29 @@ class HarvestTests(unittest.TestCase):
         picks = ",".join(str(c["n"]) for c in res["candidates"])
         copied, skipped = harvest.copy_from_manifest(self.dest, pick=picks)
         self.assertEqual((len(copied), len(skipped)), (len(wanted), 0))
+
+    def test_evidence_opens_nothing_before_the_user_picks(self):
+        (self.src / "Offer Letter.pdf").write_bytes(b"private")
+        original, harvest.sha_of = harvest.sha_of, lambda p: self.fail(f"opened {p}")
+        try:
+            res = harvest.scan([self.src], quiet=True, evidence=True)
+            harvest.write_listing(res, self.dest)
+        finally:
+            harvest.sha_of = original
+        copied, _ = harvest.copy_from_manifest(self.dest, pick="1")
+        self.assertEqual(len(copied), 1)
+        (self.src / "Offer Letter.pdf").write_bytes(b"something else")
+        self.assertIn("changed", harvest.copy_from_manifest(self.dest, pick="1")[1][0][1])
+
+    def test_work_storage_is_left_alone(self):
+        self.assertTrue(harvest.is_work_storage("C:/Users/x/OneDrive - Acme Corp/Documents"))
+        self.assertFalse(harvest.is_work_storage("C:/Users/x/OneDrive/Documents"))
+        self.assertFalse(harvest.is_work_storage("C:/Users/x/OneDrive - Personal"))
+        work = self.tmp / "OneDrive - Acme"
+        work.mkdir()
+        with unittest.mock.patch.object(harvest, "HOME", self.tmp), unittest.mock.patch.object(harvest, "windows_known_folders", lambda: [work]):
+            self.assertNotIn(work, [p for p, _ in harvest.discover_roots()])
+            self.assertIn(work, [p for p, _ in harvest.discover_roots([str(work)])])
 
     def test_default_scan_ignores_evidence_only_files(self):
         (self.src / "PL-300 Certificate.png").write_bytes(b"x")

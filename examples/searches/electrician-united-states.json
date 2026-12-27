@@ -1,0 +1,19 @@
+{
+  "keywords": ["electrician", "journeyman electrician", "maintenance electrician"],
+  "wanted_titles": ["electrician", "journeyman electrician", "maintenance electrician"],
+  "title_exclude_words": ["sales", "estimator", "project manager"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Chicago, Illinois, United States", "distance": 30}]},
+  "skills": ["conduit", "PLC", "troubleshooting", "blueprints", "NEC", "motor controls"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["travel", "on-call", "overtime"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": false,
+  "remote_country": "United States",
+  "currency": "USD",
+  "pay_floor": 0,
+  "contracts": {"allowed": true, "hourly_floor": 32.0},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": []
+}

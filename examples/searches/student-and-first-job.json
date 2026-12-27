@@ -1,0 +1,19 @@
+{
+  "keywords": ["marketing intern", "summer student", "part-time cashier"],
+  "wanted_titles": ["marketing intern", "summer student", "part-time cashier", "intern", "student", "cashier"],
+  "title_exclude_words": ["senior", "manager"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Ottawa, Ontario, Canada", "distance": 15}]},
+  "skills": [],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["evenings", "weekends"],
+  "exclude_types": ["volunteer"],
+  "allow_remote": false,
+  "remote_country": "Canada",
+  "currency": "CAD",
+  "pay_floor": 0,
+  "contracts": {"allowed": true, "hourly_floor": 0},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": ["canada-job-bank"]
+}

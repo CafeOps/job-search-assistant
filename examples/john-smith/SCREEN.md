@@ -20,7 +20,7 @@ Last updated: 2027-02-06. Set by John: pay and benefits 2027-01-14, the rest 202
 - Notice period / earliest start: Two weeks after accepting a written offer and clearing required checks. No fixed date promised.
 - Non-compete or other-employer commitments: No known non-compete. Confidentiality obligations continue. John leaves the current job before starting a replacement full-time role.
 - Degree status wording: Bachelor of Arts in Economics, Toronto Metropolitan University, completed May 2021.
-- Salary answer when asked: expectation $100,000 CAD annual base, range $95,000 to $110,000, minimum $85,000. The minimum is a hard floor, not the opening request.
+- Salary answer when asked: expectation $100,000 CAD annual base, range $95,000 to $110,000, minimum $95,000. The $85,000 walk-away floor stays private.
 - How they heard about the job: The real recorded source. Default "LinkedIn" only when PIPELINE.md says LinkedIn.
 
 ## Market bands (title, years, range, source, month checked)

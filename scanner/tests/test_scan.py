@@ -1,0 +1,357 @@
+import datetime as dt
+import json
+import unittest
+
+from helpers import BASE, NOW, Case, Web, card, job, posting, settings
+
+from engine import network
+from engine import scan as scan_module
+from engine.store import load
+
+LATER = NOW + dt.timedelta(minutes=5)
+
+
+def fresh(n, **over):
+    return job(title=f"Data Analyst Team {n}", jid=str(n), **over)
+
+
+def linkedin_job(n, title="Data Analyst", **over):
+    return job(src="linkedin", jid=str(n), title=title, desc="", **over)
+
+
+class Queue(Case):
+    def test_picks_wait_until_the_email_is_confirmed(self):
+        jobs = [fresh(i) for i in range(1, 5)]          # 4 picks, 2 per email
+        body, first, _ = self.scan(jobs)
+        self.assertEqual(body.count("Link: "), 2)
+        self.assertIn("ALSO A MATCH (2, in full in the next emails", body)      # nothing is hidden while it waits
+        self.assertIn("- Data Analyst Team 3 - Acme", body)
+        body, second, _ = self.scan([], now=LATER)      # the first email failed, so the same two come again
+        self.assertEqual(body.count("Link: "), 2)
+        self.assertNotEqual(first, second)
+        self.assertTrue(self.store.mark_sent(second)[0])
+        body, third, _ = self.scan([], now=LATER + dt.timedelta(minutes=1))
+        self.assertEqual(body.count("Link: "), 2)       # the other two
+        self.assertTrue(self.store.mark_sent(third)[0])
+        body, _, _ = self.scan(jobs, now=LATER + dt.timedelta(minutes=2))
+        self.assertEqual(body.count("Link: "), 0)       # nothing repeats
+
+    def test_confirming_is_exact(self):
+        _, batch, _ = self.scan([fresh(1), fresh(2)])
+        self.assertFalse(self.store.mark_sent("20000101-000000")[0])
+        self.assertEqual(len(self.store.outbox()["jobs"]), 2)
+        self.assertTrue(self.store.mark_sent(batch)[0])
+        self.assertEqual(self.store.outbox()["jobs"], [])
+        self.assertTrue(self.store.mark_sent(batch)[0])     # twice does no harm
+
+    def test_digest_only(self):
+        _, old, _ = self.scan([fresh(1)])
+        _, new, _ = self.scan([fresh(2)], now=LATER)
+        self.assertIsNone(self.store.status().get("last_delivery"))
+        self.assertTrue(self.store.mark_latest()[0])
+        self.assertEqual(self.store.status()["last_delivery"]["batch"], new)
+        self.assertEqual(self.store.outbox()["jobs"], [])
+        self.assertIn("Nothing to do", self.store.mark_latest()[1])      # never falls back to the older batch
+        self.assertEqual(self.store.status()["last_delivery"]["batch"], new)
+
+    def test_queued_jobs_follow_todays_settings(self):
+        self.scan([fresh(1, desc="SQL Python Tableau. $105,000 - $110,000 a year"), fresh(2, company="Bolt")])
+        body, _, _ = self.scan([], now=LATER, pay_floor=150000, exclude_companies=["Bolt"])
+        self.assertEqual(body.count("Link: "), 0)
+        self.assertIn("2 dropped from queue", body)
+
+    def test_a_queued_job_is_judged_again_on_its_whole_text(self):
+        self.scan([fresh(1, type="Contract", desc="SQL Python Tableau. 12 month contract.")], now=dt.datetime.now(dt.timezone.utc))
+        body, _, _ = self.scan([], now=dt.datetime.now(dt.timezone.utc) + LATER.__sub__(NOW), contracts={"allowed": False})
+        self.assertIn("1 dropped from queue", body)
+
+    def test_a_match_that_waited_too_long_is_not_dropped_in_silence(self):
+        self.scan([fresh(i) for i in range(1, 5)])
+        body, _, _ = self.scan([], now=NOW + dt.timedelta(days=8))
+        self.assertIn("4 earlier matches waited 7 days for a turn and were dropped", body)
+
+    def test_no_email_on_a_day_with_nothing_to_tell(self):
+        found = {"email": {"skip_empty": True}, "watchlist": [{"company": "A", "ats": "lever", "slug": "a"}]}
+        self.scan([fresh(1)], **found)
+        self.assertFalse(self.last.quiet)
+        self.store.mark_sent(max(self.store.outbox()["batches"]), NOW)
+        for days, quiet in ((1, True), (3, True), (7, False)):      # at least one email a week, so silence never means broken
+            self.scan([], now=NOW + dt.timedelta(days=days), **found)
+            self.assertEqual(self.last.quiet, quiet, days)
+        self.scan([], now=NOW + dt.timedelta(days=1))
+        self.assertFalse(self.last.quiet)
+
+    def test_failed_email_shows_in_the_status_until_one_succeeds(self):
+        _, batch, _ = self.scan([fresh(1)])
+        self.store.mark_failed(batch, "password rejected")
+        self.assertEqual(self.store.status()["last_failure"]["reason"], "password rejected")
+        self.store.mark_sent(batch)
+        self.assertIsNone(self.store.status()["last_failure"])
+
+
+class Memory(Case):
+    def test_a_dry_run_queues_and_remembers_nothing(self):
+        _, _, real = self.scan([fresh(1)])
+        (self.store.postings / "2027-02-10.jsonl.gz").unlink()
+        before = {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
+        body, _, preview = self.scan([fresh(2)], now=LATER, dry=True)
+        self.assertIn("Team 2", body)
+        self.assertNotEqual(real, preview)
+        for path, content in before.items():
+            self.assertEqual(path.read_bytes(), content, path.name)
+        new = {p.name for p in self.folder.rglob("*") if p.is_file()} - {p.name for p in before}
+        self.assertEqual(new, {preview.name, preview.with_suffix(".json").name, "2027-02-10.jsonl.gz"})   # the last one is for --try
+
+    def test_looks_back_further_after_days_off(self):
+        s, ago = settings(), lambda days: {"last_scan": "x", "searched": {"linkedin": (NOW - dt.timedelta(days=days)).isoformat()}}
+        self.assertEqual(scan_module.look_back(s, ago(1), NOW, "linkedin"), 48)
+        self.assertEqual(scan_module.look_back(s, ago(5), NOW, "linkedin"), 5 * 24 + 12)
+        self.assertEqual(scan_module.look_back(s, ago(30), NOW, "linkedin"), 7 * 24)
+        self.assertEqual(scan_module.look_back(settings(catch_up_days=0), ago(30), NOW, "linkedin"), 48)
+        old_version = {"last_scan": "2027-02-06 07:00", "last_scan_utc": (NOW - dt.timedelta(days=4)).isoformat()}
+        self.assertEqual(scan_module.look_back(s, old_version, NOW, "linkedin"), 4 * 24 + 12)
+        self.assertEqual(scan_module.look_back(s, {"last_scan": "2027-02-06 15:00"}, NOW, "linkedin"), 4 * 24 + 12)
+
+    def test_the_first_scan_looks_far_back(self):
+        self.assertEqual(scan_module.look_back(settings(), {}, NOW, "linkedin"), 14 * 24)
+        self.assertEqual(scan_module.look_back(settings(first_scan_days=0), {}, NOW, "linkedin"), 48)
+        added_later = {"last_scan": "x", "searched": {"linkedin": NOW.isoformat()}}
+        self.assertEqual(scan_module.look_back(settings(), added_later, NOW, "watchlist"), 14 * 24)
+
+    def test_a_new_employer_is_read_a_month_back(self):
+        status = {"last_scan": "x", "searched": {"linkedin": NOW.isoformat(), "watchlist: Acme": (NOW - dt.timedelta(days=1)).isoformat()}}
+        self.assertEqual(scan_module.look_back(settings(), status, NOW, "watchlist: Bolt"), 30 * 24)
+        self.assertEqual(scan_module.look_back(settings(), status, NOW, "watchlist: Acme"), 48)
+
+    def test_three_days_of_refusals_lose_nothing(self):
+        search = {"linkedin": {"searches": [{"location": "Chicago", "distance": 10}]}, "stack_terms": [], "core_terms": []}
+        page = lambda *cards: (Web().add("typeaheadType=GEO", [{"id": "1", "displayName": "Chicago"}]).add("/jobs/search?", "".join(cards))
+                               .add("seeMoreJobPostings", "").add("jobPosting/", posting()))
+        start = NOW - dt.timedelta(days=4)
+        self.scan(web=page(), now=start, **search)
+        for day in (3, 2, 1):
+            body, _, _ = self.scan(web=Web().add("linkedin.com", "", 429), now=NOW - dt.timedelta(days=day), **search)
+            self.assertIn("cut short", body)
+        body, _, _ = self.scan(web=page(card(1, day="2027-02-07")), **search)      # posted on a day it was refused
+        self.assertIn("looked back 4 days", body)
+        self.assertEqual(body.count("Link: "), 1)
+
+    def test_state_files_from_version_1_still_work(self):
+        self.folder.mkdir(exist_ok=True)
+        (self.folder / "seen.json").write_text(json.dumps({"ids": ["greenhouse:acme:1"], "keys": ["acme|data analyst team 2"]}))
+        (self.folder / "outbox.json").write_text(json.dumps({"jobs": [{**fresh(3), "queued_at": NOW.isoformat(), "posted": "2027-02-10"}],
+                                                             "batches": {"20270209-120000": ["greenhouse:acme:3"]}}))
+        (self.folder / "status.json").write_text(json.dumps({"last_scan": "2027-02-09 07:00", "health": []}))
+        body, _, _ = self.scan([fresh(1), fresh(2)])
+        self.assertIn("2 already sent", body)
+        self.assertIn("Team 3", body)
+
+
+class Reading(Case):
+    def setUp(self):
+        super().setUp()
+        self.opened = []
+        source = scan_module.source_for("linkedin")
+        original = type(source).read
+        self.addCleanup(setattr, type(source), "read", original)
+
+        def read(self_, j, ctx):
+            self.opened.append(j["title"])
+            state = self.answers.get(j["title"], "ok")
+            if state == "ok":
+                j["desc"] = "SQL and Python and Tableau"
+            else:
+                ctx.report.could_not_read("LinkedIn", "LinkedIn refused it (HTTP 429)")
+            return state
+        type(source).read, self.answers = read, {}
+
+    def test_a_posting_that_will_not_open_is_shown_not_rejected(self):
+        self.answers = {"Data Analyst": "failed"}
+        body, _, _ = self.scan([linkedin_job(1)])
+        self.assertIn("COULD NOT CHECK", body)
+        self.assertIn("1 full posting could not be read (LinkedIn refused it (HTTP 429))", body)
+
+    def test_the_best_titles_are_opened_first(self):
+        jobs = [linkedin_job(n, title=f"Office Clerk {n}") for n in range(5)] + [linkedin_job(9)]
+        body, _, _ = self.scan(jobs, max_detail_fetches=1)
+        self.assertEqual(self.opened, ["Data Analyst"])
+        self.assertIn("5 more listings are waiting to be opened. The next scans", body)
+
+    def test_one_long_list_cannot_use_up_the_budget(self):
+        jobs = [linkedin_job(n, company=f"Co {n}") for n in range(6)] + [job(src="workday", jid="w", company="Dream Employer", desc="")]
+        order = scan_module.reading_order([{**j, "age_hours": 1} for j in jobs], settings(), set())
+        self.assertIn("workday", [j["source"] for j in order[:2]])
+
+    def test_a_remote_search_result_has_to_say_it_is_remote(self):
+        far = lambda n, title: linkedin_job(n, title=title, company=f"Co {n}", location="Denver, CO", maybe_remote=True)
+        texts = {"Data Analyst A": "SQL and Python and Tableau", "Data Analyst B": "Fully remote role in the US. SQL and Python and Tableau"}
+        source = type(scan_module.source_for("linkedin"))
+        source.read = lambda self_, j, ctx: (j.update(desc=texts[j["title"]], remote_search="remote" in texts[j["title"]]), "ok")[1]
+        body, _, _ = self.scan([far(1, "Data Analyst A"), far(2, "Data Analyst B")])
+        self.assertIn("1 not remote", body)
+        self.assertIn("Where: Denver, CO (remote)", body)
+        self.assertEqual(body.count("Link: "), 1)
+
+    def test_the_right_place_is_opened_before_maybe_remote(self):
+        jobs = [linkedin_job(1, title="Data Analyst A", location="Denver, CO", maybe_remote=True), linkedin_job(2, title="Data Analyst B")]
+        self.scan(jobs, max_detail_fetches=1)
+        self.assertEqual(self.opened, ["Data Analyst B"])
+
+    def test_what_no_scan_got_to_is_opened_later_even_when_it_is_not_found_again(self):
+        jobs = [linkedin_job(n, title=f"Data Analyst {n}", company=f"Co {n}") for n in range(4)]
+        self.scan(jobs, max_detail_fetches=1)
+        for days in (3, 4, 5):          # older than the usual two days by now
+            self.scan([], now=NOW + dt.timedelta(days=days), max_detail_fetches=1)
+        self.assertEqual(len(set(self.opened)), 4)
+        self.assertEqual(self.store.unread(), [])
+
+    def test_a_posting_that_never_opens_is_tried_three_times_and_shown_once(self):
+        self.answers = {"Data Analyst": "failed"}
+        shown = [self.scan([linkedin_job(1)] if n == 0 else [], now=NOW + dt.timedelta(hours=n))[0].count("COULD NOT CHECK") for n in range(5)]
+        self.assertEqual((len(self.opened), shown), (3, [1, 0, 0, 0, 0]))
+
+    def test_same_title_and_town_is_a_repost_only_with_the_same_text(self):
+        texts = {"11": "Ward 4. " + "SQL and Python and Tableau. " * 9, "12": "Ward 9. " + "SQL and Excel and Python. " * 9,
+                 "13": "Ward 4. " + "SQL and Python and Tableau. " * 9}
+        source = type(scan_module.source_for("linkedin"))
+        source.read = lambda self_, j, ctx: (j.update(desc=texts[j["id"].split(":")[1]]), "ok")[1]
+        _, batch, _ = self.scan([linkedin_job(11)])
+        self.store.mark_sent(batch, NOW)
+        body, _, _ = self.scan([linkedin_job(12), linkedin_job(13)], now=LATER)
+        self.assertIn("1 already sent", body)               # 13 is 11 again under a new number
+        self.assertIn("You got a job with this title here on 2027-02-10. The text is different", body)
+        self.assertEqual(body.count("Link: "), 1)
+
+    def test_the_employers_own_copy_and_linkedins_are_one_job_whatever_they_call_the_place(self):
+        _, batch, _ = self.scan([job(location="Hybrid - Chicago, IL"), job(jid="2", title="Clerk Analyst", location="Remote")])
+        self.store.mark_sent(batch, NOW)
+        body, _, _ = self.scan([linkedin_job(1, location="Chicago, Illinois, United States"),
+                                linkedin_job(2, title="Clerk Analyst", location="United States")], now=LATER)
+        self.assertIn("2 already sent", body)
+
+    def test_a_title_the_user_applied_to_is_flagged_not_hidden(self):
+        from engine.runlog import RunLog
+        RunLog(self.store.log).add([{"kind": "answer", "answer": "applied", "id": "x", "title": "Data Analyst", "company": "Acme Inc"}], NOW - dt.timedelta(days=3))
+        body, _, _ = self.scan([linkedin_job(1)])
+        self.assertIn("You applied to a job with this title here on 2027-02-07", body)
+
+    def test_a_rejected_posting_is_not_opened_again_until_a_rule_changes(self):
+        j = [linkedin_job(1)]
+        self.scan(j, min_stack_hits=4)
+        body, _, _ = self.scan(j, now=LATER, min_stack_hits=4)
+        self.assertIn("1 read before", body)
+        self.assertEqual(len(self.opened), 1)
+        body, _, _ = self.scan(j, now=LATER + dt.timedelta(minutes=1), min_stack_hits=3)
+        self.assertEqual((len(self.opened), body.count("Link: ")), (2, 1))
+
+
+class Digest(Case):
+    def test_near_misses_are_shown_with_the_reason(self):
+        body, _, _ = self.scan([job(desc="SQL only", title="Data Analyst")])
+        self.assertIn("Nothing new cleared every filter today", body)
+        self.assertIn("JUST MISSED", body)
+        self.assertIn("it names 1 of your skills, you ask for 2", body)
+
+    def test_two_settings_in_the_way_is_not_just_missed(self):
+        body, _, _ = self.scan([job(desc="SQL. 3 month contract. Salary $94,000 a year.", type="Contract")])
+        self.assertNotIn("JUST MISSED", body)
+
+    def test_the_users_own_ai_sorts_and_comments_but_hides_nothing(self):
+        class Model:
+            def answer(self_, question):
+                bad = "Company: Acme" in question
+                return f"FIT: {'no' if bad else 'yes'}\nWHY: Because.\nQUOTE: {'made up words' if bad else 'SQL and Python'}"
+        folder = self.folder.parent / f"{self.folder.name}-data"
+        folder.mkdir()
+        self.addCleanup(lambda: __import__("shutil").rmtree(folder))
+        (folder / "about.txt").write_text("An analyst.", encoding="utf-8")
+        from engine import opinion
+        jobs = [{**fresh(1), "stack_hits": []}, {**fresh(2, company="Bolt"), "stack_hits": []}, {**fresh(3, company="Closed"), "stack_hits": []}]
+        report = scan_module.Report()
+        opinion.add(jobs, {}, folder, report, lambda line: None, lambda: 0, Model())
+        self.assertEqual([j["fit"]["fit"] for j in jobs], ["no", "yes", "yes"])
+        from engine.digest import digest
+        text = digest("2027-02-10", "b", [{**j, "posted": "x"} for j in jobs], [], [], {}, 3, report, settings())
+        self.assertIn("Your local AI: no. Because. (not backed by the posting's own words)", text)
+        self.assertIn('Your local AI: yes. Because. ("SQL and Python")', text)
+        opinion.add(jobs, {}, self.folder / "nowhere", report, lambda line: None, lambda: 0, Model())
+        self.assertIn("about.txt first", report.problems[0])
+
+    def test_the_same_title_in_the_right_city_survives(self):
+        body, _, _ = self.scan([job(location="Vancouver, BC"), job(src="lever", jid="2", location="Chicago, IL")])
+        self.assertEqual(body.count("Link: "), 1)
+
+    def test_one_filter_that_hides_nearly_everything(self):
+        body, _, _ = self.scan([job(src="linkedin", jid=str(n), title=f"Data Analyst {n}", company=f"Shop {n}") for n in range(25)],
+                               include_companies=["university"])
+        self.assertIn("25 of 25 listings were rejected for one reason ('employer not on include list')", body)
+        w = scan_module.one_reason_dominates
+        self.assertIsNone(w({"title not on your list": 30}, 30, 1))
+        self.assertIsNone(w({"title not on your list": 10}, 10, 0))
+        self.assertIsNone(w({"already sent": 30}, 30, 0))
+        self.assertIsNone(w({"title not on your list": 15, "location": 15}, 30, 0))
+        self.assertIn("not the filters", w({"title not on your list": 24, "location": 6}, 30, 0))
+        self.assertIn("The setting title_exclude_seniority is probably too strict", w({"title too senior": 24, "location": 6}, 30, 0, wanted=20))
+
+    def test_concerns_come_after_clean_picks(self):
+        body, _, _ = self.scan([fresh(1, desc="SQL Python Tableau Excel. On-call."), fresh(2)], watch_for=["on-call"])
+        self.assertLess(body.index("Team 2"), body.index("Team 1"))
+        self.assertIn("Flag: Mentions: on-call.", body)
+
+    def test_a_posting_that_breaks_a_rule_does_not_stop_the_scan(self):
+        bad = fresh(1)
+        bad["desc"] = None
+        body, _, _ = self.scan([bad, fresh(2)])
+        self.assertIn("Team 2", body)
+        self.assertIn("could not be judged", body)
+
+
+class People(Case):
+    CSV = ("Notes:\n\"When exporting your connection data, you may notice...\"\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\n"
+           "Ana,Lopez,https://x,,\"Acme, Inc.\",Talent Partner,01 Jan 2026\nBo,Chen,https://y,,Acme,Data Lead,02 Jan 2026\nCy,Orr,https://z,,,,\n")
+
+    def test_known_people_are_counted_never_named_in_the_email(self):
+        (self.folder / "source").mkdir()
+        (self.folder / "source" / "Connections.csv").write_text(self.CSV, encoding="utf-8")
+        people = network.read(network.find_file(settings(), self.folder))
+        self.assertEqual(people["acme"], [("Ana Lopez", "Talent Partner"), ("Bo Chen", "Data Lead")])
+        self.assertEqual(network.note(job(company="ACME Inc"), people),
+                         "You know 2 people there (Talent Partner; Data Lead). Ask them before you apply.")
+        self.assertIsNone(network.note(job(company="Acme Health"), people))
+
+    def test_the_text_of_a_pick_is_kept(self):
+        self.scan([fresh(1, company="Acme / Co: West"), job(jid="2", title="Clerk", desc="SQL")])
+        kept, = self.store.picks.iterdir()
+        self.assertEqual(kept.name, "2027-02-10 Acme Co West - Data Analyst Team 1 (Chicago) eacme1.txt")
+        self.assertIn("SQL and Python and Tableau", kept.read_text(encoding="utf-8"))
+
+
+class WholeWay(Case):
+    """From LinkedIn's pages and an employer's feed to the digest, on a pretend internet."""
+
+    def test_everything_together(self):
+        web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}])
+        web.add("/jobs/search?", card(1, day="2027-02-10") + card(2, "Senior Analyst") + card(3, "Data Analyst II", company="Shop"))
+        web.add("jobPosting/1", posting(pay="$110,000 - $120,000")).add("jobPosting/3", posting("<p>Excel</p>"))
+        web.add("/boards/acme/jobs", {"jobs": [{"id": 1, "title": "Data Analyst", "location": {"name": "Chicago"}, "first_published": "2027-02-10",
+                                               "absolute_url": "https://a/1", "content": "SQL, Python, Tableau. $115,000 - $125,000 a year"}]})
+        body, batch, path = self.scan(web=web, linkedin={"searches": [{"location": "Chicago"}], "pages": 1}, title_exclude_seniority=["senior"],
+                                      watchlist=[{"company": "Acme", "ats": "greenhouse", "slug": "acme"}, {"company": "Gone", "ats": "lever", "slug": "gone"}])
+        self.assertIn("Job scan 2027-02-10: 1 pick.", body)
+        self.assertIn("(source: greenhouse)", body)                 # the employer's own copy wins over LinkedIn's
+        self.assertIn("Pay: $115,000 to $125,000 a year", body)
+        self.assertIn("Gone (Lever) gave nothing", body)
+        self.assertIn("1 title too senior", body)
+        self.assertNotIn("Link: None", body)
+        self.assertEqual(path.read_text(encoding="utf-8"), body)
+        self.assertIn(f"Batch: {batch}", body)
+        self.assertEqual(load(self.store.lookups_file, {})["GEO:chicago"]["id"], "111")
+
+    def test_nothing_to_search_is_said_out_loud(self):
+        body, _, _ = self.scan(web=Web(), keywords=[])
+        self.assertIn("There is nothing to search", body)
+        self.assertIn("NO RESULTS BECAUSE THE SOURCES FAILED", body)
+
+
+if __name__ == "__main__":
+    unittest.main()

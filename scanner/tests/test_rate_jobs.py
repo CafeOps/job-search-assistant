@@ -1,0 +1,90 @@
+import json
+import unittest
+
+from helpers import Case
+
+import rate_jobs
+
+JOBS = [{"title": "Night Nurse", "company": "A", "location": "Leeds", "link": "l1", "description": "Permanent nights on Ward 4. NMC registration needed."},
+        {"title": "Staff Nurse", "company": "B", "location": "Leeds", "link": "l2", "description": "Day shifts only. NMC registration needed."},
+        {"title": "Unread", "company": "C", "location": "Leeds", "link": "l3"}]
+
+
+class App:
+    """Stands in for Ollama or LM Studio."""
+
+    def __init__(self, replies, ollama=True):
+        self.replies, self.ollama, self.asked = list(replies), ollama, []
+
+    def __call__(self, url, data=None, timeout=0):
+        self.asked.append((url, data))
+        if url.endswith("/api/tags") and self.ollama:
+            return {"models": [{"name": "nomic-embed-text"}, {"name": "qwen"}]}
+        if url.endswith("/v1/models") and not self.ollama:
+            return {"data": [{"id": "gemma"}]}
+        if url.endswith("/api/chat"):
+            return {"message": {"content": self.replies.pop(0)}}
+        if url.endswith("/v1/chat/completions"):
+            return {"choices": [{"message": {"content": self.replies.pop(0)}}]}
+        raise rate_jobs.NoAnswer(url)
+
+
+NO = "FIT: no\nWHY: It is permanent nights.\nQUOTE: Permanent nights on Ward 4"
+YES = "<think>hmm FIT: no</think>\n**FIT:** Yes\n**WHY:** Days only.\n**QUOTE:** \"day shifts only\""
+
+
+class Rating(Case):
+    def test_best_first_and_quotes_are_checked(self):
+        app = App([NO, YES])
+        rated = rate_jobs.rate(JOBS, "Nurse. No nights.", rate_jobs.LocalModel(ask=app), log=lambda s: None)
+        self.assertEqual([(j["title"], j["rating"]["fit"], j["rating"]["checked"]) for j in rated], [("Staff Nurse", "yes", True), ("Night Nurse", "no", True)])
+        chat = app.asked[-1][1]
+        self.assertEqual((chat["model"], chat["options"]["num_ctx"]), ("qwen", 8192))
+        self.assertIn("No nights.", chat["messages"][0]["content"])
+        text = rate_jobs.as_text(rated, 1)
+        self.assertLess(text.index("[YES] Staff Nurse"), text.index("[NO] Night Nurse"))
+        self.assertIn("1 jobs were not rated: closed, or never opened", text)
+
+    def test_a_closed_job_is_never_recommended_and_a_stop_keeps_what_was_done(self):
+        app = App([YES])        # answers once, then the app is gone
+        jobs = [{**JOBS[1], "title": "Closed", "read": "closed"}, JOBS[1], JOBS[0]]
+        class Gone:
+            def answer(self_, question):
+                if not app.replies:
+                    raise rate_jobs.NoAnswer("gone")
+                return app.replies.pop(0)
+        self.assertEqual([j["title"] for j in rate_jobs.rate(jobs, "Nurse.", Gone(), log=lambda s: None)], ["Staff Nurse"])
+
+    def test_quotes(self):
+        checked = lambda quote, text: rate_jobs.read_answer(f"FIT: yes\nWHY: x\nQUOTE: {quote}", text)["checked"]
+        self.assertFalse(checked("C++", "Skills: C#"))
+        self.assertTrue(checked("\u201cday-shifts, only\u201d", "Day shifts only."))
+        reply = [YES]
+        class Model:
+            def answer(self_, question):
+                self_.saw = question
+                return "FIT: no\nWHY: An agency.\nQUOTE: Robert Half"
+        m, long = Model(), {"title": "Clerk", "company": "Robert Half", "location": "Leeds", "description": "x " * 5000 + "Salary: 30,000"}
+        self.assertTrue(rate_jobs.rate_one(long, "No agencies.", m)["checked"])     # the employer's name counts as the posting's words
+        self.assertIn("Salary: 30,000", m.saw)                                       # pay is often at the very end
+
+    def test_other_apps(self):
+        model = rate_jobs.LocalModel(ask=App([YES], ollama=False))
+        self.assertEqual((model.model, model.ollama), ("gemma", False))
+        self.assertIn("Days only", model.answer("?"))
+        self.assertEqual(rate_jobs.LocalModel("http://box:9000/v1", "mine", ask=App([], ollama=False)).url, "http://box:9000")
+
+    def test_made_up_quotes_and_nonsense(self):
+        r = rate_jobs.read_answer("FIT: yes\nWHY: Pays well.\nQUOTE: salary of $200,000", JOBS[0]["description"])
+        self.assertEqual((r["fit"], r["checked"]), ("yes", False))
+        self.assertEqual(rate_jobs.read_answer("I would love to help you!", "x")["fit"], "?")
+
+    def test_no_app_running(self):
+        def nobody(url, data=None, timeout=0):
+            raise rate_jobs.NoAnswer(url)
+        with self.assertRaisesRegex(rate_jobs.NoAnswer, "Start Ollama, LM Studio"):
+            rate_jobs.LocalModel(ask=nobody)
+
+
+if __name__ == "__main__":
+    unittest.main()

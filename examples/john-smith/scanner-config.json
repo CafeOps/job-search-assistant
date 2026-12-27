@@ -1,58 +1,47 @@
 {
-  "_comment": "John Smith's scanner config, approved 2027-01-23. Limits come from SCREEN.md, TARGETS.md and DECISIONS.md. The 15-mile search is a discovery filter, so check the 45-minute transit limit and the 2 office day maximum by hand. pay_ceiling is a search bound, not John's ceiling. No hourly floor is set, so check hourly rates, benefits and the conditional pay band by hand.",
-
+  "_comment": "John Smith's scanner settings, approved 2027-01-23, updated 2027-02-07. Limits come from SCREEN.md, TARGETS.md and DECISIONS.md. The 15-mile search only finds jobs, so check the 45-minute transit limit by hand. pay_ceiling is a search bound, not John's ceiling.",
   "keywords": ["data analyst", "reporting analyst", "business intelligence analyst", "SQL", "Power BI"],
-
-  "linkedin": {
-    "enabled": true,
-    "searches": [
-      {"location": "Toronto, Ontario, Canada", "distance": 15},
-      {"location": "Canada", "remote": true}
-    ],
-    "pages": 2,
-    "sleep_seconds": 2
-  },
-
+  "linkedin": {"enabled": true, "searches": [{"location": "Toronto, Ontario, Canada", "distance": 15}, {"location": "Canada", "remote": true}], "pages": 2, "employers": ["Northwind Analytics", "Bayfield Insurance"]},
+  "job_alerts": {"enabled": true},
   "watchlist": [
     {"company": "Northwind Analytics", "ats": "greenhouse", "slug": "fictional-northwind-analytics"},
     {"company": "Bayfield Insurance", "ats": "lever", "slug": "fictional-bayfield-insurance"},
     {"company": "PrairieBeacon Manufacturing", "ats": "ashby", "slug": "fictional-prairiebeacon"},
     {"company": "CedarVale Energy", "ats": "workday", "host": "cedarvale.example.com", "slug": "cedarvale/careers", "keywords": ["reporting analyst", "data analyst"]}
   ],
-
   "max_detail_fetches": 60,
   "max_age_hours": 48,
   "max_picks": 3,
-
   "title_exclude_seniority": ["senior", "sr", "lead", "principal", "staff", "architect", "manager", "director", "head", "vp", "chief", "supervisor", "iii", "iv"],
   "title_exclude_words": ["intern", "co-op", "student", "sales", "recruiter", "data entry", "software engineer", "data engineer"],
   "title_exceptions": [],
-  "lane_title_words": ["data analyst", "business intelligence", "bi analyst", "reporting analyst"],
-
-  "stack_terms": ["sql", "sql server", "power bi", "dax", "power query", "excel", "python", "tableau", "dashboards"],
-  "core_terms": ["sql"],
-  "min_stack_hits": 3,
-  "min_stack_hits_offtitle": 5,
-
+  "wanted_titles": ["data analyst", "business intelligence", "bi analyst", "reporting analyst"],
+  "skills": [["sql", "sql server", "t-sql"], "power bi", "dax", "power query", "excel", ["python", "pandas"], ["dashboards", "dashboard"]],
+  "must_mention": ["sql"],
+  "min_skills": 3,
+  "min_skills_other_titles": 5,
   "location_words": ["toronto", "etobicoke", "mississauga"],
   "allow_remote": true,
   "remote_country": "Canada",
-
   "currency": "CAD",
   "pay_floor": 85000,
   "pay_ceiling": 120000,
   "require_pay": false,
   "pay_prefer_pattern": "CAD|Ontario|Toronto",
   "pay_avoid_pattern": "USD|US locations",
-
-  "contracts": {"allowed": true, "min_months": 12},
-
+  "contracts": {"allowed": true, "min_months": 12, "hourly_floor": 55},
+  "years_experience": 5,
+  "max_office_days": 2,
+  "watch_for": ["on-call", "rotating shifts", "security clearance"],
   "exclude_companies": ["Lakeshore Logistics", "Westbrook Health Partners"],
+  "exclude_postings": [
+    "Alderbridge Retail Group | Data Analyst",
+    "Bayfield Insurance | Business Intelligence Analyst",
+    "PrairieBeacon Manufacturing | Data Analyst II",
+    "CedarVale Energy | Reporting Analyst",
+    "Meridian Vale Financial | Data Analyst"
+  ],
   "flag_companies": ["Bramble Point Staffing"],
-  "agency_words": ["staffing", "recruitment agency", "recruiting agency", "talent agency", "on behalf of our client", "our client"],
-  
-  "email": {
-    "to": "john.smith.digest@example.com",
-    "subject_prefix": "John | analyst picks"
-  }
+  "agency_words": ["staffing", "recruitment", "recruiting", "talent"],
+  "email": {"mode": "smtp", "from": "john.smith.jobs@example.com", "to": "john.smith.digest@example.com", "smtp_host": "smtp.example.com", "smtp_port": 465, "subject_prefix": "John | analyst picks"}
 }

@@ -12,5 +12,5 @@ Standing permissions the user gave. Anything not listed needs a fresh yes for th
 
 ## Applications
 One line per application. Preparing a handoff is NOT permission to submit.
-| Date | Company / req | Prepare | Submit | Show summary before submit? |
+| Date | Company / req | Prepare | Submit | Summary shown and approved |
 |---|---|---|---|---|

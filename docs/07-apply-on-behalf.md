@@ -2,7 +2,7 @@
 
 Take the route from `browser:` in `<data>/PROGRESS.md`:
 - **Browser:** your tool controls a browser (`docs/09-tool-setup.md`). You fill in the form. The user signs
-  in and approves the submit.
+  in, sees the filled-in form on one screen, and approves the submit. Every time.
 - **Manual packet:** your tool can't, or the user prefers to click. Write every answer ready to paste, in
   the form's order, plus the resume path. The user fills it in.
 
@@ -16,12 +16,15 @@ go-ahead, ask again.
    that still matches the file. `imported, claims unconfirmed` means run the claim check in
    `docs/03-resume-rules.md` first. Work history, education and certifications on the form come from
    PROFILE.md, never from the resume's wording.
-2. Screen it (`docs/05-jd-screen.md`). Don't apply to a SKIP unless the user overrides it.
+2. Screen it (`docs/05-jd-screen.md`), and check on the employer's own site that it is still open. Apply there, not through a
+   job board, when both are possible. Don't apply to a SKIP unless the user overrides it.
 3. Write the handoff: copy `templates/apply-handoff.md` to `<data>/applications/<company>-<req>.md` and fill
    in what `<data>/` holds. Then ask for the rest in ONE message: street address (if not stored), start
    date for this job, relatives or past employment at the company, non-compete, location (if several),
    and salary answers (if `SCREEN.md` lacks them). Never guess these.
-4. Confirm the job, location, exact resume file, and whether they want a summary before you submit.
+4. Confirm the job, the location and the exact resume file.
+5. Save the posting's full text next to the handoff, as `<company>-<req>-posting.md`. Pages disappear before interviews. For a job
+   from the digest the text is already in `<data>/scan/picks/`.
 
 ## Browser readiness (first time only)
 
@@ -66,14 +69,17 @@ folder. Record the browser and upload folder in PROGRESS.md as `browser: ready`.
 ## Submitting
 
 - Read the whole review page against the handoff.
-- Submit only with the go-ahead recorded for this application. A go-ahead given in advance covers only
-  what the handoff answers. If the form asks anything it doesn't (an agreement to accept, a new screening or
-  pay question), stop and ask.
+- Show the user one screen with what the form now says: the job, the file, titles and dates, pay, start date, screening answers,
+  anything they haven't seen before. Submit only after their go for this application. Some forms (Lever, for one) have no review
+  page: stop before the submit button all the same.
+- Not sure whether a submit went through (an error, a frozen page)? Don't press again. Look for the confirmation page or email,
+  note `SUBMITTED?` in PIPELINE.md, and ask the user to check.
 - Save a screenshot of the confirmation in `<data>/applications/` (never anywhere public). Add a row to
   `<data>/PIPELINE.md`: date, company, role, req number, source, salary answers given, anything unusual the
   form asked.
-- Add "Employer | Job title" to `exclude_postings` in `<data>/scanner-config.json`, so the daily email never
-  offers that job again. The employer's other jobs still come through.
+- Add "Employer | Job title | link" to `exclude_postings` in `<data>/scanner-config.json`, so the daily email never
+  offers that job again. The employer's other jobs still come through, also ones with the same title. When it came from the digest, tell the log too:
+  `<python> scanner/jobscan.py --answer "<number> applied"`.
 
 ## Never
 

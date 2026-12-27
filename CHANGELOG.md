@@ -1,0 +1,63 @@
+# Changelog
+
+## 2.0.0 (December 2026)
+
+For everyone now: any kind of work, with or without an AI. Your settings file, your job-hunt folder and your schedule keep working: download the
+kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-config`.
+
+### Start in minutes, without an AI
+- `start.bat` (Mac and Linux: `scanner/start.py`) asks a few plain questions and shows the first jobs a few minutes later. Then it is a small menu.
+- It finds a local AI (Ollama, LM Studio, Jan, llama.cpp) by itself and lets it read each job and say why it fits. It never hides a job.
+- Ready settings for twelve kinds of work in `examples/searches`. Skills are optional.
+- Settings have plain names: `wanted_titles`, `skills`, `must_mention`, `min_skills`, `min_skills_other_titles`. The old names still work.
+
+### Finds more real jobs
+- **Employers by name:** `--find-employer "Cleveland Clinic"` looks it up in an open list of 210,000. A careers link works too.
+- **Seventeen job systems** and RSS feeds instead of four, among them the ones that hospitals, hotels, cities, counties and school districts use.
+- **Official job services:** Job Bank (Canada), NHS Jobs, Teaching Vacancies (England).
+- **LinkedIn by employer** (`linkedin.employers`), and from LinkedIn's own alert emails (`job_alerts`), read only, if you turn it on.
+- LinkedIn gives 60 jobs per request instead of 10. It is read every 5 seconds, with longer waits when it refuses. In our test 47 of 48 pages opened
+  that way. At half that pace it began refusing after about 10.
+- The first scan looks two weeks back, a new employer a month. After that, each source continues from its own last good day.
+
+### Stops losing good jobs
+- Every town inside your distance counts, not only the ones you listed.
+- "Remote" is what the posting says. LinkedIn's own remote filter no longer does anything.
+- "2 days a week in the office" is no longer read as weekly pay. That turned a $90,000 salary into $4.7 million and hid the job.
+- Pay is read right for part-time hours, `30,000pa`, `59 500 $`, `15,50`, single figures, other currencies, and next to a bonus or a night premium.
+- "Staff" in "staff nurse" is not a level. A posting that says "we are looking for a nurse" counts, whatever its title.
+- Ten openings with one title at one hospital are ten jobs. A repost is recognised by its text.
+- What a scan had no time to open, the next ones open. A site that fails halfway keeps what it gave.
+- Bank, casual, supply and cover work is recognised as temporary. "Contract administrator" is not.
+
+### Shows why, and learns
+- Each pick shows what the posting **asks for**, how old it is and how many people applied.
+- The digest shows what just missed and which setting kept it out.
+- `--insights` explains the log, `--answer "1 yes" "2 no, too junior"` adds your opinion, `--try min_skills=2` shows what a change would have done to last
+  month's jobs. Once a week the email says what would make the list better, and never argues with what you ruled out on purpose.
+- `--check-config` finds mistakes in the settings. `--bug-report` holds nothing personal.
+- A failed email says so in the next digest and in `--status`. `email.skip_empty` keeps quiet days quiet.
+
+### For local AIs
+- `linkedin_jobs.py` works alone: one file, no install. It is also a tool for LM Studio, Jan and similar apps (`--mcp-config`).
+- `rate_jobs.py` lets a local model say which jobs fit, and checks that the words it quotes are really in the posting.
+
+### Resume and applications
+- A resume that fails the check no longer replaces the approved one. It lands in `resume/draft`.
+- A4 paper. Years without months. A short honest page is fine.
+- Every number in a bullet is compared with your confirmed list, and shown when it was confirmed for something else.
+- `tools/pipeline.py`: what is due today, and whether your applications get answers. `--who "Acme"`: people you know there.
+- The search for old documents never opens files named like pay slips, tax or medical papers, and stays out of work storage.
+- The setup asks whose computer it is first, starts with four plain choices, and reads one guide at a time.
+
+### Changed behaviour to know about
+- `sleep_seconds` under 5 is treated as 5. `linkedin.pages` still counts pages of 10, and one request now brings 6 of them.
+- An employer in `exclude_postings` has to match the whole name (Inc., Ltd. and the like don't matter).
+- A short contract that can turn permanent is shown with a note, no longer without one.
+- `min_skills` is 3 when it isn't set (it was 4, and the guide said 3).
+
+MIT license.
+
+## 1.0 (November 2026)
+
+First public version.

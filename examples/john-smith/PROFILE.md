@@ -8,7 +8,7 @@ Source: user, 2027-01-13.
 - City, region, country: Toronto, Ontario, Canada. Lives in the east end.
 - Application email / digest email: john.smith.jobs@example.com / john.smith.digest@example.com
 - Phone: +1 416-555-0146
-- LinkedIn / GitHub / portfolio: https://example.com/in/john-smith / https://example.com/github/john-smith / https://example.com/john-smith
+- LinkedIn / GitHub / portfolio: https://linkedin.com/in/john-smith-example / https://example.com/github/john-smith / https://example.com/john-smith
 - Work authorization: Canada, no sponsorship needed now or later.
 - Status and search visibility: Employed, quiet search. Personal devices and accounts only. Current employer must not be contacted. Current annual base $78,000 (confirmed), with no guaranteed bonus or documented promotion date.
 

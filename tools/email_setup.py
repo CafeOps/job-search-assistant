@@ -45,7 +45,7 @@ def load():
     """The scanner config if there is one, else an empty dict. The example config is never copied in:
     its made-up search settings would silently become the user's real ones."""
     if CFG.exists():
-        return json.loads(CFG.read_text(encoding="utf-8"))
+        return json.loads(CFG.read_text(encoding="utf-8-sig"))
     return {}
 
 
@@ -103,10 +103,14 @@ def configure(a):
         host, port = PROVIDERS.get(a.provider, (None, None))
     if not host or not port:
         sys.exit("Unknown provider. Pass --smtp-host and --smtp-port.")
-    cfg["email"] = {"from": a.sender, "to": a.to or a.sender, "smtp_host": host, "smtp_port": int(port),
-                    "subject_prefix": cfg.get("email", {}).get("subject_prefix", "Job picks")}
+    old = cfg.get("email") if isinstance(cfg.get("email"), dict) else {}
+    cfg["email"] = {"subject_prefix": "Job picks", **old, "from": a.sender, "to": a.to or a.sender, "smtp_host": host,
+                    "smtp_port": int(port), "mode": "smtp"}
     CFG.parent.mkdir(parents=True, exist_ok=True)
     CFG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    if "outlook" in host:
+        print("NOTE: Microsoft often refuses app passwords for personal Outlook.com, Hotmail and Live accounts now. If the "
+              "test email fails, send from another address (Gmail works) or use digest-only mode.")
     if not had_config:
         print(f"NOTE: {CFG} now holds ONLY the email settings. The scanner settings (keywords, places, pay) "
               "do not exist yet: the intake interview still has to create them before a scan can run.")

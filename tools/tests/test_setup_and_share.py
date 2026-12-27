@@ -37,5 +37,46 @@ class SetupCheckTests(unittest.TestCase):
             setup_check.main(["--check", "--data-dir", "x"])
 
 
+    def test_nothing_is_written_before_a_folder_is_chosen(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = {k: v for k, v in os.environ.items() if k != paths.ENV_VAR}
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(setup_check, "net_ok", lambda: False), \
+                    mock.patch.object(paths, "_from_config", lambda: None), mock.patch.object(paths, "legacy_dir", lambda: Path(d) / "profile"):
+                setup_check.main([])
+            self.assertEqual(list(Path(d).iterdir()), [])
+
+    def test_an_existing_file_survives_the_write_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".write-test").write_text("mine")
+            setup_check.check(Path(d))
+            self.assertEqual((Path(d) / ".write-test").read_text(), "mine")
+
+
+class ShareTests(unittest.TestCase):
+    def test_only_files_on_the_list_are_shared(self):
+        import zipfile
+        import share_kit
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "kit"
+            for name in ("README.md", "docs/a.md", "docs/my-salary.txt", "templates/My_Real_Resume.docx", "tools/kit_files.txt"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("x")
+            (root / "tools/kit_files.txt").write_text("README.md\ndocs/a.md\ntools/kit_files.txt\n")
+            with mock.patch.object(share_kit, "ROOT", root), mock.patch.object(share_kit, "LIST", root / "tools/kit_files.txt"), \
+                    mock.patch.object(share_kit, "data_folder_problem", lambda: None), mock.patch("builtins.print") as said:
+                share_kit.main()
+            names = zipfile.ZipFile(Path(d) / "job-search-assistant-share.zip").namelist()
+            self.assertEqual(sorted(names), ["kit/README.md", "kit/docs/a.md", "kit/tools/kit_files.txt"])
+            self.assertIn("docs/my-salary.txt", str(said.call_args_list))
+
+    def test_the_list_matches_the_repository(self):
+        import share_kit
+        import subprocess
+        if not (share_kit.ROOT / ".git").exists():
+            self.skipTest("not a git checkout")
+        r = subprocess.run(["git", "-C", str(share_kit.ROOT), "ls-files"], capture_output=True, text=True)
+        self.assertEqual(sorted(share_kit.kit_files()), sorted(r.stdout.split("\n")[:-1]), "run: git ls-files > tools/kit_files.txt")
+
+
 if __name__ == "__main__":
     unittest.main()

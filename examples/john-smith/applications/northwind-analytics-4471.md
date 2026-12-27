@@ -2,8 +2,7 @@
 
 Authorization (also in AUTHORIZATIONS.md): John asked on 2027-02-07 ("Submit my application to Northwind Analytics for Data Analyst, req 4471, after your own final check. Use the approved resume and these answers. This permission is for this application only.").
 - Prepare: yes
-- Submit: yes, after the final check
-- Show summary before submit: no
+- Submit: yes, once John has seen the summary of the filled-in form and said go
 Questions go to: the session that prepared this.
 Facts come from the req 4471 posting (2027-02-06) and John's answers (2027-01-13 to 2027-02-07).
 
@@ -22,7 +21,7 @@ verification-code screen and ask.
 
 ## Personal details
 - Name / email / phone / address: John Smith / john.smith.jobs@example.com / +1 416-555-0146 / 1400 Example Avenue, Apt 4, Toronto, ON X0X 0X0, Canada. Enter the address only if the form requires one.
-- LinkedIn / GitHub: https://example.com/in/john-smith / https://example.com/github/john-smith
+- LinkedIn / GitHub: https://linkedin.com/in/john-smith-example / https://example.com/github/john-smith
 
 ## Work history (check every autofilled row)
 1. Lakeshore Logistics, Toronto. Mar 2023 to present. Form title: Data Analyst. Description: the approved current-role resume bullets.
@@ -39,7 +38,7 @@ Remove extra rows autofill invents.
 ## Screening answers
 - Work authorization / sponsorship: Authorized to work in Canada. No sponsorship required now or later.
 - How did you hear: Employer careers site, found through the watchlist. Do not select LinkedIn.
-- Salary: expectation $100,000 CAD annual base, range $95,000 to $110,000, minimum $85,000. If the form has only a desired-salary box, enter $100,000. Do not substitute the minimum.
+- Salary: expectation $100,000 CAD annual base, range $95,000 to $110,000, minimum $95,000. If the form has only a desired-salary box, enter $100,000. Do not substitute the minimum.
 - Hybrid / travel / overtime: Accepts the posted hybrid schedule (2 office days a week) and travel up to 10%. No on-call, overnight shifts or recurring weekend work. Occasional planned weekday overtime is fine.
 - Start date: Two weeks after accepting a written offer and clearing required checks. If the form needs a fixed date, ask John. Do not invent one.
 - Previous employment at this company / relatives there / auditor ties: No / no / no.
@@ -50,7 +49,7 @@ Remove extra rows autofill invents.
 "Prefer not to answer" unless the user says otherwise.
 
 ## Submit
-- Before submitting: John already said to submit after your own check. Confirm company, req, location, live PDF, salary answer, work history and consent boxes. Decline optional talent communities and alerts. Stop for a missing file, a changed material requirement, an unsupported answer or a verification code.
+- Before submitting: show John one screen with what the form now says, and wait for his go. Check company, req, location, live PDF, salary answer, work history and consent boxes. Decline optional talent communities and alerts. Stop for a missing file, a changed material requirement, an unsupported answer or a verification code.
 - After: Screenshot the confirmation, look for the confirmation email, and update the existing req 4471 row in PIPELINE.md with the actual submission time and confirmation reference. Do not add a duplicate row.
 
 ## Don't

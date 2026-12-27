@@ -1,0 +1,19 @@
+{
+  "keywords": ["staff nurse", "registered nurse", "community nurse"],
+  "wanted_titles": ["staff nurse", "registered nurse", "community nurse", "nurse"],
+  "title_exclude_words": ["veterinary", "dental", "nursery", "manager"],
+  "linkedin": {"enabled": true, "searches": [{"location": "Leeds, England, United Kingdom", "distance": 20}]},
+  "skills": ["NMC", "wound care", "medication", "phlebotomy"],
+  "min_skills": 0,
+  "min_skills_other_titles": 2,
+  "watch_for": ["nights", "weekends", "rotating"],
+  "exclude_types": ["internship", "seasonal", "volunteer"],
+  "allow_remote": false,
+  "remote_country": "United Kingdom",
+  "currency": "GBP",
+  "pay_floor": 0,
+  "contracts": {"allowed": true, "hourly_floor": 17.5},
+  "exclude_companies": [],
+  "email": {"mode": "none"},
+  "job_banks": ["nhs-jobs"]
+}

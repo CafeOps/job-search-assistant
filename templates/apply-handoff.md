@@ -4,7 +4,7 @@ Authorization (also in <data>/AUTHORIZATIONS.md): <Name> asked on <date> ("<thei
 application only.
 - Prepare: yes / no
 - Submit: yes / no (this file is NOT permission to submit)
-- Show summary before submit: yes / no
+- The user always sees the summary of the filled-in form, and says go, before the submit
 - Approved resume file: <exact path>
 Questions go to: <the user, or the session that prepared this>.
 
@@ -50,7 +50,7 @@ Delete rows autofill invents.
 "Prefer not to answer" unless the user says otherwise.
 
 ## Submit
-- Before: <show the user a one-screen summary / user already said submit after your own check>.
+- Before: show the user one screen with what the form now says (file, titles and dates, pay, screening answers). Wait for their go.
 - After: screenshot the confirmation, look for the confirmation email, add a row to <data>/PIPELINE.md.
 
 ## Don't

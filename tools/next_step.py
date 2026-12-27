@@ -1,0 +1,57 @@
+"""Where the setup stands and which one guide to read next. Reads <data folder>/PROGRESS.md and changes nothing.
+
+  <python> tools/next_step.py
+
+setup_check.py prints the same line, so an assistant that starts a new session opens one guide instead of all of them.
+The stages and what counts as done are described in AGENTS.md."""
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths  # noqa: E402
+
+STEPS = [("setup", "stage 1, the computer check", "AGENTS.md"),
+         ("harvest", "stage 2, finding old documents", "docs/02-document-harvest.md"),
+         ("intake", "stage 3, the interview", "docs/01-intake-interview.md"),
+         ("persona", "the persona build", "docs/persona/README.md"),
+         ("rules", "stage 4, the resume rules", "docs/03-resume-rules.md"),
+         ("resume", "stage 5, the resume", "docs/03-resume-rules.md"),
+         ("scan", "stage 6, the daily scan", "docs/06-daily-scan.md"),
+         ("email", "stage 6, the daily email", "docs/09-tool-setup.md")]
+UNFINISHED = ("", "not started", "not set up", "listed", "phase", "draft", "config drafted", "dry run", "configured",
+              "test received", "scheduled")
+PERSONA_RUNNING = ("sweep", "interview", "coverage")     # an optional track: it only counts once it has begun
+
+
+def statuses(text):
+    """'- scan: tested 2027-02-01     (notes)' -> {"scan": "tested 2027-02-01"}."""
+    found = re.findall(r"^- ([a-z]+):[ \t]*(.*)$", text, re.M)
+    return {key: re.sub(r"(?:^|\s{2,})\(.*$", "", value).strip().lower() for key, value in found}
+
+
+def next_step(text):
+    """-> (what, guide), or None when nothing is pending."""
+    now = statuses(text)
+    for key, what, guide in STEPS:
+        value = now.get(key, "")
+        if key == "persona":
+            if value.startswith(PERSONA_RUNNING):
+                return what, guide
+        elif value == "" or value.startswith(UNFINISHED[1:]):
+            return what, guide
+    return None
+
+
+def describe(data):
+    file = Path(data) / "PROGRESS.md"
+    if not file.exists():
+        return "Next: a new user. Start at stage 0 in AGENTS.md."
+    step = next_step(file.read_text(encoding="utf-8", errors="replace"))
+    if step:
+        return f"Next: {step[0]}. Read {step[1]}, and no other guide yet."
+    return "Next: nothing is pending. Help with what the user asks. For what is due today run tools/pipeline.py."
+
+
+if __name__ == "__main__":
+    print(describe(paths.data_dir()))

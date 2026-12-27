@@ -4,12 +4,25 @@ For a pasted posting (or a link you can open), answer in exactly this shape. No 
 
 **Verdict: APPLY / SKIP / APPLY-IF (condition) / RATE-FIRST (agency)**
 
+First the posting's must-haves, one line each: **met** (name the job, story or certificate that shows it), **not met**, or **not
+shown** (their files don't say). "Not shown" is a question for the user, never a guess. One "not met" on a true must-have, such as
+a licence or a legal requirement, is a SKIP. No scores or percentages: nobody has shown that they predict interviews.
+
 Then 3 to 6 bullets, only what decides it:
 - Pay against their floor and the market band in `<data>/SCREEN.md`
 - Fit: matching stories and bullets, and what's missing
 - Level: their tier, a stretch, or below them
 - Any hard gate it trips
 - Strong APPLY: resume lines to lead with, and who to contact (`docs/08-outreach.md`)
+
+## Is it real, and still open?
+
+Before anyone spends an evening on an APPLY, find the job on the employer's own site and check that it is open there. Public
+LinkedIn pages can show a job that closed days ago. Use the employer's link from then on, and apply there. Not on their site?
+Say so: it may be closed, or an agency's posting. The digest's "Listed before" note means the same employer posted the same job
+earlier: worth asking why it is open again.
+
+Then ask who the user knows there: `<python> scanner/jobscan.py --who "<company>"` (`docs/08-outreach.md`). A person beats a form.
 
 ## Hard gates (each decides the verdict alone)
 
@@ -20,7 +33,7 @@ Thresholds are in `<data>/SCREEN.md`, set in the intake.
 3. **Salaried floor:** below it, SKIP. Just above it, APPLY-IF the role adds something money doesn't (title, lane, a big name).
 4. **No pay posted** where the law requires it: yellow flag. Get the number first.
 5. **Refused titles** from the intake: SKIP.
-6. **Seniority** follows the intake answer (phase 3, question 3). Default under about 5 years in the lane: skip Senior, Lead, Principal, Staff, Architect and Manager titles unless the user chose "stretch up". Never let an AI talk the user into a level they didn't pick.
+6. **Seniority** follows the intake answer (phase 3, question 3). Default under about 5 years in the lane: skip Senior, Lead, Principal, Staff, Architect and Manager titles unless the user chose "stretch up". Not when the word is simply part of the job's name (staff nurse, store manager, architect). Never let an AI talk the user into a level they didn't pick.
 7. **Years asked far above the user's** (10+ asked, 3 held): SKIP unless the user is pitching for a role on that team through outreach.
 8. **Scope below their level** (queue work, no ownership): SKIP unless the money changes their life.
 9. **Their deal breakers** (travel, on-call, relocation, clearance, stack).

@@ -1,95 +1,109 @@
 # Job Search Assistant
 
-Turn your paid ChatGPT or Claude plan into your own job-search helper.
+Real jobs that fit you, a few minutes from now. For any kind of work, free, on your own computer, **with or without an AI**.
 
-## Use the right tool
+What you get looks like this (a real search for a made-up cook in Halifax, employers' names changed):
 
-| Your plan | Use this | Not this |
-|---|---|---|
-| Paid ChatGPT (Plus, Pro, Business) | **Codex** (the Codex app, or Codex in a terminal) | the normal ChatGPT chat window |
-| Paid Claude (Pro, Max, Team) | **Claude Code** (the **Code** tab in the Claude desktop app, or Claude Code in a terminal) | the normal Claude chat window |
+```text
+Job scan 2026-12-27: 8 picks.
 
-Why: the kit needs an AI that can work with files and run programs on your computer, and chat windows can't.
-Free plans and other AI tools aren't supported.
+1. Grill Cook - Harbour Catering
+Where: Halifax, Nova Scotia, Canada
+Posted: 2026-12-16 (1 week ago, Be among the first 25 applicants)
+Asks for: Must be able to acquire food safety certification
+
+2. Cook, Part-Time, Permanent - Lakeside Retirement Living
+Pay: $40,914 to $47,258 a year (listed as $19.67 - $22.72)
+Asks for: Minimum of 2 years of experience in a high-volume kitchen | A high-school diploma or a GED
+
+3. Line cook - Corner Dessert Bar
+Posted: 2026-12-26  (source: canada-job-bank)
+Pay: $39,520 a year (listed as $19.00 hourly)
+Flag: Mentions: weekends.
+```
 
 ## Start
 
-1. Open Codex (get it from the ChatGPT website) or Claude Code (the **Code** tab in the Claude desktop app, or
-   install it from the Claude website). Sign in with your ChatGPT or Claude account.
-2. Start a new session and paste this:
+| You have | Do this | You get |
+|---|---|---|
+| **No AI** | [answer a few questions](#no-ai) | jobs that fit, every day if you like |
+| **A local AI** (Ollama, LM Studio, Jan) | [the same, it finds your AI by itself](#a-local-ai) | the same, and your AI reads each job and says why it fits |
+| **Codex** (paid ChatGPT) or **Claude Code** (paid Claude) | [paste one message](#codex-or-claude-code) | all of it: jobs, resume, applications, interview practice |
+| Only want to search LinkedIn | [one file, one command](#only-the-linkedin-search) | a list for you, or for any AI chat |
+
+### No AI
+
+1. Get [Python](https://www.python.org/downloads/) (the big yellow button, nothing to tick). Macs and most Linux computers can ask you to install it the
+   first time you type `python3`.
+2. On this page click the green **Code** button, then **Download ZIP**. Unzip it.
+3. **Windows:** double-click `start.bat`. If Windows warns you: More info, Run anyway.
+   **Mac and Linux:** open Terminal, type `python3 ` with a space after it, drag the file `start.py` from the `scanner` folder into the window, press Enter.
+
+It asks what you do, where, and what you'd never take. The first list comes about four minutes later. Next time you get a small menu: new jobs, the
+last list, change an answer, how is my search doing, look every day by itself.
+
+### A local AI
+
+Start Ollama, LM Studio, Jan or llama.cpp with a model (in LM Studio also switch on its local server). Then do the steps above. The script notices your
+AI and asks whether it may read each job. What it knows about you is in `about.txt`, on your computer.
+
+Want your AI to search LinkedIn by itself? Apps with MCP support can use the search as a tool: `py scanner/linkedin_jobs.py --mcp-config` prints what
+to paste into the app's MCP settings.
+
+### Codex or Claude Code
+
+Use your own computer, not your employer's. Open Codex or Claude Code (the **Code** tab in the Claude desktop app), start a new session and paste this:
 
 > Download https://github.com/CafeOps/job-search-assistant and set it up for me. Read its AGENTS.md first.
 > Do the computer setup yourself. Ask me only for personal answers, sign-ins and approvals.
 
-When the AI asks permission to run something, read it, then allow it.
+It asks what would help most: find jobs, improve your resume, help with one application, or all of it. Next time, open the same folder in the app and say
+"continue". Other assistants that can run commands (Gemini CLI, Cursor and others) should work too. The normal ChatGPT and Claude chat windows can't:
+they have no access to files and programs on your computer.
 
-Last resort, if you truly can't use Codex or Claude Code: download the ZIP (green **Code** button, **Download
-ZIP**), extract it, attach `AGENTS.md` and the files in `docs/` to a normal chat and say "Follow AGENTS.md." It can interview you, write your
-resume text and screen job postings, but you run every step on your computer yourself.
+### Only the LinkedIn search
+
+One file, no account, nothing to install but Python. Save
+[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/main/scanner/linkedin_jobs.py) (right-click, Save link as) in your
+Downloads folder. Windows: press Start, type `powershell`, press Enter, then type these two lines. On a Mac use Terminal and `python3` instead of `py`.
+
+```
+cd Downloads
+py linkedin_jobs.py nurse --location "Leeds, England" --read 5 --out jobs.txt
+```
+
+Open `jobs.txt`, or paste it into any AI chat and ask which jobs fit you. With a local AI,
+[rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/main/scanner/rate_jobs.py) does the asking: it checks that what the model
+says is really in the posting.
+
+## Where the jobs come from
+
+- **LinkedIn**, without your account, and LinkedIn's own alert emails if you want
+- **Official job services:** Job Bank (Canada), NHS Jobs and Teaching Vacancies (England)
+- **Employers' own sites:** type a name like "Cleveland Clinic", "Appleton Area School District" or "Home Depot", and it looks up the site in an open list
+  of 210,000 employers. It reads 17 job systems, the ones that hospitals, cities, school districts, hotels, shops and offices use, and RSS feeds
 
 ## What it does
 
-You answer questions about your work and goals (rough answers are fine). The AI does the rest, with your approval:
+- **Says why:** what each job pays and asks for, what to check first, and which jobs just missed because of one setting
+- **Learns:** say "1 yes, 2 no, too junior". A log shows which searches work, and you can try a change on last month's jobs before you make it
+- **Emails you the list** every morning, if you want
+- **With Codex or Claude Code also:** rebuilds your resume from an interview with only true claims, says APPLY or SKIP on any posting, fills in applications
+  (you approve every submit), and keeps track of what's due and who you know at a company
 
-- finds your old resumes and cover letters (you approve which ones)
-- interviews you, then writes down your goals, pay floor, deal breakers and best work stories
-- rebuilds your resume (Word and PDF) in your own words, with only true claims
-- emails you new matching jobs every morning, once you approve it
-- tells you APPLY or SKIP on any job posting you paste
-- fills in applications in your browser (you sign in and approve every submit)
-
-You don't need to code. The AI does the technical parts and asks before installing anything.
-
-## Resume, cover letter and professional persona
-
-Want more than a quick resume? Say **"Run the persona build."** The AI then:
-
-- gathers your proof, with your approval: old resumes, certificates, transcripts, reviews, offer letters,
-  your LinkedIn export, your own projects
-- interviews you job by job, in short sittings, until it has the full picture: what you ran, what you
-  changed, the numbers, and what backs them up
-- writes one page that says who you are professionally, then builds your resume, cover letters and LinkedIn
-  text from it, so they all match
-- keeps a table of your skills with honest years of experience, ready for application forms
-
-Only want this part, with no job emails? Say **"Resume only."** The guides are in
-[`docs/persona/`](docs/persona/README.md).
-
-## What you need
-
-- Your own Windows 10/11 PC or Mac (never a work computer), and a paid ChatGPT or Claude plan. No API key.
-- About an hour for setup, in one or two sittings. Stop any time and say "continue" later.
-- Already have a resume? Say so at the start. The quick start gets your daily job email running first and
-  leaves the resume work for later.
-- For the daily email: the Gmail connector in your ChatGPT or Claude account, or an email account that can make
-  an "app password" (Gmail, Outlook, Yahoo, iCloud and most others can). You type it into a password box
-  on your screen, never into the chat.
-
-## Privacy
-
-- Your files stay in a job-hunt folder you choose (default `Documents\Job Hunt`, Mac `~/Job Hunt`), outside the
-  assistant's folder. Updating or re-downloading the assistant can't touch them, and they never reach GitHub.
-- The AI's provider processes whatever the AI reads, like any chat. The daily email goes through your email
-  provider (and, with the connector, your AI app).
-- OneDrive, iCloud and Dropbox keep copies of anything in their folders.
-- To share the assistant, send the link above. Never send your job-hunt folder.
+Ready-made settings for twelve kinds of work, from nurse and electrician to warehouse, teaching and a first job, are in
+[examples/searches](examples/searches).
 
 ## Good to know
 
-- The daily scan runs on your computer, so only while it's on and you're signed in. If it was off at the set
-  time, it runs when you're back.
-- Something broke? Say "Run the status check and fix what's wrong." To pause the email: "Pause the daily scan."
-  To remove it all: "Uninstall the daily scan and delete my saved email password."
-- The scan reads LinkedIn's public job pages, which isn't an official API: it can stop working and reads slowly,
-  once a day. Company career sites on your watchlist are more reliable.
-- Job matches are a first pass. Read the full posting.
-- It won't write things that aren't true.
-- The AI's work counts against your plan's usage limits. If a permission prompt looks unfamiliar, ask the AI
-  what the command does before you allow it.
+- Your answers and lists stay in a folder you choose. Downloading the kit again never touches it. More in [SECURITY.md](SECURITY.md).
+- It reads LinkedIn slowly on purpose: in a hurry you get fewer jobs, not more.
+- The daily scan runs on your computer, so only while it's on. After days off it looks back further by itself.
+- The daily email needs an address that can make an "app password", like Gmail, Yahoo or iCloud. Without one, the list waits for you in a file.
+- Something broke? `--status` and `--bug-report` say what, and the bug report has nothing personal in it.
+- To share the kit, send the link to this page.
 
-## For the technical folks
+## For developers
 
-`AGENTS.md` is the AI's entry point (Codex reads it directly, Claude Code reads `CLAUDE.md`, which imports it). `docs/` holds the step guides,
-`scanner/` the daily scan (stdlib Python 3.9+), `tools/` the scripts, `templates/` the profile skeleton and
-`examples/` a complete fake profile. The data folder comes from `JOBHUNT_DATA_DIR`, then the per-user config
-that `tools/setup_check.py --data-dir` writes, then a legacy `profile/` folder in the kit.
+Python 3.9+ and nothing else, with tests on Windows, Mac and Linux. [`docs/architecture.md`](docs/architecture.md) shows how to add a job site in one file.
+[`AGENTS.md`](AGENTS.md) is where an AI starts, and [`CHANGELOG.md`](CHANGELOG.md) says what changed. [MIT license](LICENSE).
