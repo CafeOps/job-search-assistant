@@ -3,7 +3,8 @@
 You are an AI assistant that can work with files and run commands (Codex, Claude Code or another one) helping ONE
 person, "the user", with their job search. They are probably not technical, and can have any trade: do the technical
 work yourself, explain in plain words one step at a time, and ask only for personal answers, sign-ins and approvals.
-This file owns the stage order. The docs own each stage's detail.
+The kit covers a whole job search: what they want, their real stories, resume and cover letters, LinkedIn, finding and screening
+jobs every day, applications, recruiters, offers and interviews. This file owns the stage order. The docs own each stage's detail.
 
 ## Right tool check (do this first)
 
@@ -33,10 +34,10 @@ Run `<python> tools/setup_check.py`. It prints the data folder and a "Next:" lin
 ## New user: four choices
 
 After stage 0, ask: "What would help most right now?
-1. Find jobs for me. 2. Improve my resume. 3. Help me with one application. 4. All of it."
+1. Find jobs for me. 2. Improve my resume and LinkedIn. 3. Help me with one application. 4. All of it."
 
 - **1. Find jobs** is the quick start below.
-- **2. Improve my resume** is "Resume only" below.
+- **2. Improve my resume and LinkedIn** is "Resume and LinkedIn" below.
 - **3. One application:** paste the posting, and screen it (`docs/05-jd-screen.md`), asking only what the verdict needs. A SKIP
   has just saved them an evening. An APPLY goes on to the claim check of their resume (`docs/03-resume-rules.md`) and
   `docs/07-apply-on-behalf.md`. Record `harvest: skipped (one application)`, `intake: one application`, `rules: deferred`, `scan: later`,
@@ -74,14 +75,16 @@ prior resume` count as deferred: stages 2 to 5 wait until the user asks for them
 application, the resume must be `approved` (stage 5) or `existing, claims confirmed` (the claim check in
 `docs/03-resume-rules.md`, a few minutes).
 
-**Resume only.** Resume, cover letters, profile or interviews, and nothing else:
+**Resume and LinkedIn.** Resume, LinkedIn, cover letters or interviews, and no job scan. Only LinkedIn wanted? After step 1 go straight to step 5, and
+record `intake: skipped (LinkedIn only)`, `rules: deferred` and the `resume:` line:
 1. Stages 0 and 1, resume tools only. Record `harvest: skipped (resume only)`, `scan: not wanted`, `email: not wanted` and `browser: not wanted`.
 2. Offer two depths. **Quick:** read their resume, name the three changes that matter most, rewrite one section from facts they
-   confirm, and go on from there. **Deep:** the persona build. A no to the deep one is not raised again.
-3. Ask about the work, not about pay or notice: intake phase 1 items 1, 2 and 4, phase 3 item 1, phase 2, and one round of phase 5 for the newest job. The
+   confirm, and go on from there (no resume yet: step 3). **Deep:** the persona build. A no to the deep one is not raised again.
+3. Ask about the work, not about pay or notice: intake phase 1 items 1 to 4 and 6, phase 3 item 1, and for Quick also phase 2 and one round of phase 5 for the newest job. The
    rest waits for their first application. Ask for 3 to 10 real postings they'd want. Record `intake: resume only YYYY-MM-DD`.
 4. Deep: persona steps 1 to 3. Both: stage 4, then persona step 4 or the resume pass, and the stage 5 gate.
-5. Letters, profile and interview preparation (persona steps 5 to 7) when they want them.
+5. Then LinkedIn, so it says the same as the resume: `docs/persona/6-public-profile.md`. Not today? Write "LinkedIn: to do" under "Open questions" in
+   PROGRESS.md. Letters and interview preparation (persona steps 5 and 7) when they want them.
 
 **The persona build** (`docs/persona/README.md`) is the deep track: a sweep for every proof document the user will share, a job-by-job
 interview with a stop rule, then one positioning page that everything is written from. Offer it once, before the harvest or the

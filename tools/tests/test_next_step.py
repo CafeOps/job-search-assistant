@@ -35,6 +35,8 @@ class NextStep(unittest.TestCase):
         self.assertIsNone(guide(**quick))
         self.assertEqual(guide(**quick, scan="not set up"), "docs/06-daily-scan.md")
         self.assertIsNone(guide(scan="not wanted", email="not wanted", intake="resume only (phases 1, 3, part of 4) 2027-01-10"))
+        self.assertIsNone(guide(harvest="skipped (resume only)", intake="skipped (LinkedIn only)", rules="deferred", resume="no prior resume",
+                                scan="not wanted", email="not wanted"))
 
     def test_persona_only_once_it_has_begun(self):
         self.assertIsNone(guide(persona="not started"))

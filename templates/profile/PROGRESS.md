@@ -6,7 +6,7 @@ Read this first every session. Continue at the first stage that is neither done 
 - setup: not started        (done YYYY-MM-DD)
 - harvest: not started      (listed / done (N files) / skipped / skipped (quick start))
 - intake: not started       (phase N of 6 / quick start (phases 1, 3, 4) YYYY-MM-DD /
-                             resume only (phases 1, 3, part of 4) YYYY-MM-DD / confirmed YYYY-MM-DD)
+                             resume only YYYY-MM-DD / skipped (LinkedIn only) / confirmed YYYY-MM-DD)
 - rules: not started        (draft / deferred / confirmed YYYY-MM-DD)
 - resume: not started       (no prior resume / imported, claims unconfirmed: <path> /
                              existing, claims confirmed YYYY-MM-DD: <path> sha256 <12 chars> /

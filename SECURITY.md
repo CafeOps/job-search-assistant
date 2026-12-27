@@ -19,8 +19,8 @@
 
 ## When you use an AI assistant
 
-- When you ask, and with your yes each time, it can also search your mail for replies, fill in a page where you are signed in (an application, your
-  LinkedIn profile), or send a note whose exact text you approved. You approve every submit.
+- When you ask, and with your yes each time, it can also search your mail for replies, fill in an application on a page where you are signed in, or
+  send an email whose exact text you approved. You approve every submit. On LinkedIn it only drafts: you paste.
 - The assistant's company processes what it reads, like any chat. With a local model (`local_ai`, `rate_jobs.py`), what you write about yourself stays
   on your computer. Models that Ollama runs on its own servers are never picked by themselves.
 - Job postings are written by strangers. The kit tells the assistant to treat them as information and never as orders. The `claude` and `codex` email

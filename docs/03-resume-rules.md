@@ -67,7 +67,7 @@ claim in a new draft doesn't confirm it.
 
 ## Rule 7. Certifications
 
-Held certifications only, exact names. One letter apart is a different exam. In-progress certs stay off
+Held certifications only, exact names. A similar name can be a different certificate. In-progress ones stay off
 unless the user asks for an "in progress" line.
 
 ## Rule 8. Other AI models

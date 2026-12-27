@@ -58,7 +58,9 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - `linkedin_jobs.py` works alone: one file, no install. It is also a tool for LM Studio, Jan and similar apps (`--mcp-config`).
 - `rate_jobs.py` lets a local model say which jobs fit, and checks that the words it quotes are really in the posting.
 
-### Resume and applications
+### Resume, LinkedIn and applications
+- The guide for LinkedIn and other public pages now covers what counts most, what stays off the page, the switches that tell your network, the order to
+  change things in, and how to look at the page as a stranger. The AI drafts and you paste.
 - Your approved resume stays put. A new build is a draft until you approve it (`--publish`).
 - A4 paper. Years without months. A short honest page is fine.
 - Every number in a bullet is compared with your confirmed list, and shown when it was confirmed for something else.

@@ -10,7 +10,7 @@ Stories feed resume bullets (the proof point), interview answers and outreach no
 - Situation: <what was wrong or needed, in one or two lines>
 - Their part: <what THEY did, in their words. Not the team's.>
 - Result: <what changed, with a number and its status: measured / estimated / identified (not realized)>
-- Proof: <ticket, email, doc, dashboard, repo, or "user's word">
+- Proof: <email, document, record, photo, review, or "user's word">
 - Who else was involved: <names or roles>
 - Lanes: <automation / security / platform / customer / leadership / ...>
 - Use on resume: yes / interview only / never (and why)

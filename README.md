@@ -1,6 +1,8 @@
 # Job Search Assistant
 
-**Free tool that runs on your computer, finds real jobs that fit you, and opens them in your browser - for any trade, with or without AI.**
+**A free one-stop job-search system, for any trade.**
+- **Just want jobs?** Get real ones that fit you, opened in your browser. No AI needed. Take option 1.
+- **Want the whole thing?** Point the ChatGPT or Claude app at this page, and it takes you through your job search step by step. Take option 2.
 
 ## Option 1: Just find me jobs
 The easiest. Works with no AI, with a free AI chat (ChatGPT, Claude, Gemini), or with a local AI (see below).
@@ -16,8 +18,14 @@ The easiest. Works with no AI, with a free AI chat (ChatGPT, Claude, Gemini), or
 
 Answer a few questions. A few minutes later your jobs open in your browser, with links to click. Start it again any time: new jobs, a daily search, or copy a job into any AI chat.
 
-## Option 2: Have an AI handle everything
-Jobs, resume, applications, interview practice. Nothing is sent without your OK.
+## Option 2: Point an AI at this for the whole job hunt
+The AI asks you questions, does the work with you, and sends nothing without your OK:
+- **Work out what you want:** jobs, city, remote or hybrid, travel, lowest pay, deal-breakers
+- **Collect your real success stories** from past jobs, never made up
+- **Build a clean, honest resume** for the work you want, and cover letters fitted to each job
+- **Tighten your LinkedIn** and other public pages, so they match your resume
+- **Look for real jobs every day,** and check each ad before you waste an evening on it
+- **Handle the rest:** applications, recruiters, offers, interview practice
 
 1. Install the [ChatGPT](https://chatgpt.com/download/) or [Claude](https://claude.com/download) app on your computer and sign in.
 2. On the left, click **Codex** (ChatGPT, limited on the free plan) or **Code** (Claude, paid plans only).
@@ -28,7 +36,7 @@ Jobs, resume, applications, interview practice. Nothing is sent without your OK.
    ```
 4. Next time, type "continue" in the same chat.
 
-## What you get
+## What the job list looks like
 Two of the 8 jobs it found for a cook in Halifax (employers' names changed):
 > **Grill Cook - Harbour Catering**\
 > Asks for: Must be able to acquire food safety certification
@@ -37,7 +45,7 @@ Two of the 8 jobs it found for a cook in Halifax (employers' names changed):
 > Pay: $39,520 a year (listed as $19.00 hourly)\
 > Flag: Mentions: weekends.
 
-## Where it looks
+## Where it looks for jobs
 - LinkedIn, in most countries, without logging in
 - Job Bank (Canada), NHS Jobs and Teaching Vacancies (England)
 - Companies you name, like Cleveland Clinic or Home Depot

@@ -25,10 +25,12 @@ Then draft a short note for the user to send: what the job is, one line on why t
 - A free LinkedIn connection note caps at about 200 characters, is limited to a few a month and takes no attachment. Say who the user is, the role (req number) and one proof point. Send the resume after they accept.
 - An open profile (free "Message" button) allows a longer message with the PDF attached.
 - One recruiter per company at a time. Don't ask strangers for referrals.
-- Draft only. The user sends each note, or approves its exact text before you send it. Never message anyone from their account on your own.
+- Draft only. On LinkedIn the user sends each note themselves. An email you may send once they approve its exact text. Never message anyone from their
+  account on your own.
 
 ## Quiet search while employed
 
+- Their own computer, phone and email, never the employer's.
 - No likes or comments on job-hunt or recruiter posts. Follow quietly. Connect without a note when that's enough.
 - The current employer's vendors can talk to the employer. Treat them as visible.
 - "Open to work": recruiters-only mode at most, and only if the user agrees. It is not a guarantee: recruiters at related companies, or at agencies the employer uses, may still see it.
