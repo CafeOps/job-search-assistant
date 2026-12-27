@@ -1,72 +1,53 @@
 # Job Search Assistant
 
-**Looking for work? This finds real jobs that fit you and puts them in one short list.**
+**Free tool that runs on your computer, finds real jobs that fit you, and opens them in your browser - for any trade, with or without AI.**
 
-For any kind of work, and free. You need a computer (Windows, Mac or Linux), not a phone.
+## Option 1: Just find me jobs
+The easiest. Works with no AI, with a free AI chat (ChatGPT, Claude, Gemini), or with a local AI (see below).
 
-Here is a real example. For a cook in Halifax it found 8 jobs. Three of them, with the employers' names changed:
+1. **Install Python** (free). At [python.org](https://www.python.org/downloads/), click the yellow button, open the file, click **Install**. If a black window asks questions, press Enter.
+2. **[Click here to download the ZIP](https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip)**, then unzip it (Windows: right-click, **Extract All**).
+3. **Start it.**
+   - **Windows:** Open the unzipped folder and double-click **start** (or **start.bat**). If Windows pops up a warning, click **More info**, then **Run anyway**.
+   - **Mac:** Open **Terminal** (Command + Space, type Terminal, Enter), paste this and press Enter. Folder not in Downloads? Move it there.
+     ```
+     cd ~/Downloads/job-search-assistant-main && python3 scanner/start.py
+     ```
 
-> **1. Grill Cook - Harbour Catering**\
-> Where: Halifax, Nova Scotia, Canada\
+Answer a few questions. A few minutes later your jobs open in your browser, with links to click. Start it again any time: new jobs, a daily search, or copy a job into any AI chat.
+
+## Option 2: Have an AI handle everything
+Jobs, resume, applications, interview practice. Nothing is sent without your OK.
+
+1. Install the [ChatGPT](https://chatgpt.com/download/) or [Claude](https://claude.com/download) app on your computer and sign in.
+2. On the left, click **Codex** (ChatGPT, limited on the free plan) or **Code** (Claude, paid plans only).
+3. Paste this. If it asks for a folder, make a new folder like **Job Hunt** in your user folder (or Desktop).
+   ```text
+   Download https://github.com/CafeOps/job-search-assistant and set it up for me. Read AGENTS.md first.
+   Do the computer setup yourself. Ask me only for personal answers, sign-ins and approvals.
+   ```
+4. Next time, type "continue" in the same chat.
+
+## What you get
+Two of the 8 jobs it found for a cook in Halifax (employers' names changed):
+> **Grill Cook - Harbour Catering**\
 > Asks for: Must be able to acquire food safety certification
 >
-> **2. Cook, Part-Time, Permanent - Lakeside Retirement Living**\
-> Pay: $19.67 to $22.72 an hour\
-> Asks for: Minimum of 2 years of experience in a high-volume kitchen | A high-school diploma or a GED
->
-> **3. Line cook - Corner Dessert Bar**\
+> **Line cook - Corner Dessert Bar**\
 > Pay: $39,520 a year (listed as $19.00 hourly)\
 > Flag: Mentions: weekends.
 
-There are two ways to use it. **Not sure? Take option 1.** Want help with your resume and applications too? Take option 2.
-
-## Option 1: Just find me jobs
-
-The easiest. It works with no AI, with a free AI chat (ChatGPT, Claude, Gemini), or with [an AI on your own computer](#a-local-ai).
-
-1. **Install Python**, a free program this needs. At [python.org](https://www.python.org/downloads/), click the big yellow button. Then open the
-   downloaded file and click **Install** (on a Mac, **Continue** a few times first). On Windows a black window may open after that: press Enter at each question.
-2. **Download this.** Click the green **Code** button at the top of this page, then **Download ZIP**
-   ([or just click here](https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip)).
-   Then unzip it: right-click the file and choose **Extract All** (on a Mac, double-click it).
-3. **Start it.**
-   - **Windows:** open the new folder (and the one inside it), and double-click **start.bat** (it may just say **start**). If Windows warns you that it
-     doesn't know this file, that's normal: click **More info**, then **Run anyway**.
-   - **Mac:** press Command and Space, type **Terminal** and press Enter. Type `python3` and a space. Then open the new folder, open **scanner**, drag the
-     file **start.py** into the Terminal window, and press Enter. (Linux: the same.)
-
-It asks a few questions in that window: which jobs, where, the least pay you'd take. A few minutes later your jobs open in your browser, with links to click.
-Do step 3 again any time for a small menu: look for new jobs, look every day by itself, or copy a job into any AI chat to ask if you should apply.
-
-## Option 2: Have an AI handle everything
-
-It finds jobs, rebuilds your resume, fills in applications and helps you practice for interviews. Nothing is sent without your OK.
-
-1. Get the app on your computer (the website can't do this) and sign in: [ChatGPT](https://chatgpt.com/download/) or [Claude](https://claude.com/download).
-2. On the left, click **Codex** (in ChatGPT) or **Code** (in Claude). Codex comes with every ChatGPT plan, but the free plan only gives you a little. Code
-   needs a paid Claude plan.
-3. Paste this, just as it is. If it asks for a folder, **Documents** is fine.
-
-```text
-Download https://github.com/CafeOps/job-search-assistant and set it up for me. Read AGENTS.md first.
-Do the computer setup yourself. Ask me only for personal answers, sign-ins and approvals.
-```
-
-Next time, type "continue" in that chat, or in a new one in the same folder.
-
 ## Where it looks
-
-- **LinkedIn**, in most countries, without logging in
-- **Official job boards:** Job Bank (Canada), NHS Jobs and Teaching Vacancies (England)
-- **Companies by name**, like "Cleveland Clinic" or "Home Depot", on their own job pages
-- **Your town:** type "Houston" and pick from employers like Houston ISD and Houston Methodist
+- LinkedIn, in most countries, without logging in
+- Job Bank (Canada), NHS Jobs and Teaching Vacancies (England)
+- Companies you name, like Cleveland Clinic or Home Depot
+- Employers named after your town, like Houston Methodist
 
 ## Good to know
-
-- It's free, and you can pass it on: just send the link to this page ([MIT license](LICENSE)). Option 2 runs on your own ChatGPT or Claude plan.
-- With option 1 it needs no passwords, and your answers and job lists stay on your computer. [What it does and never does](SECURITY.md)
-- It's made for job ads in English.
-- It can only look while your computer is on.
+- Free to use and share ([MIT license](LICENSE))
+- Option 1 needs no passwords and keeps your answers on your computer
+- Made for job ads in English
+- Only looks while your computer is on
 
 ## More, if you want it
 
@@ -84,13 +65,16 @@ Click a line to open it.
 - **Not enough jobs?** Choose *how is my search doing* in the menu. It shows which of your answers hide good jobs, and changes one when you say yes.
 - **Wrong jobs?** After a list, type what you think, like "1 yes, 2 no, too junior". The next lists get better.
 - **Every day by itself:** choose it in the menu. New jobs open on your screen (on Linux it gives you a line to add). After days off it looks back further.
+  On a Mac, first move the folder from Downloads to your home folder, because macOS blocks daily programs in Downloads. Then start it with
+  `cd ~/job-search-assistant-main && python3 scanner/start.py`.
 - **By email instead:** [docs/09-tool-setup.md](docs/09-tool-setup.md). It needs an address that can make an "app password", like Gmail, Yahoo or iCloud.
 - **Ask an AI about a job:** choose *ask any AI about a job* and type its number. The ad, what you said about yourself and four questions (should I
   apply, what do I have and miss, what to find out first, a cover letter) are copied. Paste them in any AI chat. On Linux they land in a file.
 - **More places to look:** it can read the job pages of 80,000 employers. Instead of a name you can also paste a careers link or an RSS feed. And it can read
   LinkedIn's own alert emails, if you want that ([docs/06-daily-scan.md](docs/06-daily-scan.md)).
 - **Ready-made settings** for fourteen kinds of work, from nurse and electrician to finance, IT support, teaching and a first job: [examples/searches](examples/searches).
-- **A new version?** It checks once a week and tells you. Download the ZIP again. Your answers and lists are in their own folder, so they stay.
+- **A new version?** It checks once a week and tells you. Download the ZIP again (on a Mac, put the old folder in the Trash first). Your answers and lists
+  are in their own folder, so they stay.
 
 </details>
 
