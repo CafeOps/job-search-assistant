@@ -26,6 +26,9 @@ docs/09-tool-setup.md
 docs/10-offers.md
 docs/11-replies.md
 docs/architecture.md
+docs/assets/badge-license.svg
+docs/assets/badge-search.svg
+docs/assets/badge-systems.svg
 docs/assets/banner-dark.svg
 docs/assets/banner-light.svg
 docs/assets/jobs-dark.png

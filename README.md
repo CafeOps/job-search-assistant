@@ -1,5 +1,5 @@
 <p><a href="https://github.com/CafeOps/job-search-assistant"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg"><img src="docs/assets/banner-light.svg" width="520" alt="Job Search Assistant. Find jobs and write your resume, for any trade."></picture></a></p>
-<p><a href="https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/CafeOps/job-search-assistant/tests.yml?branch=main&label=tests&style=flat-square&labelColor=24292f" alt="Tests"></a> <a href="docs/architecture.md"><img src="https://img.shields.io/badge/job_search-Python_3.9%2B%2C_no_dependencies-57606a?style=flat-square&labelColor=24292f" alt="The job search needs Python 3.9 or newer and nothing else"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-57606a?style=flat-square&labelColor=24292f" alt="MIT license"></a> <a href="#option-1-just-find-me-jobs"><img src="https://img.shields.io/badge/runs_on-Windows_%7C_macOS_%7C_Linux-57606a?style=flat-square&labelColor=24292f" alt="Runs on Windows, macOS and Linux"></a></p>
+<p><a href="https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml"><img src="https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a> <a href="docs/architecture.md"><img src="docs/assets/badge-search.svg" alt="The job search needs Python 3.9 or newer and nothing else"></a> <a href="LICENSE"><img src="docs/assets/badge-license.svg" alt="MIT license"></a> <a href="#option-1-just-find-me-jobs"><img src="docs/assets/badge-systems.svg" alt="Runs on Windows, macOS and Linux"></a></p>
 
 - **Just want jobs?** [Option 1](#option-1-just-find-me-jobs) finds ones that fit you and opens them in your browser. Free, no AI, no account.
 - **Want help with the rest too?** In [option 2](#option-2-point-an-ai-at-this-for-the-whole-job-hunt) an AI app like ChatGPT or Claude works through it with you: resume, LinkedIn, applications, interviews. You need an account there, and that company sees what you tell it.
@@ -101,9 +101,9 @@ flowchart TD
     s -- "I just want jobs" --> a1
     s -- "I have no resume yet" --> b1
     s -- "My resume is old" --> c1
-    a1["Option 1, no AI:<br>install Python, start it"] --> a2["Answer a few<br>questions"] --> a3["Real jobs open<br>in your browser"] --> a4(["New ones every day,<br>if you like"])
-    b1["Option 2: point<br>the AI at this page"] --> b2["Say what you want:<br>jobs, place, pay"] --> b3["A tick list finds good<br>work you forgot about"] --> b4["Only your facts,<br>on one full page"] --> b5["Compared blind with<br>an example page"] --> b6(["LinkedIn, daily jobs,<br>interview practice"])
-    c1["Option 2: point the AI at<br>this page and your files"] --> c2["Every old claim<br>checked with you"] --> c3["Rewritten: one line,<br>one proof"] --> c4["Compared blind with<br>the closest example"] --> c5["LinkedIn made<br>to match"] --> c6(["Ads checked, applications,<br>recruiters, offers"])
+    a1["Option 1, no AI: install Python, start it"] --> a2["Answer a few questions"] --> a3["Real jobs open in your browser"] --> a4(["New ones every day, if you like"])
+    b1["Option 2: point the AI at this page"] --> b2["Say what you want: jobs, place, pay"] --> b3["A tick list finds good work you forgot about"] --> b4["Only your facts, on one full page"] --> b5["Compared blind with an example page"] --> b6(["LinkedIn, daily jobs, interview practice"])
+    c1["Option 2: point the AI at this page and your files"] --> c2["Every old claim checked with you"] --> c3["Rewritten: one line, one proof"] --> c4["Compared blind with the closest example"] --> c5["LinkedIn made to match"] --> c6(["Ads checked, applications, recruiters, offers"])
 ```
 
 </details>
