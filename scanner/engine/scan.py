@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+from itertools import zip_longest
 
 from linkedin_jobs import says_remote
 
@@ -76,7 +77,7 @@ def find_jobs(ctx, hours_for=None):
 
 
 def reading_order(jobs, s, waited):
-    """The most promising first: the employers that the user named, then a title from their list, then the rest, the newest first.
+    """The most promising first: the employers that the user named take turns with the titles from their list, then the rest, the newest first.
     Sources take turns, and so do new jobs and the ones left from earlier scans, so nothing can use up the whole budget."""
     # LinkedIn's "remote" results are mostly not remote, so those wait until the jobs in the right place are opened.
     unproven = lambda j: bool(j.get("maybe_remote") and not j.get("in_range") and not (s.places and s.places.search(j["location"]))
@@ -92,7 +93,23 @@ def reading_order(jobs, s, waited):
     def place(j):
         wanted = bool(s.lane and s.lane.search(j["title"]))
         return 0 if wanted and j.get("chosen") else 1 if rules.related(j, s) else 2 if wanted else 3
-    return [j for n in range(4) for j in turns([j for j in jobs if place(j) == n])]
+    group = lambda n: turns([j for j in jobs if place(j) == n])
+    named, wanted = group(0) + group(1), group(2)
+    both = [j for pair in zip_longest(named, wanted) for j in pair if j]        # a hospital with 200 openings must not use up all the reading time
+    return both + group(3)
+
+
+def spread(jobs, page):
+    """At most half of a list from one employer, as long as others have something too. For the rest the order stays."""
+    front, held, seen = [], [], {}
+    for j in jobs:
+        name = norm_company(j["company"])
+        if len(front) < page and seen.get(name, 0) < max(1, page // 2):
+            front.append(j)
+            seen[name] = seen.get(name, 0) + 1
+        else:
+            held.append(j)
+    return front + held
 
 
 def one_reason_dominates(counts, total, picks, wanted=0):
@@ -288,7 +305,7 @@ class Scan:
         lopsided = one_reason_dominates(self.counts, len(jobs), len(picks) + len(carried), wanted)
         if lopsided:
             self.report.problem(lopsided, "one filter rejects nearly everything")
-        queue = carried + picks                     # earlier unsent jobs go first
+        queue = spread(carried + picks, s.max_picks)            # earlier unsent jobs go first
         batch, batch_id = queue[:s.max_picks], self.now.strftime("%Y%m%d-%H%M%S")
         near = [j for j in self.rows if j.get("near_miss") and j["reject"]]
         tips = insights.weekly(history, store, s, self.now)

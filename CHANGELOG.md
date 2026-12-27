@@ -22,11 +22,11 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
   80,000 of them. A careers link works too.
 - **Seventeen job systems** and RSS feeds instead of four, among them the ones that hospitals, hotels, cities, counties and school districts use.
 - **Official job services:** Job Bank (Canada), NHS Jobs, Teaching Vacancies (England).
-- **Employers you named go first:** what they have in your kind of work is opened before anything else, a related title with one of your skills is
-  enough there, and the list shows what else is close.
+- **Employers you named get half of the reading time:** a related title with one of your skills is enough there, a hospital that writes "Main
+  Hospital Building" instead of a town is opened anyway, and the list shows what else is close.
 - **LinkedIn by employer** (`linkedin.employers`), and from LinkedIn's own alert emails (`job_alerts`), read only, if you turn it on.
 - LinkedIn gives 60 jobs per request instead of 10. It is read every 5 seconds, with longer waits when it refuses. In our test 47 of 48 pages opened
-  that way. At half that pace it began refusing after about 10.
+  that way.
 - The first scan looks two weeks back, a new employer a month. After that, each source continues from its own last good day.
 
 ### Stops losing good jobs
@@ -44,7 +44,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - Bank, casual, supply and cover work is recognised as temporary. "Contract administrator" is not.
 
 ### Shows why, and learns
-- Employers you named come first, then permanent jobs in your own town.
+- Employers you named come first, then permanent jobs in your own town. No employer gets more than half of a list while others have something too.
 - Each pick shows what the posting **asks for**, how old it is and how many people applied.
 - The digest shows what just missed and which setting kept it out.
 - *How is my search doing* in the start menu says it in the words of your own answers, and a "yes" loosens one that is too tight.

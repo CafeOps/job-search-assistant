@@ -317,7 +317,22 @@ class Digest(Case):
                 linkedin_job(4, "Office Assistant", chosen=True), linkedin_job(5, "Program Coordinator")]
         for j in jobs:
             j["age_hours"] = 1
-        self.assertEqual([j["id"][-1] for j in scan_module.reading_order(jobs, s, set())], ["4", "3", "2", "1", "5"])
+        self.assertEqual([j["id"][-1] for j in scan_module.reading_order(jobs, s, set())], ["4", "2", "3", "1", "5"])       # in turns with the other wanted titles
+
+    def test_one_big_employer_does_not_fill_the_list(self):
+        big = [fresh(n, company="City Hospital", chosen=True) for n in range(1, 7)]
+        body, _, _ = self.scan([*big, fresh(8, company="Clinic"), fresh(9, company="Care Home")], max_picks=4)
+        first = body[:body.index("ALSO A MATCH")]
+        self.assertEqual((first.count("- City Hospital"), first.count("- Clinic"), first.count("- Care Home")), (2, 1, 1))
+        self.assertEqual(self.scan(big, now=LATER, max_picks=4)[0].count("Link: "), 4)       # nobody else has something: then all of it
+
+    def test_a_named_employer_that_writes_buildings_instead_of_towns(self):
+        mine = {"linkedin": {"enabled": False, "employers": ["HM Hospital"]}, "max_picks": 10}
+        at = lambda n, company, place: fresh(n, company=company, location=place)
+        body, _, _ = self.scan([at(1, "HM Hospital", "HM West - Main Hospital Building"), at(2, "HM Hospital", "Denver"), at(3, "HM Hospital", "Baytown, TX"),
+                                at(4, "Other Co", "West Campus")], **mine)
+        self.assertEqual([n for n in "1234" if f". Line Cook Team {n} " in body], ["1"])
+        self.assertIn("the ad names a building (HM West - Main Hospital Building) and not the town", body)
 
     def test_a_town_where_linkedin_found_work_is_near_for_other_sites_too(self):
         mine = {"linkedin": {"enabled": False, "searches": [{"location": "Chicago, Illinois, United States", "distance": 25}]}, "max_picks": 10}

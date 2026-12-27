@@ -148,10 +148,21 @@ def location_text(j):
     return " | ".join([j.get("location", "")] + list(j.get("extra_loc") or []))
 
 
+_BUILDING = re.compile(r"\s-\s|\b(?:cent(?:er|re)|tower|building|bldg|campus|hospital|clinic|office|headquarters|hq|plant|store|branch|school|floor|hall|site|"
+                       r"warehouse|facility|depot|terminal|pavill?ion|main|institute|group)\b", re.I)
+
+
+def names_a_building(j):
+    """A big employer often writes the building and not the town: "HM West - Main Hospital Building". The user named this employer, so it
+    is probably near."""
+    loc = j.get("location") or ""
+    return bool(j.get("chosen") and "," not in loc and _BUILDING.search(loc))
+
+
 def place_unknown(j):
-    """True when the listing names no place yet ('', '2 Locations'). The full posting has to settle it."""
+    """True when the listing names no place yet ('', '2 Locations', a building). The full posting has to settle it."""
     loc = (j.get("location") or "").strip()
-    return not loc or bool(re.search(r"\d+\s+locations?", loc, re.I))
+    return not loc or bool(re.search(r"\d+\s+locations?", loc, re.I)) or names_a_building(j)
 
 
 def eligible(j, s):
@@ -176,7 +187,7 @@ def eligible(j, s):
         return True, "found in a search for remote work, check that it is"
     if not remote:
         if place_unknown(j) and not j.get("extra_loc"):
-            return True, "location unknown, check the posting"
+            return True, f"the ad names a building ({j['location']}) and not the town, so check where it is" if names_a_building(j) else "location unknown, check the posting"
         return False, None
     want = s.remote_country
     if not want:

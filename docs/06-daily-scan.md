@@ -70,7 +70,7 @@ nothing through.
 2. `<python> scanner/jobscan.py --dry`: the full scan, 5 to 15 minutes. Run it in the background, tell the user, and watch the progress lines. The first
    scan looks two weeks back (`first_scan_days`), a new employer a month. After that it is two days. What it can't open today, the next scans open.
 
-A dry run writes `<data>/scan/out/preview-<date>.txt`, and keeps the postings it opened so that `--try` works at once. Employers the user named come first in the list, then permanent jobs in their town. Read it with the user:
+A dry run writes `<data>/scan/out/preview-<date>.txt`, and keeps the postings it opened so that `--try` works at once. Employers the user named come first, then permanent jobs in their town. One employer gets at most half of a list while others have something too. Read it with the user:
 
 - **SCAN PROBLEMS** first. "No matches" means nothing until these are gone.
 - **Asks for** on each pick is the posting's own wording. When most picks ask for things the user doesn't have, change `keywords` and `wanted_titles`.
