@@ -1,16 +1,22 @@
 name: tests on macOS
-# On its own, because GitHub sometimes has no free Mac and cancels the job. That is no failed test.
+# On its own, because GitHub often has no free Mac and then cancels the job. That is no failed test.
+# So only code starts it, a newer push takes the place of an older one, and one Python is enough: Windows and Linux test 3.9 too.
 on:
   push:
+    paths: ["scanner/**", "tools/**", "templates/**", "examples/**", ".github/workflows/tests-mac.yml"]
   pull_request:
+    paths: ["scanner/**", "tools/**", "templates/**", "examples/**", ".github/workflows/tests-mac.yml"]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   python:
     strategy:
-      fail-fast: false
       matrix:
-        python: ["3.9", "3.x"]
+        python: ["3.x"]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

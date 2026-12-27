@@ -57,7 +57,7 @@ The AI asks you questions and does the work with you. It applies and writes to n
 
 ## Good to know
 - Free to use, change and share ([MIT license](LICENSE)). No telemetry. [What it reads, keeps and never does](SECURITY.md)
-- More than 350 automatic tests run on Windows, macOS and Linux with every change ([results](https://github.com/CafeOps/job-search-assistant/actions), [how it is built](docs/architecture.md))
+- More than 350 automatic tests run on Windows, macOS and Linux with every code change ([results](https://github.com/CafeOps/job-search-assistant/actions), [how it is built](docs/architecture.md))
 - Option 1 needs no passwords and keeps your answers on your computer
 - Limits: job ads in English, and only while your computer is on. What it could not read is listed, not hidden
 
