@@ -12,6 +12,7 @@ Set it once with:  python tools/setup_check.py --data-dir <path>
 """
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -85,6 +86,13 @@ def in_cloud_sync(path):
     except OSError:
         text = str(path).lower()
     return any(m in text for m in CLOUD_MARKERS)
+
+
+def libre_office():
+    """LibreOffice's program, or None. Its installers for Windows and Mac don't put it where a command is looked for."""
+    usual = [Path(os.environ[x]) / "LibreOffice" / "program" / "soffice.exe" for x in ("ProgramFiles", "ProgramFiles(x86)") if os.environ.get(x)]
+    usual.append(Path("/Applications/LibreOffice.app/Contents/MacOS/soffice"))
+    return shutil.which("soffice") or shutil.which("libreoffice") or next((str(p) for p in usual if p.exists()), None)
 
 
 def inside(child, parent):

@@ -1,11 +1,16 @@
 # 09. What your tool can do, and the fallbacks
 
-Tested with two families, both on a paid plan:
+Tested with three families, each on a paid plan:
 - **ChatGPT:** Codex (app or terminal), or the ChatGPT desktop app.
 - **Claude:** Claude Code (the Code tab in the desktop app, or a terminal), or the Claude desktop app.
+- **Google Antigravity:** the app, or `agy` in a terminal.
 
-Any other assistant that can read files and run commands on the user's computer should manage the same workflow (`GEMINI.md`
-points to AGENTS.md for Gemini CLI). It is not tested, so go one step at a time. Decide from abilities, not the app's name.
+In Antigravity, open the kit and the job-hunt folder together in a workspace of their own. Look at page images with `read_file`, and start the blind critic
+with `invoke_subagent`. Ask the user to approve running outside its Terminal Sandbox for live job scans, the PDF from Word and the daily schedule.
+
+Any other assistant that can read files and run commands on the user's computer should manage the same workflow, like Cursor, or Gemini CLI (it finds
+AGENTS.md through `GEMINI.md`, and needs a paid API key or a company license since June 2026). These are not tested, so go one step at a time. Decide from
+abilities, not the app's name.
 
 ## Abilities and fallbacks
 
@@ -76,7 +81,7 @@ Ask whether they want to pause (keep everything for next time) or remove it all.
 
 ## Acceptance checklist (run in both families before sharing a new version)
 
-- [ ] **Startup:** a fresh session reads AGENTS.md (Codex directly, Claude through CLAUDE.md, ChatGPT desktop
+- [ ] **Startup:** a fresh session reads AGENTS.md (Codex and Antigravity directly, Claude through CLAUDE.md, ChatGPT desktop
       from the attached file) and starts at stage 0.
 - [ ] **Recovery:** stop mid-intake, start a new session, say "continue". It resumes from PROGRESS.md without
       re-asking.

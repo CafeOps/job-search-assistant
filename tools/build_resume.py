@@ -14,7 +14,7 @@ Usage:
 What it does:
   1. Builds First_Last_Resume.docx: one column, Calibri, real Title, Heading and bullet styles, contact details
      in the page body, no tables, text boxes, images, headers or footers. That is what ATS software reads best.
-  2. Makes the PDF (Word on Windows, LibreOffice on Mac/Linux) in the likeliest of six layouts and keeps the
+  2. Makes the PDF (Word on Windows, else LibreOffice) in the likeliest of six layouts and keeps the
      one that fills the page best without going past the allowed page count.
   3. Puts the result in <data>/resume/draft/ and runs the QUALITY GATE on it. <data>/resume/live/ is what the user approved, so it only
      changes with --publish. Then the previous files go to <data>/resume/history/NN_YYYY-MM-DD/. Nothing is deleted.
@@ -302,6 +302,9 @@ def build_docx(doc, path, tier="normal", created=None, paper="letter"):
         tmp.replace(path)
 
 
+BLOCKED = " Word is on this computer? Then a sandbox may be blocking it: ask the user, and run the same command outside the sandbox." if sys.platform == "win32" else ""
+
+
 def make_pdf(docx_path, pdf_path):
     """Returns dict(ok, pages, wraps, how). wraps lists paragraphs that run onto a second line (Word only)."""
     if sys.platform == "win32":
@@ -324,9 +327,7 @@ def make_pdf(docx_path, pdf_path):
                             wraps=[w.strip() for w in re.findall(r"WRAP=(.*)", out)])
         except Exception:
             pass
-    soffice = shutil.which("soffice") or shutil.which("libreoffice")
-    mac = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")
-    soffice = soffice or (str(mac) if mac.exists() else None)
+    soffice = paths.libre_office()
     if soffice:
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(docx_path)],
@@ -816,7 +817,7 @@ def letter(src, paper=None):
     res, words = make_pdf(out, out.with_suffix(".pdf")), len(" ".join(parts).split())
     print(f"Word file: {out}")
     if not res["ok"]:
-        return print("No Word or LibreOffice found, so no PDF. The user opens the Word file and saves it as a PDF.")
+        return print(f"No Word or LibreOffice answered, so no PDF.{BLOCKED} Otherwise the user opens the Word file and saves it as a PDF.")
     pages = res["pages"] or pdf_text(out.with_suffix(".pdf"))[1]
     imgs = render_pages(out.with_suffix(".pdf"), src.parent / "preview")
     low = "\n".join(parts).lower()
@@ -924,7 +925,7 @@ def main():
                 if any(r[1] == "FAIL" for r in rows):
                     print(THIN if any(r[0] in ("Page fill", "Short bullets") for r in rows) else "Fix these in resume.md and build again.")
                     sys.exit(1)
-                print(f"Draft: {made}\nNo Word or LibreOffice found, so no PDF, and the page was only worked out. Open the .docx in Word, Google Docs or Pages, save "
+                print(f"Draft: {made}\nNo Word or LibreOffice answered, so no PDF, and the page was only worked out.{BLOCKED} Otherwise open the .docx in Word, Google Docs or Pages, save "
                       "it as a PDF with the same name next to it, and go on with steps 4 and 5 in docs/03. --publish checks that PDF.")
                 return
             text, n = pdf_text(tpdf)
@@ -980,7 +981,7 @@ def main():
         print("What it looks like so far, not for the user yet: " + (str(imgs[0]) if imgs else str(out_pdf)))
         sys.exit(1)
     if imgs:
-        print("1. OPEN AND LOOK AT every page image (Claude Code: read the PNG. Codex: view the image):")
+        print("1. OPEN AND LOOK AT every page image (Claude Code: read the PNG. Codex: view the image. Antigravity: read_file):")
         print("\n".join(f"  {p}" for p in imgs))
     else:
         print("No page image could be made. Ask the user's OK for '<python> -m pip install pypdfium2 pillow' and build "

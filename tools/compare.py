@@ -133,7 +133,7 @@ def compare(name, letter=None):
     before = load(note)
     note.write_text(json.dumps({"mine": mine, "with": name, "file": pdf.stem, "letter": str(letter or ""), "lines": wording(source),
                                 "round": before.get("round", 0) + 1 if before.get("letter", "") == str(letter or "") else 1}), encoding="utf-8")
-    print("Give this brief, word for word, to ONE critic with a fresh context (Claude Code: a new subagent) on the strongest model you can use, at high effort. Never a fast or mini model:\n"
+    print("Give this brief, word for word, to ONE critic with a fresh context (Claude Code: a new subagent. Antigravity: invoke_subagent. Codex: a new session) on the strongest model you can use, at high effort. Never a fast or mini model:\n"
           "it misses weak writing. Nothing else goes with it: not whose pages these are, not what you think. Never score it yourself: you wrote one of them.\n"
           "You can't start one, or the user wants a second opinion from outside? They drop one.png, two.png and the brief into another AI chat, also a free one (Gemini, ChatGPT), and\n"
           "bring back the answer with its first line. Names are covered, employers are not.\n\n"

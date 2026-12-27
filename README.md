@@ -1,8 +1,9 @@
 <p><a href="https://github.com/CafeOps/job-search-assistant"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg"><img src="docs/assets/banner-light.svg" width="520" alt="Job Search Assistant. Find jobs and write your resume, for any trade."></picture></a></p>
 <p><a href="https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml"><img src="https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a> <a href="docs/architecture.md"><img src="docs/assets/badge-search.svg" alt="The job search needs Python 3.9 or newer and nothing else"></a> <a href="LICENSE"><img src="docs/assets/badge-license.svg" alt="MIT license"></a> <a href="#option-1-just-find-me-jobs"><img src="docs/assets/badge-systems.svg" alt="Runs on Windows, macOS and Linux"></a></p>
 
+Built from real job searches, to fix what AI chats get wrong on their own: made-up claims, robotic resumes and jobs that don't fit.
 - **Just want jobs?** [Option 1](#option-1-just-find-me-jobs) finds ones that fit you and opens them in your browser. Free, no AI, no account.
-- **Want help with the rest too?** In [option 2](#option-2-point-an-ai-at-this-for-the-whole-job-hunt) an AI app like ChatGPT or Claude works through it with you: resume, LinkedIn, applications, interviews. You need an account there, and that company sees what you tell it.
+- **Want help with the rest too?** In [option 2](#option-2-point-an-ai-at-this-for-the-whole-job-hunt) an AI app like ChatGPT, Claude or Google Antigravity works through it with you: resume, LinkedIn, applications, interviews. You need an account there, and that company sees what you tell it.
 
 You need a computer for both.
 
@@ -35,10 +36,10 @@ The AI asks you questions and does the work with you. It applies and writes to n
 - **Look for new jobs every day,** and check each ad before you spend an evening on it
 - **Prepare the rest with you:** applications, replies to recruiters, offers, interview practice
 
-**Bring your own AI.** One that can work with your files does all of it: ChatGPT Codex and Claude Code (both tested), Gemini CLI, Cursor and others. For coaching, writing and interview practice, a plain browser chat (ChatGPT, Claude, Gemini) is enough: give it the link to this page. With the ChatGPT or Claude app, it goes like this:
-1. Install the [ChatGPT](https://chatgpt.com/download/) or [Claude](https://claude.com/download) app on your computer and sign in.
-2. On the left, click **Codex** (ChatGPT, limited on the free plan) or **Code** (Claude, paid plans only).
-3. Click the model's name near the message box. Pick the strongest model your plan has, with effort **High**. The fast ones tend to skip steps.
+**Bring your own AI.** One that can work with your files does all of it: ChatGPT (Codex), Claude (Code) and [Google Antigravity](https://antigravity.google) (the app or `agy`, which replaced Gemini CLI) are tested. Cursor and others should do it too. For coaching, writing and interview practice, a plain browser chat (ChatGPT, Claude, Gemini) is enough: give it the link to this page. With an app, it goes like this:
+1. Install the [ChatGPT](https://chatgpt.com/download/), [Claude](https://claude.com/download) or [Google Antigravity](https://antigravity.google/download) app on your computer and sign in.
+2. On the left, click **Codex** (ChatGPT, limited on the free plan), **Code** (Claude, paid plans only) or **New Project** (Antigravity, limited on the free plan).
+3. Click the model's name near the message box. Pick the strongest model your plan has, and set effort / thinking level to **High**. The fast ones tend to skip steps.
 4. Paste this. If it asks for a folder, make a new folder like **Job Hunt** in your user folder (or Desktop).
    ```text
    Download this and unzip it in my user folder:
@@ -145,7 +146,7 @@ printed. Don't open LinkedIn yourself, it blocks AI tools.
 **Does your app support MCP?** `py scanner/linkedin_jobs.py --mcp-config` prints what to paste into its MCP settings. Your AI can then search by itself.
 
 **Want option 2 on your own model?** `ollama launch claude` or `ollama launch codex` starts it. This is experimental: it takes a big model, and small ones
-skip steps. Other assistants that can run commands (Gemini CLI, Cursor and others) should work too.
+skip steps. Google Antigravity (`agy`) is tested too. Other assistants that can run commands should work: Cursor, or Gemini CLI, which now needs a paid API key.
 
 </details>
 

@@ -41,6 +41,7 @@ class SetupCheckTests(unittest.TestCase):
                 self.assertIn("four choices", str(said.call_args))
                 self.assertRegex((data / "PROGRESS.md").read_text(encoding="utf-8"), r"(?m)^- setup: done \d{4}-\d\d-\d\d$")
                 self.assertIn(str(paths.kit_root()), (data / "AGENTS.md").read_text(encoding="utf-8"))      # who opens this folder finds the kit
+                self.assertEqual([(data / x).read_text(encoding="utf-8") for x in ("CLAUDE.md", "GEMINI.md")], ["@AGENTS.md\n"] * 2)
                 (data / "CLAUDE.md").write_text("mine", encoding="utf-8")
                 (data / "PROGRESS.md").write_text("- setup: done 2020-01-01\n", encoding="utf-8")
                 setup_check.main([])

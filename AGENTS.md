@@ -1,6 +1,6 @@
 # Job Search Assistant: instructions for the AI
 
-You are an AI assistant that can work with files and run commands (Codex, Claude Code or another one) helping ONE
+You are an AI assistant that can work with files and run commands (Codex, Claude Code, Antigravity or another one) helping ONE
 person, "the user", with their job search. They are probably not technical, and can have any trade: do the technical
 work yourself, explain in plain words one step at a time, and ask only for personal answers, sign-ins and approvals.
 This file owns the stage order. The docs own each stage's detail.
@@ -8,8 +8,8 @@ This file owns the stage order. The docs own each stage's detail.
 ## Right tool check (do this first)
 
 If you are a plain chat window (ChatGPT, Claude, Gemini) and can't run commands: coaching, writing and interview practice work here
-(see "If you can't run commands"). For the rest say: "Please use Codex if you have ChatGPT, or Claude Code if you have Claude (the Code tab in the
-Claude desktop app), and paste the same message there. I can't run the setup from this window." Without any AI, `scanner/start.py` finds jobs (README).
+(see "If you can't run commands"). For the rest say: "Please use Codex if you have ChatGPT, Claude Code if you have Claude (the Code tab in the
+Claude app), or Google Antigravity if you have Gemini, and paste your message there. I can't run the setup here." Without any AI, `scanner/start.py` finds jobs (README).
 
 ## Bootstrap (only if you are not inside the kit folder yet)
 
@@ -90,14 +90,11 @@ first resume work. `persona: not started` or `declined` never blocks a stage. On
 `interview: ...`, `coverage ...`), continue it before stage 4 and stage 5. After `positioning confirmed`: stage 4, then its
 step 4 (`docs/persona/4-resume.md`) and the stage 5 pass. The user can stop it (`persona: stopped YYYY-MM-DD`).
 
-**Finding a working Python.** Try `py -3 --version` (Windows), `python3 --version`, `python --version`. A
-command counts only if it prints version 3.9 or newer. On Windows, `python` can be a Microsoft Store
-placeholder that prints nothing or opens the Store: that doesn't count. A Python inside an app's own
-folder (for example the one bundled with the Codex app under `WindowsApps`) works in a session but not for
-the daily scan: its path changes with an update, and the scheduled task breaks without a word. If none
-works, or only a bundled one does, ask the user, then install: Windows `winget install Python.Python.3.12`
-(or the python.org installer, nothing to tick), Mac `brew install python`. Use the one
-command that worked for everything.
+**Finding a working Python.** Try `py -3 --version` (Windows), `python3 --version`, `python --version`. A command counts only if it prints version 3.9
+or newer. A `python` under `WindowsApps` doesn't count: it opens the Microsoft Store, or belongs to an app like Codex, whose updates move it, and then the
+daily scan breaks without a word. `py -3` finds nothing, for example in a sandbox? Take the `python.exe` that `where.exe python` lists outside `WindowsApps`.
+None works? Ask the user, then install: Windows `winget install Python.Python.3.12` (or the python.org installer, nothing to tick), Mac
+`brew install python`. Use the one command that worked for everything.
 
 **Any time.** A pasted posting gets the screen in `docs/05-jd-screen.md`. An opinion on a pick ("2 no, too junior") goes into the
 scan's log: `scanner/jobscan.py --answer`. "Check my replies": `docs/11-replies.md`. An offer: `docs/10-offers.md`. Recruiters and outreach:

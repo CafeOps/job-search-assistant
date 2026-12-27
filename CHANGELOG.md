@@ -26,6 +26,8 @@ Tried out from start to finish by simulated job seekers in many trades, on Windo
 - One command sets everything up, in the folder you opened. "Continue" works from there. With "All of it", jobs come first.
 - The start of the day puts interviews, offers and deadlines first.
 - Text in an ad that is aimed at an AI is shown to you, and not followed.
+- Google Antigravity is tested from start to finish, next to ChatGPT (Codex) and Claude (Code).
+- No Word on Windows? LibreOffice makes the PDF, also when it is only in its usual folder.
 
 ## 2.0.0 (December 2026)
 

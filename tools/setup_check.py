@@ -1,8 +1,8 @@
 """Setup check. The AI runs this first, before the harvest or the interview.
 
 It checks what this computer can do and writes the answer to SETUP.md in the user's data folder, so later
-steps don't fail halfway. It creates the data folder, notes "setup: done" in PROGRESS.md, and leaves a short AGENTS.md
-and CLAUDE.md there, so an assistant that opens that folder finds the kit. It changes nothing else.
+steps don't fail halfway. It creates the data folder, notes "setup: done" in PROGRESS.md, and leaves a short AGENTS.md,
+CLAUDE.md and GEMINI.md there, so an assistant that opens that folder finds the kit. It changes nothing else.
 
 Usage:
   python tools/setup_check.py                      # check, and show which data folder is in use
@@ -201,7 +201,7 @@ def check(data, write=True):
         f"Needed only to build a resume. Everything for it in one go: {resume_tools}")
     row("Password store package (keyring)", has_module("keyring"), "importable" if has_module("keyring") else "not installed",
         f"Needed only for the daily email (ask the user first): `\"{sys.executable}\" tools/email_setup.py --install-deps`")
-    pdf_maker = tool("soffice") or tool("libreoffice") or word_installed(os_name)
+    pdf_maker = paths.libre_office() or word_installed(os_name)
     row("PDF maker (Word or LibreOffice)", bool(pdf_maker), pdf_maker or "not found",
         "Needed only for the resume. Without it you get the Word file, and the user saves the PDF from Word online or Google Docs.")
     row("Page images (pypdfium2 or pdftoppm)", has_module("pypdfium2") or bool(tool("pdftoppm")),
@@ -238,7 +238,7 @@ def note(data, os_name):
             progress.write_text(new, encoding="utf-8")
     pointer = (f"# {POINTER}\n\nThe kit is in `{ROOT}`. Read `AGENTS.md` there first and work by it, from \"Every session\" on.\n"
                "The files here belong to the user. `PROGRESS.md` says where things stand.\n")
-    for name, text in (("AGENTS.md", pointer), ("CLAUDE.md", "@AGENTS.md\n")):
+    for name, text in (("AGENTS.md", pointer), ("CLAUDE.md", "@AGENTS.md\n"), ("GEMINI.md", "@AGENTS.md\n")):
         file = data / name
         if not file.exists() or (name == "AGENTS.md" and POINTER in file.read_text(encoding="utf-8", errors="replace")):       # the kit may have moved
             file.write_text(text, encoding="utf-8")

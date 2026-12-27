@@ -140,10 +140,10 @@ new lines to paste, and check the page with `tools/check_render.ps1` or `.sh`.
 3. **Build:** `<python> tools/build_resume.py <data>/resume/resume.md`. It puts the result in `draft/`, runs the
    QUALITY GATE and renders the page images. The live resume stays as it was. **Loop until nothing FAILs.** "Page fill" under 85% or
    "Short bullets" mean that facts are missing, not words: look for confirmed ones in PROFILE, STORIES and SKILLS, ask the user, build again. WEAK is a line a recruiter stumbles over. LOOK lines are for you to judge. Paper is US Letter unless RESUME-RULES.md says `Paper: A4`.
-4. **Look at it.** Open every `preview/page-N.png` (Claude Code: read the PNG file. Codex: view the image) and go through the visual
+4. **Look at it.** Open every `preview/page-N.png` (Claude Code: read the PNG file. Codex: view the image. Antigravity: `read_file`) and go through the visual
    checklist below. Fix and rebuild until every item passes. A script can't see a page.
 5. **Compare it with the example, blind:** `<python> tools/compare.py --with <first-job, hands-on, office or new-field>`. It covers the names and
-   prints a brief for ONE fresh critic, on the strongest model you can use at high effort, never a fast or mini one. The critic scores both pages
+   prints a brief for ONE fresh critic (Claude Code: a new subagent. Antigravity: `invoke_subagent`. Codex: a new session), on the strongest model you can use at high effort, never a fast or mini one. The critic scores both pages
    without knowing whose they are. Give the scores back with `--scores`. Behind on craft, order or look: that is your own work, the user hears nothing
    about it. Behind on facts: the critic's questions go to the user, word for word. Rewrite, build, compare again. It is about how well the page
    tells what this person did, not how much that is, so a first job can hold up next to a long career. Only the user can end it with a gap left.

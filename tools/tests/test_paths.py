@@ -27,6 +27,16 @@ class PathsTests(unittest.TestCase):
         self._patch.stop()
         self._tmp.cleanup()
 
+    def test_libre_office_in_its_usual_folder(self):          # its installer for Windows doesn't put it on the PATH
+        program = self.tmp / "LibreOffice" / "program" / "soffice.exe"
+        with mock.patch.object(paths.shutil, "which", lambda name: None), mock.patch.dict(os.environ, {"ProgramFiles": str(self.tmp), "ProgramFiles(x86)": ""}):
+            self.assertNotEqual(paths.libre_office(), str(program))
+            program.parent.mkdir(parents=True)
+            program.write_bytes(b"")
+            self.assertEqual(paths.libre_office(), str(program))
+        with mock.patch.object(paths.shutil, "which", lambda name: "/usr/bin/soffice"):
+            self.assertEqual(paths.libre_office(), "/usr/bin/soffice")
+
     def test_legacy_fallback(self):
         self.assertEqual(paths.data_dir(), paths.kit_root() / "profile")
         self.assertFalse(paths.is_chosen())
