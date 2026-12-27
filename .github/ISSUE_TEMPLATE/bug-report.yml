@@ -1,0 +1,38 @@
+name: Something broke
+description: No jobs, an error, a job site that changed, or an AI that did something odd
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Don't paste your name, email address, resume, settings file or job list here."
+  - type: dropdown
+    id: part
+    attributes:
+      label: What were you doing?
+      options:
+        - "Option 1: the job list"
+        - "Option 2: with an AI"
+        - "Only the LinkedIn search"
+        - "Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: computer
+    attributes:
+      label: Your computer
+      options:
+        - Windows
+        - Mac
+        - Linux
+  - type: textarea
+    id: report
+    attributes:
+      label: Bug report, or the error you see
+      description: "For the job list: in the folder you unzipped, run `py scanner/jobscan.py --bug-report` (Mac and Linux: `python3` instead of `py`) and paste what it prints. It holds nothing personal, but read it first. Can't run it? Leave this empty."
+      render: text

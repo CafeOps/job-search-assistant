@@ -1,17 +1,29 @@
-# Job Search Assistant
+<p><a href="https://github.com/CafeOps/job-search-assistant"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg"><img src="docs/assets/banner-light.svg" width="520" alt="Job Search Assistant. Find jobs and write your resume, for any trade."></picture></a></p>
+<p><a href="https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/CafeOps/job-search-assistant/tests.yml?branch=main&label=tests&style=flat-square&labelColor=24292f" alt="Tests"></a>
+<a href="docs/architecture.md"><img src="https://img.shields.io/badge/python-3.9%2B%2C_no_dependencies-57606a?style=flat-square&labelColor=24292f" alt="Python 3.9 or newer, no dependencies"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-57606a?style=flat-square&labelColor=24292f" alt="MIT license"></a>
+<a href="#option-1-just-find-me-jobs"><img src="https://img.shields.io/badge/runs_on-Windows_%7C_macOS_%7C_Linux-57606a?style=flat-square&labelColor=24292f" alt="Runs on Windows, macOS and Linux"></a></p>
 
-**A free one-stop job-search system, for any trade.**
-- **Just want jobs?** Get real ones that fit you, opened in your browser. No AI needed. Take option 1.
-- **Want the whole thing?** Point the ChatGPT or Claude app at this page, and it takes you through your job search step by step. Take option 2.
+- **Just want jobs?** [Option 1](#option-1-just-find-me-jobs) finds ones that fit you and opens them in your browser. Free, no AI, no account.
+- **Want help with the whole search?** In [option 2](#option-2-point-an-ai-at-this-for-the-whole-job-hunt) the ChatGPT or Claude app works through it with you: resume, LinkedIn, applications, interviews. You need an account there, and that company sees what you tell it.
+
+Both need a computer, a phone is not enough.
+
+**Example:** the job list and the resume of a made-up office administrator, made with this kit ([whole page](examples/john-smith/preview/page-1.png)). More pages: [first job](examples/benchmarks/first-job/preview/page-1.png), [factory engineer](examples/benchmarks/hands-on/preview/page-1.png), [new field](examples/benchmarks/new-field/preview/page-1.png).
+
+<p>
+<a href="examples/john-smith/sample-digest.txt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/jobs-dark.png"><img src="docs/assets/jobs-light.png" width="400" alt="The job list in a browser: titles to click, with place, pay and what matches"></picture></a>
+<a href="examples/john-smith/preview/page-1.png"><img src="docs/assets/resume.png" width="400" alt="The upper half of a finished one-page resume"></a>
+</p>
 
 ## Option 1: Just find me jobs
-The easiest. Works with no AI, with a free AI chat (ChatGPT, Claude, Gemini), or with a local AI (see below).
+Works without an AI. A free AI chat or a local AI can give you a second opinion on each job.
 
-1. **Install Python** (free). At [python.org](https://www.python.org/downloads/), click the yellow button, open the file, click **Install**. If a black window asks questions, press Enter.
-2. **[Click here to download the ZIP](https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip)**, then unzip it (Windows: right-click, **Extract All**).
+1. **Install Python** (free). At [python.org](https://www.python.org/downloads/), click the yellow button, open the file, click **Install**. A black window may then ask about Python's own settings: Enter takes the suggested answer.
+2. **[Download the ZIP](https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip)**, then unzip it (Windows: right-click, **Extract All**).
 3. **Start it.**
-   - **Windows:** Open the unzipped folder and double-click **start** (or **start.bat**). If Windows pops up a warning, click **More info**, then **Run anyway**.
-   - **Mac:** Open **Terminal** (Command + Space, type Terminal, Enter), paste this and press Enter. If your Mac asks for access, say yes. Folder not in Downloads? Move it there.
+   - **Windows:** Open the unzipped folder and double-click **start** (or **start.bat**). Windows warns about files it doesn't know. If the warning names start.bat, click **More info**, then **Run anyway**.
+   - **Mac or Linux:** Open **Terminal** (Mac: Command + Space, type Terminal, Enter), paste this and press Enter. A Mac may ask if Terminal can open Downloads: that is where the kit is. Folder somewhere else? Move it there first.
      ```
      cd ~/Downloads/job-search-assistant-main && python3 scanner/start.py
      ```
@@ -19,45 +31,37 @@ The easiest. Works with no AI, with a free AI chat (ChatGPT, Claude, Gemini), or
 Answer a few questions. A few minutes later your jobs open in your browser, with links to click. Start it again any time: new jobs, a daily search, or copy a job into any AI chat.
 
 ## Option 2: Point an AI at this for the whole job hunt
-The AI asks you questions, does the work with you, and sends nothing without your OK. Plan an hour or two for a full resume and profile, like with a career coach: it asks tough questions, you bring the real facts.
+The AI asks you questions and does the work with you. It applies and writes to nobody without your OK. Plan an hour or two for a full resume and profile, like with a career coach: it asks tough questions, you bring the facts.
 - **Work out what you want:** jobs, city, remote or hybrid, travel, lowest pay, deal-breakers
-- **Collect your real success stories** from past jobs, never made up
-- **Build a clean, honest resume** for the work you want, and cover letters fitted to each job, both checked against proven examples
-- **Tighten your LinkedIn** and other public pages, so they match your resume
-- **Look for real jobs every day,** and check each ad before you waste an evening on it
-- **Handle the rest:** applications, recruiters, offers, interview practice
+- **Collect what you did** in past jobs. It asks for the facts and makes nothing up
+- **Write a one-page resume** for the work you want, and a letter for each job, both compared with [example pages](examples/benchmarks)
+- **Bring your LinkedIn** and other public pages in line with it
+- **Look for new jobs every day,** and check each ad before you spend an evening on it
+- **Prepare the rest with you:** applications, replies to recruiters, offers, interview practice
 
 1. Install the [ChatGPT](https://chatgpt.com/download/) or [Claude](https://claude.com/download) app on your computer and sign in.
 2. On the left, click **Codex** (ChatGPT, limited on the free plan) or **Code** (Claude, paid plans only).
-3. Click the model's name near the message box. Pick the strongest model your plan has and set the effort to **High**: fast ones cut corners and miss weak writing.
+3. Click the model's name near the message box. Pick the strongest model your plan has, with effort **High**. The fast ones tend to skip steps.
 4. Paste this. If it asks for a folder, make a new folder like **Job Hunt** in your user folder (or Desktop).
    ```text
-   Download https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip and unzip it in my user folder.
-   Read AGENTS.md in it, then set it up for me. Ask me only for personal answers, sign-ins and approvals.
+   Download this and unzip it in my user folder:
+   https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip
+   Read AGENTS.md in it, then set it up for me.
+   Ask me only for personal answers and approvals.
    ```
-5. Claude asks "Allow?" a lot. For fewer clicks, change **Manual** under the message box to **Accept edits**.
+5. Claude often asks "Allow?". **Accept edits** instead of **Manual** (under the message box) lets it change files in this folder without asking. It still asks before other steps.
 6. Next time, open the same folder and type "continue".
 
-## What the job list looks like
-Two of the 8 jobs it found for a cook in Halifax (employers' names changed):
-> **Grill Cook - Harbour Catering**\
-> Asks for: Must be able to acquire food safety certification
->
-> **Line cook - Corner Dessert Bar**\
-> Pay: $39,520 a year (listed as $19.00 hourly)\
-> Flag: Mentions: weekends.
-
 ## Where it looks for jobs
-- LinkedIn, in most countries, without logging in
+- LinkedIn's public pages, in most countries, without logging in
 - Job Bank (Canada), NHS Jobs and Teaching Vacancies (England)
-- Companies you name, like Cleveland Clinic or Home Depot
-- Employers named after your town, like Houston Methodist
+- The job pages of employers you name, like Cleveland Clinic or Home Depot
 
 ## Good to know
-- Free to use and share ([MIT license](LICENSE))
+- Free to use, change and share ([MIT license](LICENSE)). No telemetry. [What it reads, keeps and never does](SECURITY.md)
+- More than 350 automatic tests run on Windows, macOS and Linux with every change ([results](https://github.com/CafeOps/job-search-assistant/actions/workflows/tests.yml), [how it is built](docs/architecture.md))
 - Option 1 needs no passwords and keeps your answers on your computer
-- Made for job ads in English
-- Only looks while your computer is on
+- Limits: job ads in English, and only while your computer is on. What it could not read is listed, not hidden
 
 ## More, if you want it
 
@@ -80,16 +84,35 @@ Click a line to open it.
 - **By email instead:** [docs/09-tool-setup.md](docs/09-tool-setup.md). It needs an address that can make an "app password", like Gmail, Yahoo or iCloud.
 - **Ask an AI about a job:** choose *ask any AI about a job* and type its number. The ad, what you said about yourself and four questions (should I
   apply, what do I have and miss, what to find out first, a cover letter) are copied. Paste them in any AI chat. On Linux they land in a file.
-- **More places to look:** it can read the job pages of 80,000 employers. Instead of a name you can also paste a careers link or an RSS feed. And it can read
+- **More places to look:** it reads the job pages of employers on 17 hiring systems, like Workday, Greenhouse and Lever. Instead of a name you can also paste a careers link or an RSS feed. And it can read
   LinkedIn's own alert emails, if you want that ([docs/06-daily-scan.md](docs/06-daily-scan.md)).
 - **Ready-made settings** for fourteen kinds of work, from nurse and electrician to finance, IT support, teaching and a first job: [examples/searches](examples/searches).
+- **Remove it?** In the menu, choose the daily search and type *stop*. Then delete the unzipped folder and the folder with your answers (it was named at the first start).
+  Only a small settings file with that folder's name stays.
 - **A new version?** It checks once a week and tells you. Download the ZIP again (on a Mac, put the old folder in the Trash first). Your answers and lists
   are in their own folder, so they stay.
 
 </details>
 
 <details>
-<summary><a name="a-local-ai"></a><b>Using a local AI (Ollama, LM Studio, Jan)</b></summary>
+<summary><b>How it goes, from start to finish</b></summary>
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 30}}}%%
+flowchart TD
+    s(["Where are you now?"])
+    s -- "I just want jobs" --> a1
+    s -- "I have no resume yet" --> b1
+    s -- "My resume is old" --> c1
+    a1["Option 1, no AI:<br>install Python, start it"] --> a2["Answer a few<br>questions"] --> a3["Real jobs open<br>in your browser"] --> a4(["New ones every day,<br>if you like"])
+    b1["Option 2: point<br>the AI at this page"] --> b2["Say what you want:<br>jobs, place, pay"] --> b3["A tick list finds good<br>work you forgot about"] --> b4["Only your facts,<br>on one full page"] --> b5["Compared blind with<br>an example page"] --> b6(["LinkedIn, daily jobs,<br>interview practice"])
+    c1["Option 2: point the AI at<br>this page and your files"] --> c2["Every old claim<br>checked with you"] --> c3["Rewritten: one line,<br>one proof"] --> c4["Compared blind with<br>the closest example"] --> c5["LinkedIn made<br>to match"] --> c6(["Ads checked, applications,<br>recruiters, offers"])
+```
+
+</details>
+
+<details>
+<summary><b>Using a local AI (Ollama, LM Studio, Jan)</b></summary>
 
 Start Ollama, LM Studio, Jan or llama.cpp with a model (in LM Studio also switch on its local server), then do option 1. It finds your AI by itself, tells you
 which model it found, and asks if that one may read each job and say why it fits you. A bigger model judges better.
@@ -155,8 +178,10 @@ nothing personal in it. Send it in at [Issues](https://github.com/CafeOps/job-se
 <details>
 <summary><b>For developers</b></summary>
 
-Python 3.9+ and nothing else, with tests on Windows, Mac and Linux. [`docs/architecture.md`](docs/architecture.md) shows how to add a job site in one file.
-Know a trade well? One line in [`occupations.py`](scanner/engine/occupations.py) helps everyone who does that work.
+Python 3.9 or newer, standard library only. [`docs/architecture.md`](docs/architecture.md) explains the modules, the tests (none needs the internet) and how
+to add a job site in one file. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to add a trade in one line.
 [`AGENTS.md`](AGENTS.md) is where an AI starts, and [`CHANGELOG.md`](CHANGELOG.md) says what changed. [MIT license](LICENSE).
 
 </details>
+
+<sub>Useful? A star helps others find it. Something wrong or missing? [Open an issue](https://github.com/CafeOps/job-search-assistant/issues/new/choose). Made at [Horse Laboratories](https://github.com/CafeOps).</sub>

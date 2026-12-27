@@ -19,6 +19,7 @@ Tried out from start to finish by simulated job seekers in many trades, on Windo
 - Few jobs? The list says which other titles came up often, and searches again when you say yes.
 - Answer the way you talk: "5 too far", "1 and 3 yes", "2 already applied". "No nights" and "staffing agencies" do what they say. Warnings also show in
   the short list.
+- The list in your browser is easier to read: one box for each job, light or dark like your computer.
 - The first scan looks 30 days back. An AI can read the full ads after a test run.
 
 ### Fewer clicks and questions

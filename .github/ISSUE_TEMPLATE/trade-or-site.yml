@@ -1,0 +1,28 @@
+name: A trade or job site is missing
+description: Your line of work, a job site or employer, or another idea
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Leave out personal details."
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is missing?
+      options:
+        - "A trade or job title"
+        - "A job site or an employer"
+        - "Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: name
+    attributes:
+      label: Tell us about it
+      description: "A trade: what is it called, and which other names do the ads use? A job site: a link to its job page. An idea: what are you trying to do, and what gets in the way?"
+    validations:
+      required: true
+  - type: input
+    id: country
+    attributes:
+      label: Your country (optional)

@@ -388,7 +388,8 @@ class Digest(Case):
     def test_the_list_as_a_page_with_links(self):
         _, _, path = self.scan([fresh(1), fresh(2)])
         text = path.with_suffix(".html").read_text(encoding="utf-8")
-        self.assertIn('<h2><a href="https://jobs.example.com/greenhouse/1"', text)
+        self.assertIn('<section><h2><a href="https://jobs.example.com/greenhouse/1"', text)
+        self.assertEqual((text.count("<section>"), text.count("</section>")), (2, 2))         # a card for each pick, nothing else in one
         text = page("1. <script>x</script> - Q & A\nLink: https://x.example/1?a=1&b=2\n\n- Cook - Bolt (Leeds): https://x.example/2  [closed]")
         self.assertNotIn("<script>", text)        # strangers wrote the words, so nothing in them is code
         self.assertIn('<a href="https://x.example/1?a=1&amp;b=2" target="_blank" rel="noreferrer">1. &lt;script&gt;x&lt;/script&gt; - Q &amp; A</a>', text)

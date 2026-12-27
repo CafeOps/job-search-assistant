@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Stuck? Quick fixes first
+    url: https://github.com/CafeOps/job-search-assistant#more-if-you-want-it
+    about: Windows warnings, missing Python, too few jobs or the wrong ones.
+  - name: A security problem
+    url: https://github.com/CafeOps/job-search-assistant/blob/main/SECURITY.md#report-a-problem
+    about: How to report one without telling everybody.

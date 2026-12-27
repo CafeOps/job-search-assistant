@@ -7,10 +7,12 @@ import re
 LOOK = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>%s</title>
 <style>
-:root { color-scheme: light dark }
-body { font: 17px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem }
-h1 { font-size: 1.5rem } h2 { font-size: 1.15rem; margin: 1.8rem 0 .3rem } h3 { font-size: 1rem; margin: 2.4rem 0 .4rem }
-p { margin: .2rem 0 } .flag { color: #b45309 } @media (prefers-color-scheme: dark) { .flag { color: #fbbf24 } }
+:root { color-scheme: light dark; --ink: #1c2430; --soft: #5a6575; --line: #dce1e8; --card: #fff; --back: #f4f6f9; --link: #1d4fd7; --flag: #9a4b00 }
+@media (prefers-color-scheme: dark) { :root { --ink: #e7ebf1; --soft: #9ba7b7; --line: #2c3747; --card: #161e2a; --back: #0d131c; --link: #8db5ff; --flag: #f8bd4b } }
+body { font: 16px/1.55 system-ui, sans-serif; max-width: 46rem; margin: 2.5rem auto; padding: 0 1rem; color: var(--ink); background: var(--back) }
+h1 { font-size: 1.6rem; margin: 0 0 .2rem } h2 { font-size: 1.15rem; margin: 0 0 .4rem } h3 { font-size: .95rem; margin: 2.2rem 0 .4rem }
+p { margin: .15rem 0 } b { color: var(--soft); font-weight: 500 } a { color: var(--link) } h2 a { text-decoration: none } h2 a:hover { text-decoration: underline }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.2rem; margin: 1rem 0 } .flag, .flag b { color: var(--flag) }
 </style></head><body>
 %s
 </body></html>
@@ -43,10 +45,10 @@ def _line(line, link):
 
 def page(digest):
     """The text of a digest -> HTML. Every word is escaped, because strangers wrote the postings."""
-    lines, out = digest.splitlines(), []
-    for i, line in enumerate(lines):
-        if not line.strip() or line.startswith(("Link: ", "Batch: ")):
-            continue
-        rest = lines[i + 1:lines.index("", i) if "" in lines[i:] else None]
-        out.append(_line(line, next((x[6:].strip() for x in rest if x.startswith("Link: http")), "")))
-    return LOOK % (html.escape(next((x for x in lines if x.startswith("Job scan ")), "Jobs")), "\n".join(out))
+    out = []
+    for block in re.split(r"\n\s*\n", digest.strip()):
+        lines = block.splitlines()
+        link = next((x[6:].strip() for x in lines if x.startswith("Link: http")), "")
+        body = "\n".join(_line(x, link) for x in lines if not x.startswith(("Link: ", "Batch: ")))
+        out.append(f"<section>{body}</section>" if re.match(r"\d+\. ", block) else body)          # each pick is a card
+    return LOOK % (html.escape(next((x for x in digest.splitlines() if x.startswith("Job scan ")), "Jobs")), "\n".join(out))
