@@ -13,11 +13,11 @@ You need a computer for both.
 ## Option 1: Just find me jobs
 Works without an AI. A free AI chat or a local AI can give you a second opinion on each job.
 
-1. **Install Python** (free). At [python.org](https://www.python.org/downloads/), click the yellow button, open the file, click **Install**. A black window may then ask about Python's own settings: Enter takes the suggested answer.
+1. **Install Python** (free). At [python.org](https://www.python.org/downloads/), click the yellow button, open the file, click **Install**. If a black window asks questions, press Enter. They are only about Python's settings.
 2. **[Download the ZIP](https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip)**, then unzip it (Windows: right-click, **Extract All**).
 3. **Start it.**
-   - **Windows:** Open the unzipped folder and double-click **start** (or **start.bat**). Windows warns about files it doesn't know. If the warning names start.bat, click **More info**, then **Run anyway**.
-   - **Mac or Linux:** Open **Terminal** (Mac: Command + Space, type Terminal, Enter), paste this and press Enter. A Mac may ask if Terminal can open Downloads: that is where the kit is. Folder somewhere else? Move it there first.
+   - **Windows:** Open the unzipped folder and double-click **start** (or **start.bat**). If Windows warns you about start.bat, click **More info**, then **Run anyway**. It warns about every file it doesn't know.
+   - **Mac or Linux:** Open **Terminal** (Mac: Command + Space, type Terminal, Enter), paste this and press Enter. If your Mac asks for access to Downloads, say yes: the kit is in there. Folder somewhere else? Move it there.
      ```
      cd ~/Downloads/job-search-assistant-main && python3 scanner/start.py
      ```
