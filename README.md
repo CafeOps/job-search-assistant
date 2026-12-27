@@ -9,7 +9,7 @@ The easiest. Works with no AI, with a free AI chat (ChatGPT, Claude, Gemini), or
 2. **[Click here to download the ZIP](https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip)**, then unzip it (Windows: right-click, **Extract All**).
 3. **Start it.**
    - **Windows:** Open the unzipped folder and double-click **start** (or **start.bat**). If Windows pops up a warning, click **More info**, then **Run anyway**.
-   - **Mac:** Open **Terminal** (Command + Space, type Terminal, Enter), paste this and press Enter. Folder not in Downloads? Move it there.
+   - **Mac:** Open **Terminal** (Command + Space, type Terminal, Enter), paste this and press Enter. If your Mac asks for access, say yes. Folder not in Downloads? Move it there.
      ```
      cd ~/Downloads/job-search-assistant-main && python3 scanner/start.py
      ```
