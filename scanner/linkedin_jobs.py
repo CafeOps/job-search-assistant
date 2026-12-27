@@ -20,7 +20,7 @@ On Windows type py instead of python. On a Mac type python3.
   --read N       also open the first N postings: full description, level, type, pay, how many applied
   --job LINK     open just this posting (repeat for more)
   --must WORD    with --read: keep only jobs whose title or description has this word (repeat for more words)
-  --format F     text (default, and half the size for a model) or json (for another program)
+  --format F     text (the usual, and half the size for a model) or json (for another program, and when --out ends in .json)
   --out FILE     write the result to a file
   --pace S       seconds between requests (default 5)
 
@@ -591,7 +591,7 @@ def build_parser():
     p.add_argument("--remote", action="store_true")
     p.add_argument("--read", type=int, default=0)
     p.add_argument("--must", action="append", default=[])
-    p.add_argument("--format", choices=("text", "json"), default="text")
+    p.add_argument("--format", choices=("text", "json"))
     p.add_argument("--out")
     p.add_argument("--pace", type=float, default=PACE)
     return p
@@ -618,7 +618,8 @@ def main(argv=None):
     if args.must and not args.read:
         parser.error("--must needs --read N, because the word is usually in the description, not the title.")
     result = run(args)
-    body = json.dumps(result, indent=1, ensure_ascii=False) if args.format == "json" else as_text(result)
+    as_json = args.format == "json" or (not args.format and str(args.out).endswith(".json"))
+    body = json.dumps(result, indent=1, ensure_ascii=False) if as_json else as_text(result)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             f.write(body + "\n")

@@ -176,6 +176,11 @@ Pay: {pay}
 """
 
 
+# What "how is my search doing" offers to change, in the words of the questions.
+STEPS = {"min_stack_hits": "ask an ad to name only {} of your skills", "min_stack_hits_offtitle": "ask only {} of your skills of a job with another title",
+         "pay_floor": "go down to {:,} a year", "contracts.hourly_floor": "go down to {} an hour", "contracts.min_months": "take contracts from {} months"}
+
+
 def to_clipboard(text):
     """-> True when the text is ready to paste."""
     tool, data = ("clip", text.encode("utf-16")) if sys.platform == "win32" else ("pbcopy", text.encode("utf-8"))
@@ -321,6 +326,22 @@ class Talk:
             write_text(file, "\n".join(f"{label}: {facts[key]}" for label, key in labels if several(facts.get(key))) + "\n")
         return file
 
+    def how_is_it_going(self, cfg):
+        """The log in plain words, and then every step that would have added jobs, as a yes or no question."""
+        postings = self.store.saved_postings()
+        self.say("\n" + insights.report(RunLog(self.store.log).lines(30), postings, cfg, 30, plain=True))
+        steps = insights.better(postings, cfg) if postings else []
+        for step, jobs in steps:
+            words_ = " and ".join(STEPS[key].format(value) for key, value in step.items())
+            some = "; ".join(f"{p['title']} - {p['company']}" for p in jobs[:3])
+            if yes(self.one(f"What if you {words_}? Then {len(jobs)} more would have fitted: {some}. Shall I change it? (yes or no)", usual="no")):
+                cfg = {shown(k): v for k, v in insights.change(cfg, [f"{key}={value}" for key, value in step.items()]).items()}
+                write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
+                self.say("  Changed. The next search uses it.")
+        if postings and not steps:
+            self.say("   Loosening your answers a little would not have added a job. More or other job titles help more: choose 3.")
+        return cfg
+
     def ask_an_ai(self, cfg):
         """One job and what the user said about themself, as a question for any AI chat, a free one too."""
         picks = insights.numbered_picks(RunLog(self.store.log).lines(60))
@@ -442,7 +463,7 @@ class Talk:
             elif choice == "3":
                 cfg = self.setup(file, cfg)
             elif choice == "4":
-                self.say("\n" + insights.report(RunLog(self.store.log).lines(30), self.store.saved_postings(), cfg, 30))
+                cfg = self.how_is_it_going(cfg)
             elif choice == "5":
                 self.daily(cfg)
             elif choice == "6":

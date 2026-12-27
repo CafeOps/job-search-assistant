@@ -1,7 +1,9 @@
 import contextlib
 import io
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from helpers import Clock, Web, card, client, posting
 
@@ -148,6 +150,12 @@ class CommandLine(unittest.TestCase):
         result = json.loads(out)
         self.assertEqual((code, len(result["jobs"]), result["jobs"][0]["read"]), (0, 2, "ok"))
         self.assertIn("Grill and Pastry", result["jobs"][0]["description"])
+
+    def test_the_name_of_the_file_says_what_goes_in(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, start in (("jobs.json", "{"), ("jobs.txt", "1. ")):
+                self.run_it(web_with([card(1)]), "analyst", "--location", "Chicago", "--out", str(Path(d) / name))
+                self.assertTrue((Path(d) / name).read_text(encoding="utf-8").startswith(start), name)
 
     def test_remote_keeps_only_postings_that_say_so(self):
         web = web_with([card(1), card(2)]).add("jobPosting/2", posting("<p>Fully remote role in the US.</p>", extra='<figcaption class="num-applicants__caption"> Over 200 applicants </figcaption>'))

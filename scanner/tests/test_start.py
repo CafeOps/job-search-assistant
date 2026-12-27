@@ -190,6 +190,16 @@ class Conversation(Case):
         t = start.Talk(self.store, client(self.web().add("postings/acme", [])), ask=lambda prompt: self.fail("nothing to ask"), say=lambda line: None)
         self.assertEqual([w["slug"] for w in t.employers(["https://jobs.lever.co/acme"], start.make_settings(NURSE))["watchlist"]], ["acme"])
 
+    def test_a_setting_that_is_too_tight_is_loosened_with_one_yes(self):
+        web = self.web().add("/jobs/search?", card(1, "Staff Nurse", "Leeds Trust", "Leeds, England") + card(2, "Ward Helper", "Haul", "Leeds, England"))
+        web.add("jobPosting/2", posting("<p>Help on the ward. Phlebotomy is useful.</p>"))
+        said, _ = self.talk(web, "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "", "", "4", "yes", "8")
+        self.assertIn("What if you ask only 1 of your skills of a job with another title? Then 1 more would have fitted: Ward Helper - Haul", said)
+        self.assertEqual(json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))["min_skills_other_titles"], 1)
+        report = said[said.index("HOW YOUR JOB SEARCH"):said.index("What if you")]
+        for name in ("min_skills", "jobscan.py", "exclude_types", "hourly_floor", "linkedin.pages"):
+            self.assertNotIn(name, report)
+
     def test_a_question_for_any_ai_chat(self):
         said, _ = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", "", "", "", "", "", "", "", "", "phlebotomy", "", "", "7", "1", "8 years on a ward", "8")
         question = (self.folder / "ask-an-ai.txt").read_text(encoding="utf-8")

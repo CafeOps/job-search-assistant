@@ -132,19 +132,25 @@ def show_try(postings, lines, before, edits):
     return "\n".join(out)
 
 
-def ideas(postings, raw):
-    """A few one-step loosenings, tried on the saved postings. Only the ones that would have added jobs."""
+def better(postings, raw):
+    """One-step loosenings that would have added jobs, tried on the saved postings. -> [({setting: new value}, jobs)]."""
     s, out = Settings(raw), []
-    trials = [("min_stack_hits", s.min_hits - 1) if s.stack and s.min_hits >= 1 else None,
-              ("min_stack_hits_offtitle", s.min_hits_off_title - 1) if s.lane and s.min_hits_off_title > s.min_hits else None,
-              ("pay_floor", int(s.pay_floor * 0.9)) if s.pay_floor else None,
-              ("contracts.min_months", max(1, int(s.min_months / 2))) if s.min_months > 1 else None]
-    for key, value in filter(None, trials):
-        gained, _ = compare(postings, raw, change(raw, [f"{key}={value}"]))
+    less = lambda n: round(n * 0.9, 2) if n < 1000 else int(n * 0.9)
+    pay = {key: less(n) for key, n in (("pay_floor", s.pay_floor), ("contracts.hourly_floor", s.hourly_floor)) if n}
+    steps = [{"min_stack_hits": s.min_hits - 1} if s.stack and s.min_hits >= 1 else {},
+             {"min_stack_hits_offtitle": s.min_hits_off_title - 1} if s.lane and s.min_hits_off_title > s.min_hits else {},
+             pay, {"contracts.min_months": max(1, int(s.min_months / 2))} if s.min_months > 1 else {}]
+    for step in filter(None, steps):
+        gained, _ = compare(postings, raw, change(raw, [f"{key}={value}" for key, value in step.items()]))
         if gained:
-            some = "; ".join(f"{p['title']} - {p['company']}" for p, _ in gained[:3])
-            out.append(f"{shown(key)} at {value} would have added {len(gained)} job{'s' if len(gained) > 1 else ''}: {some}")
+            out.append((step, [p for p, _ in gained]))
     return out
+
+
+def ideas(postings, raw):
+    """The same in words, for the report."""
+    return [f"{' and '.join(f'{shown(key)} at {value}' for key, value in step.items())} would have added {len(jobs)} job{'s' if len(jobs) > 1 else ''}: "
+            + "; ".join(f"{p['title']} - {p['company']}" for p in jobs[:3]) for step, jobs in better(postings, raw)]
 
 
 # ---------- advice ----------
@@ -154,6 +160,12 @@ SETTING = {"title too senior": "title_exclude_seniority", "title you don't want"
            "too few of your skills": "min_skills", "a must-have word is missing": "must_mention", "job type you don't want": "exclude_types", "under pay floor": "pay_floor", "under hourly floor": "contracts.hourly_floor",
            "location": "location_words", "not remote": "location_words", "short contract": "contracts.min_months", "contract": "contracts.allowed",
            "employer not on include list": "include_companies", "level too senior": "exclude_levels", "no pay posted": "require_pay"}
+# The same settings as the questions of the start script, for people who never see the settings file.
+QUESTION = {"title_exclude_seniority": "The title words you don't want", "title_exclude_words": "The title words you don't want",
+            "min_skills_other_titles": "The rule that another title needs some of your skills", "min_skills": "The number of skills an ad must name",
+            "exclude_types": "Your answer about full-time, part-time or volunteering", "pay_floor": "The least you would work for",
+            "contracts.hourly_floor": "The least you would work for", "location_words": "The place and distance", "contracts.allowed": "Your no to temporary jobs",
+            "contracts.min_months": "The shortest contract you take"}
 # Loosening one of these by a step can make sense. The words, employers and levels that a user rules out are their own choice.
 DEGREE = {"title not on your list", "too few of your skills", "under pay floor", "under hourly floor", "short contract"}
 # A change of these doesn't say whether the rules got better.
@@ -277,7 +289,8 @@ def summary(lines):
     return {"runs": runs, "jobs": jobs, "answers": answers, "searches": dict(searches), "hidden": hidden}
 
 
-def report(lines, postings, raw, days):
+def report(lines, postings, raw, days, plain=False):
+    """plain: for somebody who only knows the start script. No names of settings, and no commands to type."""
     d, s = summary(lines), Settings(raw)
     runs, out = d["runs"], [f"HOW YOUR JOB SEARCH IS DOING (last {days} days)", ""]
     if not runs:
@@ -306,12 +319,13 @@ def report(lines, postings, raw, days):
                    + "; ".join(f"{n} ({c['found']} listings)" for n, c in idle[:6]))
     more = sorted({x["search"] for x in lines if x["kind"] == "search" and x.get("more")})
     if more:
-        out.append(f"   {len(more)} searches had more jobs than were read, for example '{more[0]}'. Narrower words, a smaller distance, or linkedin.pages at 12 "
-                   "(two pages of 60) shows more of them.")
+        out.append(f"   {many(len(more), 'search').replace('searchs', 'searches')} had more jobs than were read, for example '{more[0]}'. Narrower words or a "
+                   "smaller distance show more of them" + ("." if plain else ", and so does linkedin.pages at 12 (two pages of 60)."))
 
     out += ["", "3. What is being kept out?", "   " + (", ".join(f"{n} {why}" for why, n in d["hidden"].most_common(6)) or "nothing")]
     for why, jobs in hidden_alone(d, s)[:3]:
-        out.append(f"   {SETTING[why]} alone kept out {len(jobs)} with a title from your list." + (" Too strict?" if why in DEGREE | {"location"} else ""))
+        name = QUESTION.get(SETTING[why], SETTING[why]) if plain else SETTING[why]
+        out.append(f"   {name} alone kept out {len(jobs)} with a title from your list." + (" Too strict?" if why in DEGREE | {"location"} else ""))
         out += [f"   - {j['title']} - {j['company']}: {j.get('close') or why}" for j in jobs[-3:]]
 
     out += ["", "4. What did you think of the picks?"]
@@ -321,11 +335,13 @@ def report(lines, postings, raw, days):
         out.append(f"   {votes['yes'] + votes['applied']} yes, {votes['no']} no." + (
             " Why not: " + ", ".join(f"{r} ({n})" for r, n in reasons.most_common(5)) if reasons else ""))
         again = Counter(a["company"] for a in d["answers"].values() if a["answer"] == "no")
-        out += [f"   You said no to {c} {n} times. exclude_companies would hide it." for c, n in again.items() if n >= 2]
+        out += [f"   You said no to {c} {n} times. " + ("Choose 3 to leave it out." if plain else "exclude_companies would hide it.") for c, n in again.items() if n >= 2]
     else:
-        out.append("   No answers yet. After a digest, say for example: 1 yes, 2 no, too junior.")
+        out.append("   No answers yet. After a list, say for example: 1 yes, 2 no, too junior.")
 
     out += ["", "5. What could change?"]
+    if plain:       # the start script offers the changes itself
+        return "\n".join([*out, *(f"   - {re.sub(chr(32) + 'Say: .*$', '', t)}" for t in advice(lines, s))])
     tips = advice(lines, s) + ideas(postings, raw)
     out += [f"   - {t}" for t in tips] or ["   Loosening one setting by a step would not have added a job. The searches matter more than the filters."]
     out.append("   See any change before you make it: jobscan.py --try min_skills=2")

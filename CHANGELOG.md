@@ -44,6 +44,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - Employers you named come first, then permanent jobs in your own town.
 - Each pick shows what the posting **asks for**, how old it is and how many people applied.
 - The digest shows what just missed and which setting kept it out.
+- *How is my search doing* in the start menu says it in the words of your own answers, and a "yes" loosens one that is too tight.
 - `--insights` explains the log, `--answer "1 yes" "2 no, too junior"` adds your opinion, `--try min_skills=2` shows what a change would have done to last
   month's jobs. Once a week the email says what would make the list better, and never argues with what you ruled out on purpose.
 - `--check-config` finds mistakes in the settings. `--bug-report` holds nothing personal.

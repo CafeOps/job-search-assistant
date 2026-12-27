@@ -94,7 +94,8 @@ says is really in the posting.
 ## What it does
 
 - **Says why:** what each job pays and asks for, what to check first, and which jobs just missed because of one setting
-- **Learns:** say "1 yes, 2 no, too junior". A log shows which searches work, and you can try a change on last month's jobs before you make it
+- **Learns:** say "1 yes, 2 no, too junior". It keeps track of which searches work, shows which of your answers hide good jobs, and can loosen your pay
+  or skill rule when you say yes
 - **Every day by itself, if you want:** new jobs open on your screen (Windows and Mac), or come by email
 - **With Codex or Claude Code also:** rebuilds your resume from an interview with only true claims, says APPLY or SKIP on any posting, fills in applications
   (you approve every submit), and keeps track of what's due and who you know at a company

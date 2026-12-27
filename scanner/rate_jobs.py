@@ -4,7 +4,7 @@ Works with Ollama, LM Studio, Jan, llama.cpp or anything else that answers on an
 works alone (Python 3.9 or newer). Start your AI app with a model loaded, then (on Windows type py instead of python, on a
 Mac python3):
 
-  1. python linkedin_jobs.py nurse --location "Leeds, England" --read 10 --format json --out jobs.json
+  1. python linkedin_jobs.py nurse --location "Leeds, England" --read 10 --out jobs.json
   2. Write about.txt: what you do, your years, your skills, what you want and what you refuse. Ten lines is plenty.
   3. python rate_jobs.py jobs.json --about about.txt
 
@@ -176,7 +176,7 @@ def as_text(rated, skipped):
                   f"   {j.get('link', '')}", ""]
     if skipped:
         lines.append(f"{skipped} jobs were not rated: closed, or never opened. Search with a higher --read to open more.")
-    return "\n".join(lines) or "No job had a description. Run linkedin_jobs.py with --read 10 --format json first."
+    return "\n".join(lines) or "No job had a description. Run linkedin_jobs.py with --read 10 --out jobs.json first."
 
 
 def main(argv=None):
@@ -198,7 +198,7 @@ def main(argv=None):
             about = f.read()
         jobs = data["jobs"] if isinstance(data, dict) else data
     except (OSError, ValueError, KeyError) as e:
-        sys.exit(f"Could not read the files ({e}). The jobs file comes from: linkedin_jobs.py ... --read 10 --format json --out jobs.json")
+        sys.exit(f"Could not read the files ({e}). The jobs file comes from: linkedin_jobs.py ... --read 10 --out jobs.json")
     try:
         model = LocalModel(a.url, a.model, think=a.think)
         here = re.search(r"//(?:localhost|127\.0\.0\.1|\[::1\])", model.url)
