@@ -11,6 +11,12 @@ API = "https://{}/hcmRestApi/resources/latest/"
 PAGE = 100
 
 
+def _posted_before(row, day):
+    """Was it posted before this day? day: a date as its ordinal number."""
+    when = parse_when(row.get("PostedDate"))[0]
+    return bool(when) and when.toordinal() < day
+
+
 class Oracle(Board):
     """Oracle's careers sites: many hotels, hospitals, universities, banks and shops. host and site come from the careers link:
     https://HOST/hcmUI/CandidateExperience/en/sites/SITE."""
@@ -33,13 +39,14 @@ class Oracle(Board):
         def pages(word):
             offset = 0
             while True:
-                finder = f"siteNumber={site},limit={PAGE},offset={offset},sortBy=POSTING_DATES_DESC" + (f",keyword=%22{quote(' '.join(str(word).split()))}%22" if word else "")
+                finder = f"siteNumber={site},limit={PAGE},offset={offset},sortBy=POSTING_DATES_DESC"
+                if word:
+                    finder += f",keyword=%22{quote(' '.join(str(word).split()))}%22"
                 data = fetch_json(ctx, API.format(host) + "recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations"
                                                           f"&finder=findReqs;{finder}")
                 rows = ((listed(data, "items") or [{}])[0]).get("requisitionList") or []
                 limit = (ctx.now.date().toordinal() - ctx.hours / 24 - 1)
-                old = lambda r: (lambda when: bool(when) and when.toordinal() < limit)(parse_when(r.get("PostedDate"))[0])
-                yield collect(ctx, name, rows, make), len(rows) < PAGE or all(old(r) for r in rows)
+                yield collect(ctx, name, rows, make), len(rows) < PAGE or all(_posted_before(r, limit) for r in rows)
                 offset += PAGE
         return newest_first(ctx, pages, entry.get("keywords"), int(entry.get("max_results") or 300))
 
@@ -51,6 +58,6 @@ class Oracle(Board):
                 return "closed"
             ctx.report.could_not_read(self.label, str(e))
             return "failed"
-        job.update(desc="\n\n".join(paragraphs(d.get(k)) for k in ("ExternalDescriptionStr", "ExternalQualificationsStr", "ExternalResponsibilitiesStr")
-                                    if d.get(k)), type=d.get("JobSchedule") or "")
+        parts = ("ExternalDescriptionStr", "ExternalQualificationsStr", "ExternalResponsibilitiesStr")
+        job.update(desc="\n\n".join(paragraphs(d.get(k)) for k in parts if d.get(k)), type=d.get("JobSchedule") or "")
         return "ok" if job["desc"] else "failed"

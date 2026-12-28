@@ -175,6 +175,18 @@ class Boards(unittest.TestCase):
         self.assertEqual(BOARDS["smartrecruiters"].read(jobs[0], ctx), "ok")
         self.assertEqual(jobs[0]["desc"], "Grill\nPastry")
 
+    def test_half_a_character_in_an_ad_does_not_end_the_search(self):
+        """JSON allows it, but no file can hold it."""
+        web = Web().add("/companies/Acme/postings?", {"content": [{"id": "9", "name": "Cook", "location": {"city": "Chicago"}}]})
+        web.add("/postings/9", {"jobAd": {"sections": {"jobDescription": {"text": "<p>Grill \ud800 and fry</p>"}}}})
+        jobs, ctx = self.find({"ats": "smartrecruiters", "slug": "Acme"}, web)
+        self.assertEqual(BOARDS["smartrecruiters"].read(jobs[0], ctx), "ok")
+        self.assertEqual(jobs[0]["desc"], "Grill \ufffd and fry")
+        page = '<script type="application/ld+json">{"@type": "JobPosting", "description": "Cook \\ud800 for 80 guests.%s"}</script>' % (" Grill." * 40)
+        j = job(src="breezy", desc="", title="Cook")
+        self.assertEqual(BOARDS["breezy"].read(j, context(Web().add("jobs.example.com", page))), "ok")
+        self.assertTrue(j["desc"].startswith("Cook \ufffd for 80 guests."))
+
     def test_a_page_that_describes_its_job_for_search_engines(self):
         page = """<html><script type="application/ld+json">{"@graph": [{"@type": "JobPosting", "description": "&lt;p&gt;Cook for 80 guests.&lt;/p&gt;%s",
           "employmentType": "PART_TIME", "baseSalary": {"currency": "USD", "value": {"minValue": 19, "maxValue": 22, "unitText": "HOUR"}}}]}</script>menu</html>""" % (" Grill." * 40)

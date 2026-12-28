@@ -1,9 +1,10 @@
 import datetime as dt
+import time
 import unittest
 
-from helpers import NOW, job, settings
+from helpers import NOW, Case, job, settings
 
-from engine import contracts, places, rules, signals
+from engine import contracts, jobs, places, rules, signals
 from engine.jobs import (cities, job_key, merge_duplicates, ms_to_iso, norm_company, norm_title, old_key, parse_when,
                          resolve_dates)
 from engine.settings import Settings, words
@@ -341,6 +342,86 @@ class Dates(unittest.TestCase):
         self.assertTrue(j["date_unknown"])
         self.assertIn("date unknown", j["posted"])
         self.assertLess(j["age_hours"], 1)
+
+
+class WhatAnAdWantsFirst(Case):
+    """Money, bank details or a passport before there is a job."""
+    MONEY = """You pay \u00a335 for your DBS check|You will need to pay \u00a338 for an enhanced DBS check|You'll have to pay a \u00a350 refundable deposit
+        Contact us on WhatsApp. Small registration fee.|The registration fee must be paid before you start|We charge a training fee of \u00a3200
+        Applicants must pay an admin fee of $45|Uniform deposit \u00a330, deducted from your first pay|DBS check (\u00a335, you pay)|DBS at your own expense
+        Pay \u00a320 for your uniform|To apply, send \u00a325 to our office|A processing fee of $50 is required|You have to buy the starter kit for $80
+        No experience needed and you pay $40 for the background check|Free uniform but a \u00a350 deposit is required
+        There is a \u00a345 fee for your background check|You'll be charged \u00a330 for your DBS|The \u00a340 cost of the DBS will be taken from your first wage
+        You pay a non-refundable fee of \u00a335.|You pay a small fee|Candidates pay a one-off charge of $40 for processing|You pay \u00a335 to apply|To apply you pay \u00a335
+        Applicants must pay \u00a335 before the interview|You will be charged \u00a335 when you start|There is a fee of \u00a320 to apply|You pay an application cost of \u00a335"""
+    PAPERS = """Send your bank details to apply|Please email a copy of your passport with your CV|WhatsApp your ID card and bank account number
+        We need your name, address and bank details to register|We need a copy of your passport to apply|Send us a photo of your passport
+        Please have your bank details ready and email them to us"""
+    HONEST = """We pay for your DBS check|We will pay \u00a335 for your DBS check|Uniform provided|DBS check paid for by us|No registration fee|Registration fee covered
+        There is no fee to apply and no deposit|We never ask you to pay a registration fee|You do not pay for your training|You pay nothing for your DBS check
+        You pay attention to detail and enjoy training|You will pay suppliers and order equipment|Collect the \u00a350 deposit from guests at check-in
+        Process registration fees from parents (\u00a350)|Your NMC registration fee is \u00a3120 a year|Pay \u00a312.50 an hour, uniform provided|Weekly pay by direct deposit
+        Uniform provided and travel at your own expense|We'll send you a welcome pack|Help customers buy gift cards|Staff discount: you pay \u00a32 for a hot meal
+        Bring your passport to the interview for the right to work check|You must have a valid passport|Beware of scams: never pay a \u00a350 registration fee
+        Successful applicants will be asked for a copy of their passport|Once you have an offer, send us your bank details for payroll
+        We will never ask for your bank details|Update customers' bank details in our system|If anyone asks you to pay a deposit, tell us|Send your CV today
+        You'll reconcile bank deposits and prepare fee invoices|You will take payment and deposits from hotel guests|Bring photo ID on the day
+        You will never pay a fee|We never ask candidates to pay a fee|You pay no fees|Employees pay a small charge for parking|Staff canteen: you pay \u00a33 a day for lunch
+        Employees pay $40 a month for health insurance|You pay 5% into the pension and we pay \u00a312.50 an hour|Starters pay \u00a312.50 an hour|Clients pay a fee of \u00a335
+        You will be paid \u00a312.50 an hour|Course fees paid|Our fee earners pay attention to detail|Workers pay: $22 an hour"""
+
+    def each(self, ads):
+        return [ad.strip() for ad in ads.replace("\n", "|").split("|")]
+
+    def test_who_gets_a_warning_and_who_does_not(self):
+        for ads, want in ((self.MONEY, [signals.MONEY_FIRST]), (self.PAPERS, [signals.PAPERS_FIRST]), (self.HONEST, [])):
+            for ad in self.each(ads):
+                self.assertEqual(signals.wants_first(ad), want, ad)
+        self.assertEqual(signals.wants_first("Send your bank details.\nYou pay $99 to register."), [signals.MONEY_FIRST, signals.PAPERS_FIRST])
+
+    def test_the_warning_is_in_the_list(self):
+        honest, asks = "Grill, Pastry, Sauces. We pay for your background check.", "Grill, Pastry, Sauces. You pay $35 for your background check."
+        body = self.scan([job(title="Line Cook", company="Asks", desc=asks, jid="1"), job(title="Line Cook", company="Honest", desc=honest, jid="2")])[0]
+        self.assertEqual(body.count(f"Flag: {signals.MONEY_FIRST}"), 1)
+        self.assertNotIn("$35", body)
+        self.assertLess(body.index("- Honest"), body.index("- Asks"))           # and the honest one comes first
+
+    def test_a_fee_in_the_field_for_the_pay(self):
+        body = self.scan([job(title="Line Cook", company="Asks", desc="Grill, Pastry, Sauces.", salary_box="You pay $35 for your background check.")])[0]
+        self.assertEqual(body.count(f"Flag: {signals.MONEY_FIRST}"), 1)
+
+    def test_a_job_that_just_missed_brings_its_warning_along(self):
+        ad = "Grill, Pastry, Sauces. $16.50 an hour. You pay $35 for your background check."
+        body = self.scan([job(title="Line Cook", company="Asks", desc=ad)], contracts={"hourly_floor": 17.5}, pay_floor=0)[0]
+        self.assertIn("JUST MISSED", body)
+        self.assertEqual(body.count(signals.MONEY_FIRST), 1)
+
+    def test_a_job_that_waited_a_day_keeps_its_warning(self):
+        asks = job(title="Line Cook", company="Asks", desc="Grill, Pastry, Sauces. You pay $35 for your background check.", jid="1")
+        self.scan([asks])
+        self.scan([job(title="Line Cook", company="Later", desc="Grill, Pastry, Sauces.", jid="2")], now=NOW + dt.timedelta(days=1))
+        again = [x for x in self.log("job", NOW + dt.timedelta(days=1)) if x.get("again")]
+        self.assertEqual([x.get("notes") for x in again], [[signals.MONEY_FIRST]])
+
+    def test_a_long_ad_takes_no_time(self):
+        for part in ("send your ", "you pay ", "deposit ", "\u00a335 ", "you pay a small ", "you pay \u00a335 for the "):
+            began = time.process_time()
+            signals.wants_first(part * 3000)
+            self.assertLess(time.process_time() - began, 2, part)
+
+
+class HalfACharacter(Case):
+    def test_it_does_not_end_the_search(self):
+        """JSON allows it, and no file can hold it."""
+        odd = job(title="Line \ud800 Cook", company="Ac\udfffme", desc="Grill and Pastry and Sauces \ud83d", jid="1\ud800", type="Full-time \ud800", extra_loc=["Chicago \ud800"])
+        body, _, path = self.scan([odd, job(jid="2")])
+        self.assertIn("Line \ufffd Cook - Ac\ufffdme", body)
+        self.assertEqual(path.read_text(encoding="utf-8"), body)
+        self.assertEqual(len(self.store.saved_postings(days=9999)), 2)
+
+    def test_what_stays_and_what_goes(self):
+        self.assertEqual(jobs.whole({"a": ["\ud800b", 1, None], "c": "\U0001f600 \u00e9"}), {"a": ["\ufffdb", 1, None], "c": "\U0001f600 \u00e9"})
+        self.assertEqual(job(title="\u202eemcA\u2069 Cook", desc="a\u2066b")["title"], "emcA Cook")
 
 
 if __name__ == "__main__":

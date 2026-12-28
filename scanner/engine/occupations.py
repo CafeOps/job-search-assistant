@@ -177,15 +177,18 @@ painting, decorating: painter | painter, painting, decorator
 roofing: roofer | roofer, roofing
 baking, bakery: baker | baker, bakery, pastry
 """
-OTHER_NAMES = {name.strip(): [x.strip() for x in others.split(",")] for name, _, others in (line.partition(":") for line in _TABLE.strip().splitlines())}
+OTHER_NAMES = {}
+for _line in _TABLE.strip().splitlines():
+    _name, _, _others = _line.partition(":")
+    OTHER_NAMES[_name.strip()] = [x.strip() for x in _others.split(",")]
 # "RN" is typed by registered nurses, so a short form also brings the full names.
 FULL_NAMES = {}
 for _name, _others in OTHER_NAMES.items():
     for _other in _others:
         if len(_other) <= 4:
             FULL_NAMES.setdefault(_other, []).append(_name)
-FULL_NAMES.update(psw=["personal support worker", "caregiver"], csr=["customer service representative", "customer service"], ta=["teaching assistant"],
-                  ea=["educational assistant", "executive assistant"])
+FULL_NAMES.update(psw=["personal support worker", "caregiver"], csr=["customer service representative", "customer service"],
+                  ta=["teaching assistant"], ea=["educational assistant", "executive assistant"])
 FIELDS = {}
 for _line in _FIELD_TABLE.strip().splitlines():
     _names, _, _rest = _line.partition(":")
@@ -205,7 +208,8 @@ _KIN = ({"assistant", "associate", "clerk", "coordinator", "administrator", "off
 
 
 def roles(title):
-    """What somebody with this title is: "Graduate Administrator & Academic Advisor" -> administrator, advisor. An "Assistant Professor" is a professor."""
+    """What somebody with this title is: "Graduate Administrator & Academic Advisor" -> administrator, advisor.
+    An "Assistant Professor" is a professor."""
     title = re.sub(r"\([^)]*\)", " ", title.lower())
     title = re.sub(r"\w+,(?=[^-\u2013]*\bor\b)", " ", title)        # "Assistant, Associate or Full Professor": the last word counts
     parts = re.split(r"\s[-\u2013|]\s|[,;:&]|\band\b", title)
@@ -219,12 +223,20 @@ def kin_of(titles):
 
 
 # Jobs that share the word but need another licence. They stay out, unless the user types them.
-_ANOTHER_JOB = {"nurse": {"vet": ("veterinary", "vet"), "dental": ("dental nurse",), "nursery": ("nursery nurse",), "associate": ("nursing associate", "nurse associate")}}
+_ANOTHER_JOB = {"nurse": {"vet": ("veterinary", "vet"), "dental": ("dental nurse",), "nursery": ("nursery nurse",),
+                          "associate": ("nursing associate", "nurse associate")}}
 
 
 def another_job(titles):
     typed = " ".join(map(str, titles)).lower()
-    return [x for word, others in _ANOTHER_JOB.items() if re.search(rf"\b{word}s?\b", typed) for sign, names in others.items() if not re.search(rf"\b{sign}", typed) for x in names]
+    out = []
+    for word, others in _ANOTHER_JOB.items():
+        if not re.search(rf"\b{word}s?\b", typed):
+            continue
+        for sign, names in others.items():
+            if not re.search(rf"\b{sign}", typed):
+                out += names
+    return out
 
 
 def field_words(titles):
@@ -253,14 +265,19 @@ def field(typed):
     return FIELDS.get(typed) or FIELDS.get(re.sub(r"\s+(?:jobs?|work|positions?|roles?)$", "", typed)) or FIELDS.get(one_of(typed))
 
 
+def _is_known(words):
+    """Is it a job or a field by itself, as far as the tables know?"""
+    return bool(field(words)) or one_of(words) in OTHER_NAMES
+
+
 def jobs_in(answers):
     """'cook/chef', 'cook or chef', 'cook and chef' -> cook, chef. But a 'health and safety officer' is one job."""
-    known, out = (lambda x: bool(field(x)) or one_of(x) in OTHER_NAMES), []
+    out = []
     for a in answers:
         one_job = re.match(r"\w{1,3}\s*/\s*\w{1,3}\s+\w", a.strip())        # "AP/AR clerk", "UI/UX designer". But "Nurse / RN" is two
         for part in re.split(r"\s+or\s+" if one_job else r"\s+or\s+|(?<=\w\w)\s*/\s*(?=\w\w)", a.strip()):
             both = re.split(r"\s+(?:and|&)\s+", part)
-            out += both if len(both) > 1 and all(map(known, both)) else [part]
+            out += both if len(both) > 1 and all(map(_is_known, both)) else [part]
     return [x for x in out if x.strip()]
 
 
@@ -268,7 +285,12 @@ def search_words(answers):
     """What to look for on the job sites. A title stays as the user typed it, a field becomes jobs."""
     out = []
     for job in jobs_in(answers):
-        out += field(job)[0] if field(job) else [job.strip() if one_of(job) == job.strip().lower() else one_of(job)]
+        found = field(job)
+        if found:
+            out += found[0]
+        else:
+            one = one_of(job)
+            out.append(job.strip() if one == job.strip().lower() else one)
     return list(dict.fromkeys(out))
 
 

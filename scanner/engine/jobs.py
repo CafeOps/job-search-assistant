@@ -15,23 +15,40 @@ from .places import countries_in, state_in
 UTC = dt.timezone.utc
 
 
+def whole(x):
+    """Without half characters, which JSON allows and no file can hold: one ad with such a title would end the whole search. Letters that
+    turn the reading direction go too."""
+    if isinstance(x, str):
+        return re.sub(r"[\u202a-\u202e\u2066-\u2069]", "", re.sub(r"[\ud800-\udfff]", "\ufffd", x))
+    if isinstance(x, dict):
+        return {whole(key): whole(value) for key, value in x.items()}
+    return [whole(value) for value in x] if isinstance(x, (list, tuple)) else x
+
+
 def text(s):
     """Anything (HTML included) to one line of plain text."""
     s = "" if s is None else str(s)
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
 
 
+def _name(place):
+    """Some sites send {"name": "Boston"} where others send "Boston"."""
+    if isinstance(place, dict):
+        return _name(place.get("name") or place.get("location") or "")
+    return place if isinstance(place, str) else ""
+
+
 def make_job(source, board, job_id, title, company, location, published="", link="", desc="", updated="", **extra):
     """desc keeps its line breaks: "No relocation" in one bullet says nothing about "25% travel" in the next."""
     full = f"{source}:{board}:{job_id}" if board else f"{source}:{job_id}"
-    if extra.get("extra_loc"):      # some sites send {"name": "Boston"} where others send "Boston"
-        name = lambda x: x if isinstance(x, str) else name(x.get("name") or x.get("location") or "") if isinstance(x, dict) else ""
-        extra["extra_loc"] = [text(name(x)) for x in extra["extra_loc"] if name(x)]
+    if extra.get("extra_loc"):
+        extra["extra_loc"] = [text(_name(x)) for x in extra["extra_loc"] if _name(x)]
     # Each of these is one line in the digest. A headline is not: it can stand in for the text of the ad.
     extra = {k: " ".join(v.splitlines()).strip() if isinstance(v, str) and k != "headline" else v for k, v in extra.items()}
-    return {"source": source, "id": full, "title": text(title), "company": text(company),
-            "location": text(location), "published_at": str(published or ""), "updated_at": str(updated or ""),
-            "link": "".join(str(link or "").splitlines()).strip(), "desc": paragraphs(desc), "flags": [], **extra}
+    return whole({
+        "source": source, "id": full, "title": text(title), "company": text(company), "location": text(location),
+        "published_at": str(published or ""), "updated_at": str(updated or ""),
+        "link": "".join(str(link or "").splitlines()).strip(), "desc": paragraphs(desc), "flags": [], **extra})
 
 
 def absorb(j, twin):
@@ -134,10 +151,13 @@ def same_place(a, b):
     return not ca or not cb or any(x == y or f" {x} " in f" {y} " or f" {y} " in f" {x} " for x in ca for y in cb)
 
 
+NO_TOWN = re.compile(r"hybrid|remote|office|\bhq\b|head|location|multiple|various|on-?site|campus|flexible|home|anywhere|wide", re.I)
+
+
 def vague(j):
     """A place that says nothing about the town: "Hybrid", "Head office", "Ontario"."""
     place = str(j.get("location") or "")
-    return "," not in place and bool(not place or countries_in(place) or re.search(r"hybrid|remote|office|\bhq\b|head|location|multiple|various|on-?site|campus|flexible|home|anywhere|wide", place, re.I))
+    return "," not in place and bool(not place or countries_in(place) or NO_TOWN.search(place))
 
 
 def other_state(a, b):

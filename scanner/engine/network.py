@@ -12,14 +12,18 @@ from .jobs import norm_company
 FILES = ("Connections.csv", "connections.csv")
 
 
-def find_file(settings, data_folder):
+def find_file(settings, data_folder) -> Path | None:
     """The file named in the settings, else Connections.csv in the data folder or its source folder. -> Path or None."""
     named = settings.raw.get("connections_file")
     places = [Path(str(named)).expanduser()] if named else [Path(data_folder) / sub / f for sub in ("", "source") for f in FILES]
-    return next((p if p.is_absolute() else Path(data_folder) / p for p in places if (p if p.is_absolute() else Path(data_folder) / p).is_file()), None)
+    for place in places:
+        full = place if place.is_absolute() else Path(data_folder) / place
+        if full.is_file():
+            return full
+    return None
 
 
-def read(path):
+def read(path) -> dict[str, list[tuple[str, str]]]:
     """-> {employer: [(name, job title)]}. LinkedIn puts a few lines of notes above the table."""
     lines = Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines()
     start = next((i for i, line in enumerate(lines) if "Company" in line and "Position" in line), None)
@@ -33,7 +37,7 @@ def read(path):
     return people
 
 
-def note(job, people):
+def note(job: dict, people: dict) -> str | None:
     """A line for the digest, or None."""
     known = people.get(norm_company(job["company"])) or []
     if not known:

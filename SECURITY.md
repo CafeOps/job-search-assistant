@@ -4,7 +4,7 @@
 - It runs on your own computer. There is no account with us, no server of ours, no tracking and no ads.
 - It never asks for money, bank details or your LinkedIn password, and never uses your LinkedIn account.
 - The job search by itself only looks for jobs. It can't apply or write to anybody. All it can send is the daily list to yourself, if you set that up.
-- Your answers, lists and letters stay in one folder on your computer. Type 9 in the menu to see where, and how to remove everything.
+- Your answers, lists and letters stay in one folder on your computer. The tab **Daily & privacy** shows where, and how to remove everything (in the window: type 9).
 - With an AI assistant, the company behind it reads what you tell it and what it opens, like in any chat.
 
 This page has two parts. **Part 1** is the job search that you start yourself, without an AI. **Part 2** is what comes on top when an AI app works with your files.
@@ -44,11 +44,27 @@ It doesn't look through your documents. It touches only this:
 | Your computer's password store (Windows Credential Manager, macOS Keychain) | only for the app password of the daily email. That password opens the whole mailbox, and any program that runs under your name can ask for it. Safer: an extra address just for the job search |
 | One daily task | only if you switch the daily search on |
 
+## The page in your browser
+
+The program shows its questions and your jobs as a page in your own browser. Your computer makes that page itself:
+
+- **Only this computer can open it.** It listens on `127.0.0.1`, the address that means "this computer", on a free port that changes with each start. It ends with the program.
+- **Other websites can't read it or press its buttons.** The link that opens the page holds a secret that works once. After that your browser keeps a cookie, which it sends only to an address
+  with a secret name, and every button also needs a second secret that only the page knows.
+- **A job ad can't run anything there.** Its words are shown as plain text. The program and the page check each link. One that leads to a number
+  address inside your own network, or to a usual name there like `router.lan`, is not clickable.
+  They can't know where a website sends you after a click.
+- **The page loads nothing from the internet.** The search asks the sites in the list above, as it always did.
+- **What it can't do:** protect you from a program that already runs under your name on this computer. Such a program can read your files anyway, with or without this page.
+
+Rather not? `py scanner/start.py --cli` asks the same questions in the window, and only the finished list still opens in your browser, as a file.
+
 ## How long it keeps things
 
 | What | How long |
 |---|---|
-| Your answers, job lists with their ads, your applications, alert emails that you saved, and the last question for an AI chat with its ad | until you delete them |
+| Answers that you typed on the page and that are not saved yet. The page says so then | until you close the program |
+| Your saved answers, job lists with their ads, your applications, alert emails that you saved, and the last question for an AI chat with its ad | until you delete them |
 | Small files for its own work: when it last searched, LinkedIn's numbers for places and employers, the public list of employers, a damaged file that it set aside, on a Mac the start messages | until you delete them |
 | The log of its searches: your search settings, which jobs it saw, why it left some out, and what you said about them | about 6 months (`log_days` in the settings) |
 | The full text of ads that it opened and didn't recommend, the complete list of each search, the ads of a test run (`--dry`), and the messages of the daily run | 30 days |
@@ -58,7 +74,7 @@ It doesn't look through your documents. It touches only this:
 | The numbers of the jobs that you already got, so that none comes twice | until you delete them |
 | The password for the daily email | until you take it out with `tools/email_setup.py --remove` |
 
-It cleans up with each search. After your last one, nothing goes away by itself: type 9 in the menu, and it says step by step what to delete.
+It cleans up with each search. After your last one, nothing goes away by itself: the tab **Daily & privacy** says step by step what to delete.
 
 ## LinkedIn
 

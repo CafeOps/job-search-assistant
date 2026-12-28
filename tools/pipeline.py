@@ -18,7 +18,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
-MONTH = r"(?P<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?"
+MONTH = (r"(?P<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|"
+         r"nov(?:ember)?|dec(?:ember)?)\b\.?")
+
 NTH = r"(?P<d>\d\d?)(?:st|nd|rd|th)?(?![\d:])"
 YEAR = r"[ ,-]{1,2}(?P<y>20\d\d)(?!\d)"
 FORMS = [re.compile(x, re.I) for x in (         # in this order: what one of them has read is gone for the next
@@ -87,7 +89,7 @@ def working_days(start, end):
     return sum((start + dt.timedelta(days=i)).weekday() < 5 for i in range(1, (end - start).days + 1))
 
 
-def read(text):
+def read(text: str) -> list[dict]:
     """The table in PIPELINE.md -> list of {column: text}, column names in lower case."""
     head, rows = None, []
     for line in text.splitlines():
@@ -101,6 +103,7 @@ def read(text):
     return rows
 
 
+
 def status(row):
     s = row.get("status", "").upper()
     return next((x for x in (*SENT, *CLOSED, "OUTREACH", "READY", "RATE-FIRST", "PAY CHECK") if s.startswith(x)), s.split(",")[0])
@@ -108,10 +111,15 @@ def status(row):
 
 def answered(row):
     """Did this application lead to a call or an interview? A later no doesn't undo that: "REJECTED after interview, no offer" counts."""
-    if re.search(r"\bafter (?:\w+ ){0,2}(?:interview|phone screen|call|offer)", row.get("status", ""), re.I):
+    text = row.get("status", "")
+    if re.search(r"\bafter (?:\w+ ){0,2}(?:interview|phone screen|call|offer)", text, re.I):
         return True
-    return status(row) in ANSWERED or bool(re.search(r"\b(?:interview|phone screen|call|offer)", row.get("status", ""), re.I)
-                                           and not re.search(r"\b(?:no|without|before(?: the| an| a)?) (?:interview|call|phone|offer)", row.get("status", ""), re.I))
+    if status(row) in ANSWERED:
+        return True
+    names_one = re.search(r"\b(?:interview|phone screen|call|offer)", text, re.I)
+    says_none = re.search(r"\b(?:no|without|before(?: the| an| a)?) (?:interview|call|phone|offer)", text, re.I)
+    return bool(names_one and not says_none)
+
 
 
 def pressing(row):
@@ -126,47 +134,57 @@ def source(row):
     return m.group(1).strip().lower() if m else "not recorded"
 
 
+def _urgent_without_a_day(rest):
+    """The first part of "Next step" that is urgent and has no day of its own, or None. rest: the step with each day cut out as \\0."""
+    parts = PARTS.split(re.sub(r"\.m\.(?=\s*(?:on\s+)?\0)", "m", rest))      # "10 a.m. on <day>" is one part
+    return next((x.strip() for x in parts if "\0" not in x and PRESSING.search(x)), None)
+
+
+def _look_at(row, today, due, coming, quiet):
+    """One open row: adds (the day that it sorts by, the line for the user) to what is due, what is coming or what has gone quiet."""
+    name = f"{row.get('company', '?')}, {row.get('role / req', '?')} ({status(row).lower()})"
+    step = row.get("next step", "")
+    when, ask, firm, rest = dates_in(step)
+    began = (dates_in(row.get("date", ""))[0] or [None])[0]
+    if not ask and pressing(row):         # in a file "tomorrow" means another day every day
+        ask = [m.group() for m in re.finditer(rf"\b(?:today|tonight|tomorrow)\b(?!{GAP}*\0)", rest, re.I)][:1]
+    if ask:
+        asked = '" and "'.join(ask)
+        due.append((dt.date.min, f'{name}: which day is "{asked}"? Write it as YYYY-MM-DD in "Next step". {step}'))
+    past, later = [d for d in when if d <= today], [d for d in when if d > today]
+    if later:       # an older day is then only a note ("applied 2027-01-04"), unless it was a deadline
+        past = [d for d in past if d == today or d in firm]
+    if past:
+        day = max(past)
+        due.append((day, f"{name}: {'today' if day == today else f'was due {day}'}. {step}"))
+    if later and (min(later) - today).days <= 7:
+        coming.append((min(later), f"{min(later)} {name}: {step}"))
+    if when:        # a day for something else doesn't cover an urgent part that has none
+        bare = _urgent_without_a_day(rest)
+        if bare and pressing(row) and not ask:
+            due.append((dt.date.min, f'{name}: no day to act for "{bare}". Put one in "Next step" as YYYY-MM-DD. {step}'))
+        return
+    if status(row).startswith("SUBMITTED"):
+        due.append((began or today, f"{name}: find out whether it really went out (docs/07). {step}".strip()))
+    elif ask and status(row) != "APPLIED":
+        return
+    elif status(row) in ("READY", "PAY CHECK", "RATE-FIRST", "OUTREACH"):
+        due.append((began or today, f"{name}: {step or 'decide the next step'}"))
+    elif pressing(row) and not ask:
+        due.append((dt.date.min, f'{name}: no day to act. Put one in "Next step" as YYYY-MM-DD. {step}'.strip()))
+    elif status(row) == "APPLIED" and began and working_days(began, today) >= WAIT_DAYS:
+        quiet.append((began, f"{name}: {working_days(began, today)} working days without news. Follow up once if there is a named "
+                             "contact, else mark it NO REPLY."))
+
+
 def look(rows, today):
     """-> (due, coming, quiet): lines for the user."""
     due, coming, quiet = [], [], []
     for r in rows:
-        if status(r) in CLOSED:
-            continue
-        name = f"{r.get('company', '?')}, {r.get('role / req', '?')} ({status(r).lower()})"
-        step = r.get("next step", "")
-        when, ask, firm, rest = dates_in(step)
-        began = (dates_in(r.get("date", ""))[0] or [None])[0]
-        if not ask and pressing(r):         # in a file "tomorrow" means another day every day
-            ask = [m.group() for m in re.finditer(rf"\b(?:today|tonight|tomorrow)\b(?!{GAP}*\0)", rest, re.I)][:1]
-        if ask:
-            asked = '" and "'.join(ask)
-            due.append((dt.date.min, f'{name}: which day is "{asked}"? Write it as YYYY-MM-DD in "Next step". {step}'))
-        past, later = [d for d in when if d <= today], [d for d in when if d > today]
-        if later:       # an older day is then only a note ("applied 2027-01-04"), unless it was a deadline
-            past = [d for d in past if d == today or d in firm]
-        if past:
-            day = max(past)
-            due.append((day, f"{name}: {'today' if day == today else f'was due {day}'}. {step}"))
-        if later and (min(later) - today).days <= 7:
-            coming.append((min(later), f"{min(later)} {name}: {step}"))
-        if when:        # a day for something else doesn't cover an urgent part that has none
-            parts = PARTS.split(re.sub(r"\.m\.(?=\s*(?:on\s+)?\0)", "m", rest))      # "10 a.m. on <day>" is one part
-            bare = next((x.strip() for x in parts if "\0" not in x and PRESSING.search(x)), None)
-            if bare and pressing(r) and not ask:
-                due.append((dt.date.min, f'{name}: no day to act for "{bare}". Put one in "Next step" as YYYY-MM-DD. {step}'))
-            continue
-        if status(r).startswith("SUBMITTED"):
-            due.append((began or today, f"{name}: find out whether it really went out (docs/07). {step}".strip()))
-        elif ask and status(r) != "APPLIED":
-            continue
-        elif status(r) in ("READY", "PAY CHECK", "RATE-FIRST", "OUTREACH"):
-            due.append((began or today, f"{name}: {step or 'decide the next step'}"))
-        elif pressing(r) and not ask:
-            due.append((dt.date.min, f'{name}: no day to act. Put one in "Next step" as YYYY-MM-DD. {step}'.strip()))
-        elif status(r) == "APPLIED" and began and working_days(began, today) >= WAIT_DAYS:
-            quiet.append((began, f"{name}: {working_days(began, today)} working days without news. Follow up once if there is a named "
-                                 "contact, else mark it NO REPLY."))
+        if status(r) not in CLOSED:
+            _look_at(r, today, due, coming, quiet)
     return tuple([line for _, line in sorted(x)] for x in (due, coming, quiet))
+
 
 
 def numbers(rows):
@@ -176,16 +194,20 @@ def numbers(rows):
     return len(sent), sum(good.values()), {s: (n, good[s]) for s, n in by.most_common()}
 
 
-def report(rows, today):
+def report(rows: list[dict], today: dt.date) -> str:
+    """What is due, what is coming, and how the search is going, as text for the user."""
     if not rows:
         return "PIPELINE.md has no rows yet. Every application and every contact gets one (docs/07 and docs/08)."
     due, coming, quiet = look(rows, today)
-    first = [x for x in coming if re.search(r"\b(?:interview|phone screen|call|offer|deadline)\b", x, re.I)]       # an interview on Tuesday beats an old application
+    # an interview on Tuesday beats an old application
+    first = [x for x in coming if re.search(r"\b(?:interview|phone screen|call|offer|deadline)\b", x, re.I)]
     coming = [x for x in coming if x not in first]
     out = ["FIRST", *(f"- {x}" for x in first), ""] if first else []
     out += [f"TO DO ({today})"] + [f"- {x}" for x in due or ["Nothing is due."]]
-    out += ["", "THIS WEEK"] + [f"- {x}" for x in coming] if coming else []
-    out += ["", "GONE QUIET"] + [f"- {x}" for x in quiet] if quiet else []
+    if coming:
+        out += ["", "THIS WEEK"] + [f"- {x}" for x in coming]
+    if quiet:
+        out += ["", "GONE QUIET"] + [f"- {x}" for x in quiet]
     sent, answers, by = numbers(rows)
     out += ["", "HOW IT IS GOING", f"- {sent} applications sent, {answers} led to a call or interview."]
     out += [f"- From {s}: {n} sent, {good} answered" for s, (n, good) in by.items()]
@@ -195,6 +217,7 @@ def report(rows, today):
     elif sent < CHECK_AT:
         out.append(f"- The first review comes at {CHECK_AT} applications.")
     return "\n".join(out)
+
 
 
 def main(argv=None):

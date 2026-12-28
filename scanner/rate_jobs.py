@@ -139,8 +139,10 @@ class LocalModel:
 
     def _ollama(self, place):
         """Ollama can also list models that run on its own servers. Those are never picked by themselves."""
-        here = lambda path: [m["name"] for m in self.ask(place + path, timeout=5)["models"]
-                             if not m.get("remote_host") and not m["name"].endswith("cloud")]
+        def here(path):
+            models = self.ask(place + path, timeout=5)["models"]
+            return [m["name"] for m in models if not m.get("remote_host") and not m["name"].endswith("cloud")]
+
         installed = here("/api/tags")
         try:
             running = here("/api/ps")       # the one the user has open comes first
@@ -151,7 +153,8 @@ class LocalModel:
     def _others(self, place):
         """LM Studio lists every model on the disk. The one that is loaded comes first."""
         try:
-            loaded = [m["id"] for m in self.ask(place + "/api/v0/models", timeout=5)["data"] if m.get("state") == "loaded" and not m["id"].endswith("cloud")]
+            models = self.ask(place + "/api/v0/models", timeout=5)["data"]
+            loaded = [m["id"] for m in models if m.get("state") == "loaded" and not m["id"].endswith("cloud")]
         except (NoAnswer, AttributeError, KeyError, TypeError):
             loaded = []
         return loaded, [m["id"] for m in self.ask(place + "/v1/models", timeout=5)["data"] if not m["id"].endswith("cloud")]
@@ -166,7 +169,8 @@ class LocalModel:
     def _say(self, messages):
         """-> (what the model said, whether it ran out of room)"""
         if self.ollama:     # its own address is the only one that lets us ask for enough room
-            data = {"model": self.model, "messages": messages, "stream": False, "options": {"temperature": 0, "num_ctx": CONTEXT, "num_predict": self.room}}
+            options = {"temperature": 0, "num_ctx": CONTEXT, "num_predict": self.room}
+            data = {"model": self.model, "messages": messages, "stream": False, "options": options}
             try:
                 r = self.ask(self.url + "/api/chat", data if self.think is None else {**data, "think": self.think})
             except NoAnswer as e:
@@ -202,7 +206,10 @@ def quoted(posting):
 def read_answer(reply, posting):
     """The model's lines -> {fit, why, quote, checked}. checked is False when the quote isn't in the posting or is under three words."""
     reply = re.sub(r"<think>.*?(?:</think>|$)", "", reply or "", flags=re.S)
-    line = lambda name: (re.findall(rf"^\W*(?:\d[.)]\W*)?{name}\W*[:\-]\s*(.+)$", reply, re.I | re.M) or [""])[-1]
+
+    def line(name):
+        """What the model wrote after "FIT:" and so on. The last one counts."""
+        return (re.findall(rf"^\W*(?:\d[.)]\W*)?{name}\W*[:\-]\s*(.+)$", reply, re.I | re.M) or [""])[-1]
 
     def bare(s):
         """Without what a model puts around it. It may copy the > of a quoted line along: in ">5 years" that is a sign, and stays."""
@@ -211,8 +218,10 @@ def read_answer(reply, posting):
 
     fit = re.match(r"(yes|maybe|no)\b", bare(line("FIT")).lower())
     quote = bare(re.sub(r"^([*>\s]*[\"\u201c].*[\"\u201d])[*\s]*[(\[][^()\[\]]*[)\]][*.\s]*$", r"\1", line("QUOTE")))    # "..." (from the posting)
-    parts = [squash(p) for p in re.split(r"\.{3}|\u2026|\[[^\]]*\]", quote) if squash(p)]     # "2 years ... food safety": both halves have to be there
-    why = " ".join(re.sub(r"(?i)(?:\b[a-z][a-z0-9+.-]*://|\bwww\.|\bmailto:)\S+", "", bare(line("WHY"))).split())[:MOST_WHY]      # a posting can plant a link
+    # "2 years ... food safety": both halves have to be there
+    parts = [squash(p) for p in re.split(r"\.{3}|\u2026|\[[^\]]*\]", quote) if squash(p)]
+    without_links = re.sub(r"(?i)(?:\b[a-z][a-z0-9+.-]*://|\bwww\.|\bmailto:)\S+", "", bare(line("WHY")))      # a posting can plant one
+    why = " ".join(without_links.split())[:MOST_WHY]
     words = " ".join(parts).split()         # one or two words are in almost any posting, so they show nothing
     enough = len(words) >= 3 or len("".join(words)) >= 6 and bool(re.search(NO_SPACES, quote))
     return {"fit": fit.group(1) if fit else "?", "why": why, "quote": quote,

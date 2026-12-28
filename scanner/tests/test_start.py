@@ -426,6 +426,45 @@ class Conversation(Case):
         self.assertIn("1 applications sent", t.applications([x]))
         self.assertIn("2 applications sent", t.applications([{**x, "link": "https://x/2"}]))         # another opening with the same title
 
+    def test_which_row_is_the_application_for_a_job(self):
+        x = {"company": "Diner | Co", "title": "Line Cook", "source": "linkedin", "link": "https://x/1"}
+        for sent, want in (("Applied. https://x/1", True), ("https://x/1. Called them", True), ("[ad](https://x/1)", True), ("https://x/10", False),
+                           ("https://x/1?refId=a%2Fb&x=1", True), ("https://x/1#apply", True), ("https://x/1/", True), ("**https://x/1**", True),
+                           ("Applied:https://x/1", True), ("https://x/10?refId=1", False), ("https://x/1-2", False), ("https://x/1.html", False),
+                           ("https://x/1/2", False), ("https://y/?u=https://x/1", False), ("https://y/https://x/1", False), ("", False)):
+            text = f"# Pipeline\n\n| 2027-02-10 | Diner / Co | Line  Cook |  | {sent} |  | APPLIED |\n"
+            self.assertEqual(start.is_noted(x, text), want, sent)
+            self.assertTrue(start.is_noted({**x, "link": ""}, text))
+            self.assertFalse(start.is_noted({**x, "link": "", "title": "Cook"}, text))
+        self.assertFalse(start.is_noted(x, "I looked at https://x/1 today.\n"))            # words outside the table are no application
+
+    def test_the_window_reads_older_settings_too(self):
+        file = self.folder / "scanner-config.json"
+        old = {"keywords": "cook", "wanted_titles": "cook", "exclude_postings": "Acme | Cook", "contracts": None,
+               "linkedin": {"searches": {"location": "Cork, Ireland"}, "employers": "Acme"}, "_answers": {"titles": ["cook", "chef"]}}
+        file.write_text(json.dumps(old), encoding="utf-8")
+        seen = []
+        with mock.patch.object(start.Talk, "how_is_it_going", lambda talk, cfg: seen.append(cfg) or cfg):
+            self.talk(self.web(), "4", "8")
+        cfg, = seen
+        self.assertEqual((cfg["keywords"], cfg["exclude_postings"], cfg["contracts"]), (["cook"], ["Acme | Cook"], {}))
+        self.assertEqual(cfg["linkedin"], {"searches": [{"location": "Cork, Ireland"}], "employers": ["Acme"]})
+        self.assertEqual((cfg["_answers"]["titles"], cfg["_answers"]["place"]), ("cook, chef", "Cork, Ireland"))
+
+    def test_an_application_that_can_not_be_written_is_asked_again(self):
+        """In the window. The first time another program holds the list."""
+        write, held = start.write_text, [PermissionError(13, "held")]
+
+        def once(path, body):
+            if start.Path(path).name == "PIPELINE.md" and held:
+                raise held.pop()
+            write(path, body)
+        with mock.patch.object(start, "write_text", once):
+            said, _ = self.talk(self.web(), "registered nurse", "", "Leeds", "yes", *[""] * 10, "1 applied", "1 applied", "8")
+        self.assertIn("Nothing was noted, and nothing has changed. Is one of your files open", said)
+        cfg = json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))
+        self.assertEqual((len(cfg["exclude_postings"]), (self.folder / "PIPELINE.md").read_text(encoding="utf-8").count("APPLIED")), (1, 1))
+
     def test_a_setup_that_was_interrupted_goes_on(self):
         web = self.web().add("companies.csv", "ats,name,slug,url,options\nlever,Leeds Zoo,lz,https://jobs.lever.co/lz,\n").add("postings/", [])
         first = ("registered nurse", "", "Leeds", "yes", "", "", "", "", "", "Leeds Zoo", "", "", "", "")
@@ -672,6 +711,10 @@ class Conversation(Case):
         self.assertEqual(turn({"enabled": "false"}, "")[0]["enabled"], False)
         self.assertEqual(turn({"enabled": False}, "yes")[0], {**on, "about": "about.txt"})
         self.assertEqual(turn({"enabled": False}, "yes", self.ai), ({"enabled": False}, ""))       # no app, nothing to ask
+        older = {"enabled": True, "about": "me.txt"}                                    # a yes from before the address was written down
+        self.assertEqual(turn(older, "")[0], older)
+        self.assertEqual(turn(older, "no")[0], {**older, "enabled": False})
+        self.assertEqual(turn(older, "yes")[0], on)
 
     def test_a_loosened_pay_is_also_the_new_answer(self):
         for pay, lower, changed in (("38000", "34200 a year", 34200), ("17.50", "15.75 an hour", 0)):

@@ -2,6 +2,7 @@
 .github/ISSUE_TEMPLATE/bug-report.yml
 .github/ISSUE_TEMPLATE/config.yml
 .github/ISSUE_TEMPLATE/trade-or-site.yml
+.github/workflows/page.yml
 .github/workflows/release.yml
 .github/workflows/tests-mac.yml
 .github/workflows/tests.yml
@@ -27,16 +28,15 @@ docs/09-tool-setup.md
 docs/10-offers.md
 docs/11-replies.md
 docs/architecture.md
+docs/assets/app-dark.png
+docs/assets/app-light.png
 docs/assets/badge-license.svg
 docs/assets/badge-search.svg
 docs/assets/badge-systems.svg
 docs/assets/before-after-phone.png
 docs/assets/before-after.png
-docs/assets/jobs-dark.png
-docs/assets/jobs-light.png
 docs/assets/resume.png
 docs/assets/social-preview.png
-docs/assets/window.png
 docs/persona/1-evidence-sweep.md
 docs/persona/2-deep-interview.md
 docs/persona/3-positioning.md
@@ -102,6 +102,7 @@ prompts/2-screen-job.md
 prompts/3-cover-letter.md
 prompts/4-interview-prep.md
 prompts/5-linkedin-and-messages.md
+pyproject.toml
 scanner/config.example.json
 scanner/engine/__init__.py
 scanner/engine/contracts.py
@@ -165,6 +166,7 @@ scanner/tests/test_insights.py
 scanner/tests/test_linkedin.py
 scanner/tests/test_local_ai.py
 scanner/tests/test_page.py
+scanner/tests/test_page_in_browser.py
 scanner/tests/test_pay.py
 scanner/tests/test_places.py
 scanner/tests/test_rate_jobs.py
@@ -177,6 +179,10 @@ scanner/tests/test_sources.py
 scanner/tests/test_start.py
 scanner/tests/test_state.py
 scanner/tests/test_vacancies.py
+scanner/tests/test_web.py
+scanner/ui.html
+scanner/web.py
+scanner/web_view.py
 start.bat
 templates/apply-handoff.md
 templates/persona/COVERAGE.md

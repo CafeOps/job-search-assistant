@@ -1,0 +1,27 @@
+name: the page in a real browser
+# Edge on Windows and Chrome on Linux, which these machines have. In a file of its own: when a browser has a bad day, neither the badge on the
+# front page nor a release waits for it. It opens our own page only, with a pretend internet behind it.
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  page:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Somebody types, clicks and reads
+        env:
+          BROWSER_TEST: "1"
+        run: python -m unittest discover -v -s scanner/tests -p "test_page_in_browser.py"

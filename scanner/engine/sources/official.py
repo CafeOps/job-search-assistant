@@ -75,7 +75,8 @@ class NhsJobs(Official):
 
     def ask(self, word, place, ctx):
         distance = next((p.get("distance") for p in ctx.settings.searches() if str(p["location"]) == place and p.get("distance")), 15)
-        q = {"keyword": word, "limit": 100, **({"location": town_of(place), "distance": distance} if place else {})}       # LinkedIn's "Manchester Area" is unknown there
+        where = {"location": town_of(place), "distance": distance} if place else {}       # LinkedIn's "Manchester Area" is unknown there
+        q = {"keyword": word, "limit": 100, **where}
 
         def make(v):
             towns = [text(x.text) for x in v.iter("location")]

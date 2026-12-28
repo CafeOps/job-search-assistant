@@ -8,6 +8,8 @@ import xml.etree.ElementTree as ET
 
 from linkedin_jobs import NO_CERTIFICATES, NOT_ALLOWED, TOO_BIG, explain, paragraphs
 
+from ..jobs import whole
+
 SOURCES, BOARDS = {}, {}
 PROLOG = re.compile(r"(?:\s+|<!--.*?-->|<\?.*?\?>)*", re.S)      # what XML allows before a document type
 
@@ -28,7 +30,10 @@ class Context:
         self.hours = hours or settings.max_age_hours        # how far back to look
         self.lookups = {} if lookups is None else lookups   # kept between runs
         self.progress = progress
-        self.window = lambda name: self.hours               # how far back for one employer. The scan replaces it
+
+    def window(self, name):
+        """How far back to look for one employer. The scan puts its own answer here."""
+        return self.hours
 
 
 class Source:
@@ -114,7 +119,7 @@ def fetch_json(ctx, url, data=None):
     if status != 200:
         raise SourceError(reason(status, "name"))
     try:
-        return json.loads(body)
+        return whole(json.loads(body))
     except ValueError:
         raise SourceError("the answer was not what a job feed looks like") from None
 
@@ -152,7 +157,7 @@ def job_data(page):
     """The posting as many sites write it for search engines (schema.org JobPosting), or {}."""
     for block in re.findall(r"""(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>""", page or ""):
         try:
-            found = json.loads(html.unescape(block) if "&quot;" in block else block, strict=False)
+            found = whole(json.loads(html.unescape(block) if "&quot;" in block else block, strict=False))
         except ValueError:
             continue
         todo = found if isinstance(found, list) else [found, *(found.get("@graph") or [])] if isinstance(found, dict) else []
@@ -175,7 +180,8 @@ def read_page(job, ctx, label, address=None):
     pay = facts.get("baseSalary") if isinstance(facts.get("baseSalary"), dict) else {}
     value = pay.get("value") if isinstance(pay.get("value"), dict) else {}
     if value.get("minValue") and not job.get("salary_box") and not job.get("salary_struct"):
-        job["salary_struct"] = {"min": value["minValue"], "max": value.get("maxValue"), "currency": pay.get("currency"), "interval": value.get("unitText")}
+        job["salary_struct"] = {"min": value["minValue"], "max": value.get("maxValue"), "currency": pay.get("currency"),
+                                "interval": value.get("unitText")}
     if facts.get("employmentType") and not job.get("type"):
         kinds = facts["employmentType"] if isinstance(facts["employmentType"], list) else [facts["employmentType"]]
         job["type"] = ", ".join(str(k).replace("_", "-").lower() for k in kinds)

@@ -20,10 +20,11 @@ from .jobs import norm_company
 from .sources import BOARDS, SourceError
 from .sources.base import reason
 
-MORE = re.compile(r"""href=["']([^"'#]+)["'][^>]*>(?:(?!</a>).)*?(?:career|jobs?\b|openings|vacanc|opportunit|join us|work (?:with|at))""", re.I | re.S)
+MORE = re.compile(r"""href=["']([^"'#]+)["'][^>]*>(?:(?!</a>).)*?"""
+                  r"""(?:career|jobs?\b|openings|vacanc|opportunit|join us|work (?:with|at))""", re.I | re.S)
 
 
-def recognise(text):
+def recognise(text: str) -> list[tuple[str, dict]]:
     """The job systems named in a link or a page -> [(ats, fields)]."""
     text = html.unescape(text).replace("\\/", "/")
     return [(name, fields) for name, board in sorted(BOARDS.items()) for fields in [board.entry_from(text)] if fields]
@@ -60,7 +61,7 @@ def look(link, client):
 LIST, LIST_DAYS = "https://storage.stapply.ai/jobs/v1/companies.csv", 30
 
 
-def employer_list(ctx, folder):
+def employer_list(ctx, folder) -> list[dict]:
     """-> the rows of the open list whose job system the scan can read. Raises SourceError."""
     file = Path(folder) / "employers.csv"
     if not file.exists() or time.time() - file.stat().st_mtime > LIST_DAYS * 86400:
@@ -75,7 +76,17 @@ def employer_list(ctx, folder):
     return [r for r in csv.DictReader(io.StringIO(file.read_text(encoding="utf-8"))) if r.get("ats") in BOARDS and r.get("name")]
 
 
-def by_name(name, rows, most=8):
+def _watchlist_fields(row):
+    """What a watchlist entry for a row of the employer list needs, or None."""
+    found = dict(recognise(row["url"])).get(row["ats"])
+    if found:
+        return found
+    if BOARDS[row["ats"]].fields == ("host",) and "." in row["slug"]:
+        return {"host": row["slug"]}
+    return None
+
+
+def by_name(name: str, rows: list[dict], most: int = 8) -> list[dict]:
     """-> watchlist entries for employers with this name, the closest first."""
     wanted = norm_company(name)
     if not wanted:          # "&" names nobody
@@ -85,13 +96,14 @@ def by_name(name, rows, most=8):
         theirs = norm_company(r["name"])
         if not re.search(r"(?<!\w)" + r"(?!\w).*(?<!\w)".join(map(re.escape, wanted.split())) + r"(?!\w)", theirs):
             continue
-        fields = dict(recognise(r["url"])).get(r["ats"]) or ({"host": r["slug"]} if BOARDS[r["ats"]].fields == ("host",) and "." in r["slug"] else None)
+        fields = _watchlist_fields(r)
         if fields:
-            close.append(((theirs != wanted, not theirs.startswith(wanted), len(theirs)), {"company": r["name"], "ats": r["ats"], **fields}))
+            closeness = (theirs != wanted, not theirs.startswith(wanted), len(theirs))
+            close.append((closeness, {"company": r["name"], "ats": r["ats"], **fields}))
     return [entry for _, entry in sorted(close, key=lambda x: x[0])[:most]]
 
 
-def on_linkedin(link, company, ctx):
+def on_linkedin(link: str, company: str, ctx) -> str | None:
     """The employer's exact name on LinkedIn, for linkedin.employers, or None. The name comes from the user or the address."""
     host = urllib.parse.urlparse(link if "://" in link else "https://" + link).netloc.lower()
     parts = [p for p in host.split(".") if p not in ("www", "careers", "career", "jobs", "job", "work", "en")]
@@ -99,7 +111,7 @@ def on_linkedin(link, company, ctx):
     return hit["name"] if hit else None
 
 
-def find(link, company, ctx):
+def find(link: str, company: str, ctx) -> tuple[dict, list[dict]]:
     """-> (watchlist entry, jobs found). Raises SourceError with a message for the user."""
     if "://" not in link:
         link = "https://" + link

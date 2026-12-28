@@ -10,7 +10,17 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 from pathlib import Path
+
+
+def ends_inside_a_line(file):
+    """A full disk or a power cut can leave half a line at the end."""
+    if not file.exists() or not file.stat().st_size:
+        return False
+    with open(file, "rb") as f:
+        f.seek(-1, os.SEEK_END)
+        return f.read() != b"\n"
 
 
 class RunLog:
@@ -18,12 +28,16 @@ class RunLog:
         self.folder, self.keep_days = Path(folder), keep_days
 
     def add(self, lines, when=None):
-        """Append lines (dicts with a 'kind')."""
+        """Append lines (dicts with a 'kind'). All in one piece, because a search and a click can write at the same time, and never behind
+        half a line, which would damage the first one of these too."""
         when = when or dt.datetime.now(dt.timezone.utc)
         self.folder.mkdir(parents=True, exist_ok=True)
-        with open(self.folder / f"{when:%Y-%m}.jsonl", "a", encoding="utf-8") as f:
-            for line in lines:
-                f.write(json.dumps({"at": when.isoformat(timespec="seconds"), **line}, ensure_ascii=False) + "\n")
+        file = self.folder / f"{when:%Y-%m}.jsonl"
+        new = [json.dumps({"at": when.isoformat(timespec="seconds"), **line}, ensure_ascii=False) + "\n" for line in lines]
+        if ends_inside_a_line(file):
+            new.insert(0, "\n")
+        with open(file, "a", encoding="utf-8") as f:
+            f.write("".join(new))
 
     def lines(self, days=30, now=None):
         """Every line of the last days, oldest first. A damaged line is skipped."""

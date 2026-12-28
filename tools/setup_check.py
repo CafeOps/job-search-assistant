@@ -29,6 +29,7 @@ import paths  # noqa: E402
 ROOT = paths.kit_root()
 
 POINTER = "A job-hunt folder of the Job Search Assistant"
+DOWNLOAD = "https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip"
 
 
 def has_module(name):
@@ -163,10 +164,12 @@ def abilities(data, os_name, linkedin=True):
     ok, detail = scheduler_state(os_name)
     rows.append(("Scheduler for the daily scan", "yes" if ok else "NO", detail))
     own, in_sandbox = probably_own_computer(data)
-    rows.append(("Runs on the user's own computer", "probably yes" if own else "probably NO",
-                 "home folder and data folder look like a real user machine" if own else
-                 ("paths look like a sandbox" if in_sandbox else "home or data folder not usable")
-                 + ". If this is a cloud sandbox, the daily scan and email must be set up on the user's own computer."))
+    if own:
+        why = "home folder and data folder look like a real user machine"
+    else:
+        why = "paths look like a sandbox" if in_sandbox else "home or data folder not usable"
+        why += ". If this is a cloud sandbox, the daily scan and email must be set up on the user's own computer."
+    rows.append(("Runs on the user's own computer", "probably yes" if own else "probably NO", why))
     rows.append(("Browser control", "ask the AI tool", "Cannot be probed from Python. Ask the AI tool whether it can "
                  "drive a browser, then test it as described in docs/07."))
     rows.append(("File uploads", "ask the AI tool", "Cannot be probed from Python. Ask the AI tool whether the user "
@@ -174,16 +177,8 @@ def abilities(data, os_name, linkedin=True):
     return rows
 
 
-def check(data, write=True):
-    rows, fixes = [], []
 
-    def row(item, ok, detail, fix=None):
-        rows.append((item, "OK" if ok else "MISSING", detail))
-        if not ok and fix:
-            fixes.append(f"- {item}: {fix}")
-
-    os_name, version = system_name()
-    row("Operating system", True, f"{os_name} {version}")
+def _check_python(row):
     v = sys.version_info
     row("Python", v >= (3, 9), f"{v.major}.{v.minor}.{v.micro} at {sys.executable}",
         "Install Python from python.org (the big button, nothing to tick). "
@@ -194,11 +189,18 @@ def check(data, write=True):
         "This Python belongs to another app and its path changes when that app updates, so the daily scan would stop. "
         "With the user's OK: `winget install Python.Python.3.12`, then use `py -3`.")
 
-    listed = ROOT / "tools" / "kit_files.txt"         # guides, templates and the example resumes: an AI that fetched single files lacks some
-    missing = [f for f in listed.read_text(encoding="utf-8").split("\n") if f and not (ROOT / f).exists()] if listed.exists() else ["tools/kit_files.txt"]
-    row("Kit files complete", not missing, "every file is there" if not missing else f"{len(missing)} missing, like {', '.join(missing[:3])}",
-        "The download is incomplete. Download the whole ZIP again, not single files: https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip")
 
+def _check_kit_files(row):
+    listed = ROOT / "tools" / "kit_files.txt"         # guides, templates and the example resumes: an AI that fetched single files lacks some
+    if listed.exists():
+        missing = [f for f in listed.read_text(encoding="utf-8").split("\n") if f and not (ROOT / f).exists()]
+    else:
+        missing = ["tools/kit_files.txt"]
+    row("Kit files complete", not missing, "every file is there" if not missing else f"{len(missing)} missing, like {', '.join(missing[:3])}",
+        f"The download is incomplete. Download the whole ZIP again, not single files: {DOWNLOAD}")
+
+
+def _check_data_folder(row, data, write):
     if write:
         try:
             data.mkdir(parents=True, exist_ok=True)
@@ -216,16 +218,20 @@ def check(data, write=True):
         "Optional: the data folder is inside a synced folder (OneDrive, iCloud, Dropbox, Google Drive), so your "
         "personal files will sync to that cloud service. Tell the user; move it only if they ask.")
 
-    if os_name == "macOS":
-        folders = [("the kit", ROOT)]
-        if paths.is_chosen() or data.exists():          # before the user picks one, it is only a default
-            folders.append(("the job-hunt folder", data))
-        held = " and ".join(name for name, folder in folders if mac_keeps_out(folder))
-        row("Folders the daily search can use", not held, f"in a guarded folder: {held}" if held else "nothing is in a guarded folder",
-            f"macOS blocks daily programs in Downloads, Desktop, Documents and iCloud Drive. In one of them now: {held}. "
-            "Needed only for the daily search: move it to the home folder. A moved job-hunt folder is chosen again with "
-            "tools/setup_check.py --data-dir.")
 
+def _check_mac_folders(row, data):
+    folders = [("the kit", ROOT)]
+    if paths.is_chosen() or data.exists():          # before the user picks one, it is only a default
+        folders.append(("the job-hunt folder", data))
+    held = " and ".join(name for name, folder in folders if mac_keeps_out(folder))
+    row("Folders the daily search can use", not held, f"in a guarded folder: {held}" if held else "nothing is in a guarded folder",
+        f"macOS blocks daily programs in Downloads, Desktop, Documents and iCloud Drive. In one of them now: {held}. "
+        "Needed only for the daily search: move it to the home folder. A moved job-hunt folder is chosen again with "
+        "tools/setup_check.py --data-dir.")
+
+
+def _check_programs(row, os_name):
+    """The add-ons and programs that some steps need."""
     resume_tools = f"`{paths.pip_line('python-docx', 'pypdfium2', 'pillow', 'pypdf')}`"
     row("PDF text tool (pdftotext)", bool(tool("pdftotext")), tool("pdftotext") or "not found",
         "Optional. Helps read old PDF resumes. Windows: `winget install oschwartz10612.Poppler`, "
@@ -242,7 +248,27 @@ def check(data, write=True):
         f"Needed only to look at the finished resume page: {resume_tools}")
     row("git (optional)", bool(tool("git")), tool("git") or "not found",
         "Not needed. The kit works from a downloaded ZIP.")
+
+
+def check(data, write=True):
+    """-> (the system's name, rows of (item, OK or MISSING, detail), a line for each thing to fix)."""
+    rows, fixes = [], []
+
+    def row(item, ok, detail, fix=None):
+        rows.append((item, "OK" if ok else "MISSING", detail))
+        if not ok and fix:
+            fixes.append(f"- {item}: {fix}")
+
+    os_name, version = system_name()
+    row("Operating system", True, f"{os_name} {version}")
+    _check_python(row)
+    _check_kit_files(row)
+    _check_data_folder(row, data, write)
+    if os_name == "macOS":
+        _check_mac_folders(row, data)
+    _check_programs(row, os_name)
     return os_name, rows, fixes
+
 
 
 def report(data, os_name, rows, fixes, abil):
@@ -273,8 +299,47 @@ def note(data, os_name):
                "The files here belong to the user. `PROGRESS.md` says where things stand.\n")
     for name, text in (("AGENTS.md", pointer), ("CLAUDE.md", "@AGENTS.md\n"), ("GEMINI.md", "@AGENTS.md\n")):
         file = data / name
-        if not file.exists() or (name == "AGENTS.md" and POINTER in file.read_text(encoding="utf-8", errors="replace")):       # the kit may have moved
+        # ours is written again: the kit may have moved
+        if not file.exists() or (name == "AGENTS.md" and POINTER in file.read_text(encoding="utf-8", errors="replace")):
             file.write_text(text, encoding="utf-8")
+
+
+def _choose_data_dir(argv):
+    """--data-dir <path>: remember the folder and put the empty profile files into it."""
+    i = argv.index("--data-dir")
+    if i + 1 >= len(argv):
+        sys.exit("--data-dir needs a folder path.")
+    wanted = Path(argv[i + 1]).expanduser().resolve()
+    folder = paths.own_folder(wanted)
+    if folder.is_file():
+        sys.exit(f"{folder} is a file, not a folder. Pick another folder.")
+    if paths.inside(folder, ROOT):
+        sys.exit("That folder is inside the kit folder. Personal files must live OUTSIDE the kit, so updating "
+                 "or sharing the kit can never touch them. Pick another folder, for example Job Hunt in your home folder.")
+    data = paths.set_data_dir(folder)
+    if folder != wanted:
+        print(f"{wanted} holds other things, so the files go in {data}. Tell the user that this is their job-hunt folder.")
+    print(f"Data folder set to: {data}")
+    new = [t for t in sorted((ROOT / "templates" / "profile").iterdir()) if t.is_file() and not (data / t.name).exists()]
+    for t in new:
+        shutil.copy(t, data / t.name)
+    print(f"Empty profile files added: {len(new)}. Files that were already there were left alone.")
+    if paths.in_cloud_sync(data):
+        print("WARNING: this folder is inside a cloud-synced location (OneDrive, iCloud, Dropbox or Google "
+              "Drive). Your personal files will sync to that service. Tell the user; move it only if they ask.")
+
+
+def _save_report(data, report_text):
+    """SETUP.md and the other notes in the data folder. A folder that can't be written is left alone."""
+    try:
+        ours = data / "SETUP.md"
+        # never over a file of the user
+        if not ours.exists() or ours.read_text(encoding="utf-8", errors="replace").startswith("# Setup check ("):
+            ours.write_text(report_text, encoding="utf-8")
+        if paths.is_chosen():
+            note(data, " ".join(system_name()).strip())
+    except OSError:
+        pass
 
 
 def main(argv=None):
@@ -283,27 +348,7 @@ def main(argv=None):
     if read_only and "--data-dir" in argv:
         sys.exit("--check writes nothing, so it can't be combined with --data-dir. Run them one after the other.")
     if "--data-dir" in argv:
-        i = argv.index("--data-dir")
-        if i + 1 >= len(argv):
-            sys.exit("--data-dir needs a folder path.")
-        wanted = Path(argv[i + 1]).expanduser().resolve()
-        folder = paths.own_folder(wanted)
-        if folder.is_file():
-            sys.exit(f"{folder} is a file, not a folder. Pick another folder.")
-        if paths.inside(folder, ROOT):
-            sys.exit("That folder is inside the kit folder. Personal files must live OUTSIDE the kit, so updating "
-                     "or sharing the kit can never touch them. Pick another folder, for example Job Hunt in your home folder.")
-        data = paths.set_data_dir(folder)
-        if folder != wanted:
-            print(f"{wanted} holds other things, so the files go in {data}. Tell the user that this is their job-hunt folder.")
-        print(f"Data folder set to: {data}")
-        new = [t for t in sorted((ROOT / "templates" / "profile").iterdir()) if t.is_file() and not (data / t.name).exists()]
-        for t in new:
-            shutil.copy(t, data / t.name)
-        print(f"Empty profile files added: {len(new)}. Files that were already there were left alone.")
-        if paths.in_cloud_sync(data):
-            print("WARNING: this folder is inside a cloud-synced location (OneDrive, iCloud, Dropbox or Google "
-                  "Drive). Your personal files will sync to that service. Tell the user; move it only if they ask.")
+        _choose_data_dir(argv)
     elif not paths.is_chosen():
         print("No data folder chosen yet. Ask the user where to keep their job-hunt files (suggest "
               "\"Job Hunt\" in their home folder, outside OneDrive), then run: "
@@ -319,16 +364,10 @@ def main(argv=None):
     if read_only:
         out += "\n(--check: read-only run. Nothing was written, no folder was created, SETUP.md was not updated.)\n"
     else:
-        try:
-            ours = data / "SETUP.md"
-            if not ours.exists() or ours.read_text(encoding="utf-8", errors="replace").startswith("# Setup check ("):       # never over a file of the user
-                ours.write_text(out, encoding="utf-8")
-            if paths.is_chosen():
-                note(data, " ".join(system_name()).strip())
-        except OSError:
-            pass
+        _save_report(data, out)
     print(out)
     print(next_step.describe(data))
+
 
 
 if __name__ == "__main__":

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.3.0 (December 2026)
+
+The job search is a page in your browser now.
+
+New:
+- **A page instead of the black window.** Double-click **start** as before. Your questions, your jobs, your applications and the daily search are on one page in your own browser, on a phone-sized screen
+  too, light or dark. It comes from your own computer, no other computer can open it, and it loads nothing from the internet: [how it is protected](SECURITY.md#the-page-in-your-browser).
+- Each job has buttons: open the ad, good fit, not for me, I applied, copy for AI. Each answer can be taken back.
+- What you typed stays on the page while the program runs, and a search can be stopped.
+- The window still works: `py scanner/start.py --cli`.
+
+Repaired:
+- "You pay 35 for your background check" was shown as the pay of the job. It no longer is. And when an ad asks you for money, bank details or a copy of your ID, the job gets a warning. It goes by words, so it can't notice every such ad.
+- "I applied" for a job without a link was confirmed, but not written down. Now it is. When a file can't be written, because Excel has it open or the disk is full, the program says so and puts back what was there.
+- Half a character in a job title could end the whole search.
+- After the computer slept for hours in the middle of a search, a second search could start beside it.
+
+For people who read the code: the dense places are written out, with the same results. A style check and a test that clicks through the page in a real browser run with every change, and a Mac runs the tests before each release.
+
 ## 2.2.5 (December 2026)
 
 A way in that needs nothing at all, and examples that sound like four different people.

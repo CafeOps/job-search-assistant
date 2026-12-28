@@ -75,13 +75,17 @@ def _filled_before(folder):
         return False
 
 
+OLD_PAPERS = (".docx", ".doc", ".pdf", ".txt", ".rtf", ".odt", ".pages", ".jpg", ".jpeg", ".png")
+
+
 def _for_everything(folder):
     """Documents, the home folder and other places with a life of their own. A new folder with an old resume in it is none of them."""
     if folder == Path.home().resolve() or folder == folder.parent:
         return True
     inside = [x for x in folder.iterdir() if not x.name.startswith(".") and x.name.lower() not in ("desktop.ini", "thumbs.db")]
-    return (len(inside) > 5 or any(x.is_dir() or x.suffix.lower() not in (".docx", ".doc", ".pdf", ".txt", ".rtf", ".odt", ".pages", ".jpg", ".jpeg", ".png") for x in inside)
-            or bool(inside) and folder.name.lower() in ("documents", "desktop", "downloads", "onedrive"))
+    if len(inside) > 5 or any(x.is_dir() or x.suffix.lower() not in OLD_PAPERS for x in inside):
+        return True
+    return bool(inside) and folder.name.lower() in ("documents", "desktop", "downloads", "onedrive")
 
 
 def own_folder(path):

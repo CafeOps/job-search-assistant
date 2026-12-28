@@ -73,7 +73,8 @@ class LinkedInSource(Source):
                 ctx.report.searches.append({"search": tag, "found": len(r["jobs"]), "new": len(fresh), "status": r["status"],
                                             **({"more": True} if r["more"] else {})})
                 if r["warning"]:
-                    ctx.report.problem(f"LinkedIn search '{tag}': {r['warning']}", "LinkedIn search warning: " + r["warning"].split("'")[0].split(":")[0])
+                    code = "LinkedIn search warning: " + r["warning"].split("'")[0].split(":")[0]
+                    ctx.report.problem(f"LinkedIn search '{tag}': {r['warning']}", code)
                 if r["status"] != 200:
                     skipped.append((tag, r["status"]))
         if skipped:

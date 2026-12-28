@@ -344,16 +344,18 @@ def parse_cards(page):
 REMOTE_YES = re.compile(
     r"#li-remote|\b(?:fully|100 ?%|completely|entirely|permanently) remote\b|\bremote(?:ly)?[- ](?:first|position|role|job|opportunity|work(?:ing)?|"
     r"within|across|anywhere|in (?:canada|the (?:us|uk|united|eu))|\(?(?:canada|us|uk|usa|ontario)\b)|\b(?:work|working|based) (?:fully )?remotely\b|"
-    r"\bwork(?:ing)? from (?:home|anywhere)\b|\bhome[- ]based (?:role|position|job)|\b(?:location|workplace|work type|work arrangement)\W{1,3}remote\b|"
+    r"\bwork(?:ing)? from (?:home|anywhere)\b|\bhome[- ]based (?:role|position|job)|"
+    r"\b(?:location|workplace|work type|work arrangement)\W{1,3}remote\b|"
     r"\bthis (?:is a|role is|position is|job is) (?:\w+ ){0,3}remote\b", re.I)
 REMOTE_NO = re.compile(
-    r"#li-(?:hybrid|onsite)|\b(?:not|no|isn't|cannot|can't|unable to) (?:\w+ ){0,5}remote(?:ly)?\b(?!(?: work(?:ing)?)? experience)|\bhybrid[- ](?:work|role|position|job|schedule|model|"
-    r"arrangement|environment|setup|basis|opportunity)|\b(?:is|be|model|type|arrangement|location|workplace|style)\W{1,3}(?:a )?hybrid\b|\(hybrid\)|"
+    r"#li-(?:hybrid|onsite)|\b(?:not|no|isn't|cannot|can't|unable to) (?:\w+ ){0,5}remote(?:ly)?\b(?!(?: work(?:ing)?)? experience)|"
+    r"\bhybrid[- ](?:work|role|position|job|schedule|model|arrangement|environment|setup|basis|opportunity)|"
+    r"\b(?:is|be|model|type|arrangement|location|workplace|style)\W{1,3}(?:a )?hybrid\b|\(hybrid\)|"
     r"\b(?:fully |100% )?(?:on-?site|in[- ](?:office|person)) (?:role|position|job|only|5 days|five days)|"
     r"\b(?:\d|two|three|four|five)\+? days? (?:a|per|/) ?week (?:in|on|at)[- ]", re.I)
-
-
-NOT_OFFERED = re.compile(r"(?:remote(?: work(?:ing)?)?|work(?:ing)? from home|\bwfh)\b[^.\n]{0,25}\b(?:is|are) not (?:available|offered|possible|an option|allowed|permitted)", re.I)
+NOT_OFFERED = re.compile(
+    r"(?:remote(?: work(?:ing)?)?|work(?:ing)? from home|\bwfh)\b[^.\n]{0,25}\b(?:is|are) not "
+    r"(?:available|offered|possible|an option|allowed|permitted)", re.I)
 
 
 def says_remote(title, place, text):
@@ -395,27 +397,36 @@ def near(location, jobs):
     return not parts or len(jobs) < 5 or any(re.search(r"(?<!\w)" + re.escape(p) + r"(?!\w)", where) for p in parts)
 
 
+SMALL_WORDS = {"the", "of", "and", "inc", "ltd", "llc", "limited", "plc", "co"}       # they say nothing about which employer it is
+
+
 def alike(asked, offered):
     """Is this the employer that was asked for? Every word of the shorter name has to be in the longer one."""
-    words = lambda s: {w for w in re.findall(r"\w+", s.lower()) if w not in ("the", "of", "and", "inc", "ltd", "llc", "limited", "plc", "co")}
-    a, b = words(asked), words(offered)
-    joined = lambda s: re.sub(r"\W+", "", s.lower())
-    return bool(a and b and (a <= b or b <= a)) or joined(asked) in joined(offered)
+    a, b = (set(re.findall(r"\w+", name.lower())) - SMALL_WORDS for name in (asked, offered))
+    if a and b and (a <= b or b <= a):
+        return True
+    joined_a, joined_b = (re.sub(r"\W+", "", name.lower()) for name in (asked, offered))
+    return joined_a in joined_b
 
 
 # LinkedIn finds "Houston, Texas", but nothing for "Houston, TX", and for "New York, NY" a village called Nyack.
 REGIONS = dict(x.split(" ", 1) for x in (
-    "AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|"
-    "IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|"
-    "NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|"
-    "TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming|AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|"
-    "NS Nova Scotia|ON Ontario|PE Prince Edward Island|QC Quebec|SK Saskatchewan|UK United Kingdom|USA United States|US United States|"
+    "AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|"
+    "FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|"
+    "MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|"
+    "NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|"
+    "PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|"
+    "WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming|"
+    "AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|NS Nova Scotia|ON Ontario|"
+    "PE Prince Edward Island|QC Quebec|SK Saskatchewan|UK United Kingdom|USA United States|US United States|"
     "NSW New South Wales|QLD Queensland|VIC Victoria|TAS Tasmania|ACT Australian Capital Territory").split("|"))
 # Two letters can also mean a country or an Australian state: "Berlin, DE" is not in Delaware. The town tells. A short list, extend it.
 BY_TOWN = {
-    "DE": ("Germany", "berlin|hamburg|munich|m\u00fcnchen|cologne|k\u00f6ln|frankfurt(?: am main)?|stuttgart|d\u00fcsseldorf|dusseldorf|leipzig|dresden|hannover|hanover|nuremberg|walldorf"),
+    "DE": ("Germany", "berlin|hamburg|munich|m\u00fcnchen|cologne|k\u00f6ln|frankfurt(?: am main)?|stuttgart|d\u00fcsseldorf|dusseldorf|"
+                      "leipzig|dresden|hannover|hanover|nuremberg|walldorf"),
     "NL": ("Netherlands", "amsterdam|rotterdam|the hague|den haag|utrecht|eindhoven|groningen|tilburg|breda|nijmegen|haarlem|arnhem|amersfoort"),
-    "CA": ("Canada", "toronto|vancouver|montreal|montr\u00e9al|ottawa|calgary|edmonton|winnipeg|mississauga|brampton|halifax|markham|kitchener|saskatoon|regina"),
+    "CA": ("Canada", "toronto|vancouver|montreal|montr\u00e9al|ottawa|calgary|edmonton|winnipeg|mississauga|brampton|halifax|markham|"
+                     "kitchener|saskatoon|regina"),
     "IN": ("India", "mumbai|bangalore|bengaluru|delhi|hyderabad|pune|chennai|gurgaon|gurugram|noida|kolkata|ahmedabad|jaipur"),
     "IL": ("Israel", "tel aviv(?:-yafo)?|jerusalem|haifa|herzliya|petah tikva|netanya|ra'anana|rehovot"),
     "ID": ("Indonesia", "jakarta|surabaya|bandung|medan|denpasar"),
@@ -457,18 +468,23 @@ def place_parts(name):
     return [re.sub(r"[^\w\s]", "", p).strip().lower() for p in name.split(",")]
 
 
+def is_area(hit):
+    return bool(re.search(r"\barea\b", hit["displayName"], re.I))
+
+
 def town_first(name, hits):
-    """LinkedIn answers "columbus" with the whole metro area and "new york" with the whole state, and then "within 30 miles" brings jobs 80 miles away.
-    The town itself is meant."""
+    """LinkedIn answers "columbus" with the whole metro area and "new york" with the whole state, and then "within 30 miles"
+    brings jobs 80 miles away. The town itself is meant."""
     if not hits:
         return hits
-    is_area = lambda h: re.search(r"\barea\b", h["displayName"], re.I)
-    town, (first, _, rest) = place_parts(name)[0], hits[0]["displayName"].partition(",")
+    town = place_parts(name)[0]
+    first, _, rest = hits[0]["displayName"].partition(",")
+    same = []
     if is_area(hits[0]):
         region = re.sub(r"\s*(?:metropolitan )?area\b", "", rest, flags=re.I).strip().lower()     # not London in Ontario
         same = [h for h in hits if place_parts(h["displayName"])[0] == town and region in h["displayName"].lower() and not is_area(h)]
-    else:
-        same = [h for h in hits if place_parts(h["displayName"])[:2] == [town, town]] if place_parts(first)[0] == town and "," not in rest else []       # New York, New York
+    elif place_parts(first)[0] == town and "," not in rest:
+        same = [h for h in hits if place_parts(h["displayName"])[:2] == [town, town]]       # New York, New York
     return same or hits
 
 
@@ -505,12 +521,13 @@ class LinkedIn:
             return False
         if full != name:
             town, last = place_parts(full)[0], place_parts(full)[-1]
-            first = lambda h: place_parts(h["displayName"])[0]
-            if not any(first(h) == town and last in place_parts(h["displayName"]) for h in hits):     # "Berlin, DE" can answer Delaware
+            offered = [place_parts(h["displayName"]) for h in hits]
+            if not any(parts[0] == town and last in parts for parts in offered):     # "Berlin, DE" can answer Delaware
                 more = self._offers(kind, full)
                 if more is None:
                     return False
-                name, hits = full, sorted((h for h in more if town in first(h)), key=lambda h: first(h) != town) or hits
+                with_town = [h for h in more if town in place_parts(h["displayName"])[0]]
+                name, hits = full, sorted(with_town, key=lambda h: place_parts(h["displayName"])[0] != town) or hits
         exact = [h for h in hits if h["displayName"].lower() == name.strip().lower()]
         # "Acme Health" must not become "Acme Cleaning".
         good = town_first(name, hits) if kind == "GEO" else [h for h in hits if alike(name, h["displayName"])]
@@ -662,8 +679,10 @@ def use_tool(li, name, args):
         word, place, company = (str(args.get(k) or "").strip() for k in ("keyword", "location", "company"))
         if not place or not (word or company):
             return "Give a keyword and a location, for example keyword 'nurse' and location 'Leeds, England'.", True
-        r = li.search(word, place, int(args.get("hours") or 72), 1, args.get("distance"), str(args.get("remote")).lower() in ("true", "yes", "1"), [company] if company else [])
-        problem = " ".join(x for x in (r["warning"], "" if r["status"] == 200 else explain(r["status"]) + ". Wait a minute, then try once more.") if x)
+        remote = str(args.get("remote")).lower() in ("true", "yes", "1")
+        r = li.search(word, place, int(args.get("hours") or 72), 1, args.get("distance"), remote, [company] if company else [])
+        refused = "" if r["status"] == 200 else f"{explain(r['status'])}. Wait a minute, then try once more."
+        problem = " ".join(x for x in (r["warning"], refused) if x)
         lines = [f"{j['id']} ({j['posted'] or 'date unknown'}) > {j['title']} | {j['company']} | {j['location']}" for j in r["jobs"][:15]]
         said = [*([f"PROBLEM: {problem}"] if problem else []), *(lines or ["No jobs found."])]
         return "\n".join([WHOSE, *said] if lines or "> " in problem else said), bool(problem and not lines)
@@ -721,7 +740,8 @@ def serve_mcp(li, source, sink):
         except ValueError:
             continue
         c = li.client
-        if c.given_up and c.clock() - max(c.last.values(), default=0) > 600:       # this can run for days, so ten quiet minutes later it may ask again
+        # This can run for days, so ten quiet minutes later it may ask again
+        if c.given_up and c.clock() - max(c.last.values(), default=0) > 600:
             c.given_up.clear()
             c.in_a_row.clear()
         reply = mcp_answer(li, message) if isinstance(message, dict) else None

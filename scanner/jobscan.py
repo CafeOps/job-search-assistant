@@ -61,7 +61,7 @@ HERE = Path(__file__).resolve().parent
 TASK, OEM = "Job Search Assistant - daily scan", "oem"          # the name from install-task.ps1, and the letters that schtasks writes in
 
 
-def progress_printer(every=5.0, clock=time.monotonic):
+def progress_printer(every: float = 5.0, clock=time.monotonic):
     """Progress on stderr, at most one line every few seconds."""
     last = [-every]
 
@@ -83,18 +83,32 @@ def quick(cfg):
     return {**cfg, "keywords": s.keywords[:1], "linkedin": li, "max_detail_fetches": min(15, s.max_reads), "local_ai": {}}
 
 
-def daily_job():
-    """What really starts every day on this computer, asked from the system. -> its time, the scanner folder of that copy, its mail method and data folder, or None"""
+def _windows_job():
+    """The daily task as Task Scheduler has it. Raises when there is none."""
+    asked = subprocess.run(["schtasks", "/query", "/tn", TASK, "/xml"], capture_output=True, timeout=20)
+    text = html.unescape(asked.stdout.decode(OEM, "replace"))
+    mail, data = re.search(r" -Mail (\w+)", text), re.search(r' -DataDir "([^"]+)"', text)
+    at = re.search(r"<StartBoundary>[^<T]*T(\d\d:\d\d)", text)[1]
+    script = re.search(r'-File "([^"]+)"', text)[1]
+    return {"at": at, "folder": Path(script).parent, "mail": mail[1] if mail else "", "data": data[1] if data else ""}
+
+
+def _mac_job():
+    """The daily job as the Mac's LaunchAgent file has it. Raises when there is none."""
+    job = plistlib.loads((Path.home() / "Library/LaunchAgents/com.jobsearchassistant.scan.plist").read_bytes())
+    at, more = job["StartCalendarInterval"], job.get("EnvironmentVariables", {})
+    return {"at": f"{at['Hour']:02d}:{at['Minute']:02d}", "folder": Path(job["ProgramArguments"][1]).parent,
+            "mail": more.get("MAIL", ""), "data": more.get("JOBHUNT_DATA_DIR", "")}
+
+
+def daily_job() -> dict | None:
+    """What really starts every day on this computer, asked from the system.
+    -> {"at": its time, "folder": the scanner folder of that copy, "mail": its mail method, "data": its data folder}, or None"""
     with contextlib.suppress(Exception):
         if sys.platform == "win32":
-            asked = subprocess.run(["schtasks", "/query", "/tn", TASK, "/xml"], capture_output=True, timeout=20)
-            text = html.unescape(asked.stdout.decode(OEM, "replace"))
-            mail, data = re.search(r" -Mail (\w+)", text), re.search(r' -DataDir "([^"]+)"', text)
-            return {"at": re.search(r"<StartBoundary>[^<T]*T(\d\d:\d\d)", text)[1], "folder": Path(re.search(r'-File "([^"]+)"', text)[1]).parent, "mail": mail[1] if mail else "", "data": data[1] if data else ""}
+            return _windows_job()
         if sys.platform == "darwin":
-            job = plistlib.loads((Path.home() / "Library/LaunchAgents/com.jobsearchassistant.scan.plist").read_bytes())
-            at, more = job["StartCalendarInterval"], job.get("EnvironmentVariables", {})
-            return {"at": f"{at['Hour']:02d}:{at['Minute']:02d}", "folder": Path(job["ProgramArguments"][1]).parent, "mail": more.get("MAIL", ""), "data": more.get("JOBHUNT_DATA_DIR", "")}
+            return _mac_job()
     return None
 
 
@@ -102,24 +116,26 @@ def same_folder(a, b):
     return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
-def other_copy(job):
+def other_copy(job: dict | None) -> str:
     """-> what to say when the daily search doesn't start this copy of the kit, or ''"""
     if not job or same_folder(job["folder"], HERE):
         return ""
     return f"it starts the copy in {job['folder'].parent}" + ("" if (job["folder"] / "jobscan.py").exists() else ", which is gone, so nothing runs")
 
 
-def next_run():
+def next_run() -> str:
     job = daily_job()
     other = other_copy(job)
     other = f" (but {other}. Start the menu of this one to change that)" if other else ""
     with contextlib.suppress(Exception):
         if sys.platform == "win32":
             ps = shutil.which("powershell") or shutil.which("pwsh")
-            r = subprocess.run([ps, "-NoProfile", "-Command", f"(Get-ScheduledTaskInfo -TaskName '{TASK}').NextRunTime"], capture_output=True, text=True, timeout=20)
+            command = f"(Get-ScheduledTaskInfo -TaskName '{TASK}').NextRunTime"
+            r = subprocess.run([ps, "-NoProfile", "-Command", command], capture_output=True, text=True, timeout=20)
             return r.stdout.strip() + other if r.returncode == 0 and r.stdout.strip() else "not scheduled (run scanner/install-task.ps1)"
         if job:
-            known = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/com.jobsearchassistant.scan"], capture_output=True, timeout=10).returncode == 0
+            label = f"gui/{os.getuid()}/com.jobsearchassistant.scan"
+            known = subprocess.run(["launchctl", "print", label], capture_output=True, timeout=10).returncode == 0
             return f"daily at {job['at']}" + (other if known else " (but this Mac let go of it. Switch it on again)")
         r = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=10)
         line = next((x for x in r.stdout.splitlines() if "run.sh" in x and not x.startswith("#")), "")
@@ -147,8 +163,12 @@ def show_status(store):
     return 0
 
 
-def employer_context(settings):
-    return Context(settings, make_client(settings, 5), Report(), dt.datetime.now(dt.timezone.utc), progress=lambda s: print(s, file=sys.stderr))
+def _to_stderr(line):
+    print(line, file=sys.stderr)
+
+
+def employer_context(settings: Settings) -> Context:
+    return Context(settings, make_client(settings, 5), Report(), dt.datetime.now(dt.timezone.utc), progress=_to_stderr)
 
 
 def show_employers_called(name, settings, store):
@@ -195,7 +215,7 @@ def show_employer(link, company, settings):
     return 0
 
 
-def build_parser():
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage="jobscan.py [options]")
     for flag in ("--dry", "--quick", "--check-config", "--status", "--insights", "--bug-report", "--mark-read-latest"):
         p.add_argument(flag, action="store_true", help=argparse.SUPPRESS)
@@ -212,7 +232,90 @@ def build_parser():
     return p
 
 
-def main(argv=None):
+def _note_failure(store, batch, reason):
+    """--mark-failed: the run script says that the scan or the email went wrong."""
+    note = batch, reason or "no reason given"
+    try:
+        with store.lock():
+            store.mark_failed(*note)
+    except Busy:        # a scan is running. The note must not get lost, and the scan writes that file only at its end
+        store.mark_failed(*note)
+    return 0
+
+
+def _mark_as_sent(store, batch):
+    """--mark-sent BATCH, or --mark-read-latest when batch is None."""
+    with store.lock():
+        ok, message = store.mark_sent(batch) if batch else store.mark_latest()
+    print(message)
+    return 0 if ok else 2
+
+
+def _settings_file(a):
+    """-> the config. Looking up an employer or a connection also works while it can't be read."""
+    try:
+        return load_config(a.config or paths.data_dir() / "scanner-config.json")
+    except ValueError as e:
+        if not (a.find_employer or a.who):
+            sys.exit(str(e))
+        return {}
+
+
+def _check_config(cfg):
+    services = [n for n, x in SOURCES.items() if isinstance(x, Official)]
+    problems = check(cfg, {name: b.fields for name, b in BOARDS.items()}, services, load_config(ROOT / "scanner" / "config.example.json"))
+    print("\n".join(f"- {p}" for p in problems) if problems else "The settings look fine.")
+    return 1 if problems else 0
+
+
+def _find_employer(wanted, company, settings, store):
+    """--find-employer takes a careers link or a name."""
+    is_link = "." in wanted and " " not in wanted.strip()
+    return show_employer(wanted, company, settings) if is_link else show_employers_called(wanted, settings, store)
+
+
+def _show_who(employer, people, has_file):
+    known = people.get(network.norm_company(employer), [])
+    if known:
+        print("\n".join(f"- {name}: {title}" for name, title in known))
+    elif has_file:
+        print(f"Nobody at {employer} in your connections file.")
+    else:
+        print("There is no Connections.csv yet. LinkedIn: Settings, Data privacy, Get a copy of your data, Connections. "
+              "Save it in the data folder.")
+    return 0
+
+
+def _try_or_answer(a, store, log, cfg):
+    """--try shows what a change would have done. --answer keeps the user's opinion of the picks."""
+    try:
+        if a.trial:
+            print(insights.show_try(store.saved_postings(), log.lines(30), cfg, a.trial))
+            return 0
+        lines, said = insights.answer_lines(insights.parse_answers(a.answer), insights.numbered_picks(log.lines(90), a.day))
+    except ValueError as e:
+        sys.exit(str(e))
+    log.add(lines)
+    print("\n".join(said))
+    return 0
+
+
+def _run_scan(settings, store, log, people, dry):
+    with store.lock():
+        try:
+            scan = Scan(settings, store, make_client(settings), dry=dry, progress=progress_printer(), people=people)
+            body, batch_id, path = scan.run()
+        except Exception as e:      # say so in --status and in the next digest, then stop with the full error
+            if not dry:
+                store.mark_failed("none", f"the scan crashed: {type(e).__name__}: {e}")
+                log.add([{"kind": "run", "error": type(e).__name__, "picks": 0}])
+            raise
+    print(body)
+    print(f"PREVIEW {path}" if dry else f"QUIET {path}" if scan.quiet else f"BATCH {batch_id} {path}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):     # job titles hold characters that an old Windows console can't show
         with contextlib.suppress(Exception):
             stream.reconfigure(encoding="utf-8", errors="replace")
@@ -221,42 +324,20 @@ def main(argv=None):
     if a.status:
         return show_status(store)
     if a.mark_failed:
-        note = a.mark_failed, a.reason or "no reason given"
-        try:
-            with store.lock():
-                store.mark_failed(*note)
-        except Busy:        # a scan is running. The note must not get lost, and the scan writes that file only at its end
-            store.mark_failed(*note)
-        return 0
+        return _note_failure(store, a.mark_failed, a.reason)
     if a.mark_sent or a.mark_read_latest:
-        with store.lock():
-            ok, message = store.mark_sent(a.mark_sent) if a.mark_sent else store.mark_latest()
-        print(message)
-        return 0 if ok else 2
-    try:
-        cfg = load_config(a.config or paths.data_dir() / "scanner-config.json")
-    except ValueError as e:
-        if not (a.find_employer or a.who):
-            sys.exit(str(e))
-        cfg = {}
+        return _mark_as_sent(store, a.mark_sent)
+    cfg = _settings_file(a)
     settings = Settings(quick(cfg) if a.quick else cfg)
     log = RunLog(store.log, settings.log_days)
     if a.check_config:
-        problems = check(cfg, {name: b.fields for name, b in BOARDS.items()}, [n for n, x in SOURCES.items() if isinstance(x, Official)],
-                         load_config(ROOT / "scanner" / "config.example.json"))
-        print("\n".join(f"- {p}" for p in problems) if problems else "The settings look fine.")
-        return 1 if problems else 0
+        return _check_config(cfg)
     if a.find_employer:
-        is_link = "." in a.find_employer and " " not in a.find_employer.strip()
-        return show_employer(a.find_employer, a.company, settings) if is_link else show_employers_called(a.find_employer, settings, store)
+        return _find_employer(a.find_employer, a.company, settings, store)
     connections = network.find_file(settings, store.folder.parent)
     people = network.read(connections) if connections else {}
     if a.who:
-        known = people.get(network.norm_company(a.who), [])
-        print("\n".join(f"- {name}: {title}" for name, title in known) if known else
-              f"Nobody at {a.who} in your connections file." if connections else
-              "There is no Connections.csv yet. LinkedIn: Settings, Data privacy, Get a copy of your data, Connections. Save it in the data folder.")
-        return 0
+        return _show_who(a.who, people, connections is not None)
     if a.insights:
         print(insights.report(log.lines(a.days), store.saved_postings(), cfg, a.days))
         return 0
@@ -264,28 +345,8 @@ def main(argv=None):
         print(insights.bug_report(log.lines(a.days), store.status(), cfg, VERSION))
         return 0
     if a.trial or a.answer:
-        try:
-            if a.trial:
-                print(insights.show_try(store.saved_postings(), log.lines(30), cfg, a.trial))
-                return 0
-            lines, said = insights.answer_lines(insights.parse_answers(a.answer), insights.numbered_picks(log.lines(90), a.day))
-        except ValueError as e:
-            sys.exit(str(e))
-        log.add(lines)
-        print("\n".join(said))
-        return 0
-    with store.lock():
-        try:
-            scan = Scan(settings, store, make_client(settings), dry=a.dry, progress=progress_printer(), people=people)
-            body, batch_id, path = scan.run()
-        except Exception as e:      # say so in --status and in the next digest, then stop with the full error
-            if not a.dry:
-                store.mark_failed("none", f"the scan crashed: {type(e).__name__}: {e}")
-                log.add([{"kind": "run", "error": type(e).__name__, "picks": 0}])
-            raise
-    print(body)
-    print(f"PREVIEW {path}" if a.dry else f"QUIET {path}" if scan.quiet else f"BATCH {batch_id} {path}")
-    return 0
+        return _try_or_answer(a, store, log, cfg)
+    return _run_scan(settings, store, log, people, a.dry)
 
 
 if __name__ == "__main__":

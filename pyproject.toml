@@ -1,0 +1,21 @@
+# The kit is not a Python package: nobody builds or installs it, people run its scripts from the folder. So there is no
+# build system here, and the version is not repeated: it lives in the file VERSION. This file says which Python the kit
+# needs, and holds the style rules that the code keeps. GitHub checks them with every change (tests.yml), you with: ruff check .
+
+[project]
+name = "job-search-assistant"
+dynamic = ["version"]
+requires-python = ">=3.9"
+
+[tool.ruff]
+line-length = 150
+
+[tool.ruff.lint]
+# pycodestyle (E501: a line is too long, E731: a lambda that gets a name) and pyflakes
+select = ["E4", "E7", "E9", "E501", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# the tests keep their long example lines and their short stand-ins
+"**/tests/*" = ["E501", "E731", "F401"]
+# mostly a table of job titles: one line for each kind of work, however long it is
+"scanner/engine/occupations.py" = ["E501"]

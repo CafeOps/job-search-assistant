@@ -50,6 +50,17 @@ jobs:
         run: python -m unittest discover -s tools/tests
       - name: The password store installs too
         run: python -c "import subprocess, sys; sys.path.insert(0, 'tools'); import paths; sys.exit(subprocess.call(paths.pip_install('keyring')) or subprocess.call([sys.executable, '-c', 'import keyring']))"
+  style:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Names that don't exist, lines that nobody can read (the rules are in pyproject.toml)
+        run: python -m pip install --quiet ruff==0.17.2 && python -m ruff check --output-format github .
   scripts:
     runs-on: windows-latest
     steps:

@@ -40,8 +40,12 @@ def other_server(address, host):
         saved = keyring.get_password(SERVICE + "-server", address)
     except Exception:
         return ""
-    house = lambda name: name.partition(".")[2] if name.count(".") > 1 else name        # smtp.gmail.com and imap.gmail.com belong together
-    return saved if saved and house(saved) != house(str(host)) else ""
+    return saved if saved and _house(saved) != _house(str(host)) else ""
+
+
+def _house(name):
+    """smtp.gmail.com and imap.gmail.com belong together."""
+    return name.partition(".")[2] if name.count(".") > 1 else name
 
 
 def not_genuine(m):

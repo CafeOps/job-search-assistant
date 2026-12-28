@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{csrf}}">
+<title>Job Search Assistant</title>
+<link rel="icon" href="data:,">
+<style nonce="{{nonce}}">
+:root {
+  color-scheme: light dark;
+  --ink: #1b2430; --soft: #55606f; --line: #d5dbe3; --edge: #7d8896; --card: #ffffff; --back: #f4f6f8;
+  --accent: #1f3a5f; --on-accent: #ffffff; --tint: #e8edf4; --warn: #8a4300; --warn-back: #fdf3e4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e6eaf0; --soft: #a5b0be; --line: #303a48; --edge: #7a8698; --card: #1a212c; --back: #11161e;
+    --accent: #a3c0e8; --on-accent: #11161e; --tint: #253143; --warn: #f0b965; --warn-back: #2b2416;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--back); }
+.wide { max-width: 47rem; margin: 0 auto; padding: 0 1rem; }
+[hidden] { display: none !important; }
+h1 { font-size: 1.15rem; margin: 0; }
+h2 { font-size: 1.4rem; line-height: 1.3; margin: 1.8rem 0 .5rem; }
+h3 { font-size: 1.08rem; line-height: 1.35; margin: 0 0 .3rem; overflow-wrap: anywhere; }
+p { margin: .5rem 0; overflow-wrap: anywhere; }
+ul, ol { margin: .5rem 0; padding-left: 1.3rem; }
+li { margin: .3rem 0; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.soft { color: var(--soft); }
+.small { font-size: .92rem; }
+#spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+header { background: var(--card); border-bottom: 1px solid var(--line); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-top: .9rem; padding-bottom: .6rem; }
+.top p { margin: 0; }
+nav div { display: flex; gap: 1.6rem; }
+nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--soft); padding: .6rem 0; }
+nav button:hover { color: var(--ink); background: none; }
+nav button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+main.wide { padding-bottom: 4rem; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); padding: .5rem .9rem; min-height: 2.75rem; }
+button:hover { background: var(--tint); }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.main:hover { filter: brightness(1.15); }
+button.big { padding: .75rem 2rem; font-size: 1.1rem; }
+a.open { display: inline-flex; align-items: center; border: 1px solid var(--accent); border-radius: 6px; padding: .5rem .9rem; min-height: 2.75rem; font-weight: 600; text-decoration: none; }
+a.open:hover { background: var(--tint); }
+button.plain { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: .3rem; min-height: 0; }
+button:disabled { opacity: .55; cursor: default; }
+input[type=text], input[type=time], select, textarea { width: 100%; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: .55rem .7rem; min-height: 2.75rem; }
+input[type=time] { width: auto; }
+textarea { min-height: 12rem; font-size: .92rem; }
+label, .label { display: block; font-weight: 600; }
+label + input, label + select { margin-top: .3rem; }
+.help { display: block; color: var(--soft); font-size: .92rem; font-weight: 400; margin-bottom: .35rem; }
+.field { margin: 1.1rem 0; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .7rem 0 0; }
+.row > * { margin: 0; }
+.box { overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.2rem; margin: 1rem 0; }
+.box > :first-child { margin-top: 0; }
+.box > :last-child { margin-bottom: 0; }
+.box ul + .label { margin-top: 1.1rem; }
+.tinted { background: var(--tint); border-color: var(--tint); }
+.tinted p, .tinted ul { margin: .3rem 0; }
+.warn { background: var(--warn-back); border-color: var(--warn); color: var(--warn); }
+#problem { position: sticky; top: .5rem; z-index: 1; }
+.flag { color: var(--warn); }
+summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: .5rem 0; }
+details + details { margin-top: .2rem; }
+progress { width: 100%; height: .8rem; accent-color: var(--accent); }
+dl { display: grid; grid-template-columns: minmax(5.2rem, max-content) 1fr; gap: .15rem 1rem; margin: .6rem 0; }
+dt { color: var(--soft); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.choice { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; padding: .4rem 0; }
+.choice input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; accent-color: var(--accent); }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .95rem; }
+th, td { text-align: left; vertical-align: top; padding: .55rem .6rem .55rem 0; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
+th { color: var(--soft); font-weight: 600; }
+th:nth-child(1) { width: 17%; }
+th:nth-child(2) { width: 19%; }
+th:nth-child(3) { width: 23%; }
+th:nth-child(5) { width: 16%; }
+
+@media (max-width: 600px) {
+  .top { align-items: flex-start; }
+  nav div { justify-content: space-between; gap: .5rem; }
+  nav button { font-size: .95rem; }
+  .box { padding: .9rem 1rem; }
+  button.big { width: 100%; }
+  dl { column-gap: .7rem; }
+  thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+  tr { display: block; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  td { display: block; border: 0; padding: .05rem 0; overflow-wrap: anywhere; }
+  td:empty { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wide top">
+    <div>
+      <h1>Job Search Assistant</h1>
+      <p class="soft small">This page runs on your own computer. No account, no ads.</p>
+    </div>
+    <button id="end" type="button" class="plain">Close the program</button>
+  </div>
+  <div id="closing" class="wide" hidden>
+    <div class="box" role="group" aria-labelledby="closing-title">
+      <p id="closing-title" class="label">Close the program? A search that is running stops.</p>
+      <p id="closing-unsaved" hidden>What you typed under Search is not saved yet. It is gone when you close the program.</p>
+      <p class="row"><button type="button" id="close-no">No, go on</button> <button type="button" id="close-yes">Yes, close it</button></p>
+    </div>
+  </div>
+  <nav class="wide" id="tabs"><div role="tablist" aria-label="Parts of the program">
+    <button type="button" role="tab" id="tab-search" aria-controls="search">Search</button>
+    <button type="button" role="tab" id="tab-jobs" aria-controls="jobs">Jobs</button>
+    <button type="button" role="tab" id="tab-applications" aria-controls="applications">Applications</button>
+    <button type="button" role="tab" id="tab-privacy" aria-controls="privacy">Daily &amp; privacy</button>
+  </div></nav>
+</header>
+<main class="wide" id="main">
+  <p id="spoken" role="status" aria-live="polite"></p>
+  <p id="starting">One moment, the program is getting ready.</p>
+  <div id="problem" class="box warn" role="alert" hidden></div>
+  <div id="notes" class="box tinted" hidden></div>
+  <section id="question" aria-labelledby="asked" hidden></section>
+
+  <section id="search" role="tabpanel" aria-labelledby="tab-search" hidden>
+    <h2>What are you looking for?</h2>
+    <p id="hello">Fill in two fields and click Find jobs. The program looks through public job ads and shows you the ones that fit.
+      It never applies for you and never writes to an employer.</p>
+    <p id="unfinished" class="box warn" hidden></p>
+    <form id="form" autocomplete="off">
+      <div class="field">
+        <label for="example">Start from a ready-made example, if you like</label>
+        <span class="help" id="example-help">It fills in the job words for you. You can change all of them.</span>
+        <select id="example" aria-describedby="example-help"><option value="">Choose the kind of work</option></select>
+        <p class="row"><button type="button" id="use-example" disabled>Use this example</button> <span id="example-told" class="soft small" role="status"></span></p>
+      </div>
+      <div id="first-fields"></div>
+      <details id="more">
+        <summary>More, if you like: pay, hours, distance, employers</summary>
+        <div id="more-fields"></div>
+      </details>
+      <div class="box tinted">
+        <p class="label">What it will look for</p>
+        <ul id="preview"></ul>
+        <p id="no-preview" class="soft">Fill in the job and the place, and you see it here.</p>
+      </div>
+      <p class="row"><button class="main big" id="find" type="submit">Find jobs</button> <span class="soft small">Takes three to eight minutes.</span></p>
+    </form>
+  </section>
+
+  <section id="jobs" role="tabpanel" aria-labelledby="tab-jobs" hidden>
+    <div id="progress" hidden>
+      <h2 id="progress-title">Looking for jobs</h2>
+      <p id="progress-help">This takes three to eight minutes. You can leave this page open and do something else.</p>
+      <div class="box">
+        <progress id="bar" max="1" aria-labelledby="progress-title"></progress>
+        <p id="doing"></p>
+        <p id="time" class="soft small"></p>
+        <p class="row"><button type="button" id="stop">Stop the search</button></p>
+      </div>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section id="applications" role="tabpanel" aria-labelledby="tab-applications" hidden>
+    <h2>Your applications</h2>
+    <div id="pipeline"></div>
+    <h2>How is my search doing?</h2>
+    <div id="health"></div>
+  </section>
+
+  <section id="privacy" role="tabpanel" aria-labelledby="tab-privacy" hidden>
+    <h2>Look for new jobs every day</h2>
+    <div id="daily"></div>
+    <h2>What this program keeps</h2>
+    <ul id="keeps"></ul>
+    <h2>How to remove everything</h2>
+    <ol id="remove"></ol>
+    <p id="version" class="soft small"></p>
+  </section>
+</main>
+<noscript><p class="wide">This page needs JavaScript. Or start the program with --cli: then it asks its questions in its own window.</p></noscript>
+
+<script nonce="{{nonce}}">
+"use strict";
+// Words from job ads are strangers' words. They only ever go into the page as text (make and textContent), never as HTML.
+
+const CSRF = document.querySelector("meta[name=csrf]").content;
+const TABS = ["search", "jobs", "applications", "privacy"];
+const FIRST = ["titles", "place"];
+const WHY_NOT = ["too far", "too junior", "too senior", "wrong kind of work", "pay too low", "bad hours"];
+const LOADERS = {search: loadForm, jobs: loadJobs, applications: loadApplications, privacy: loadPrivacy};
+
+// Letters that nobody sees and that turn the words around them. An ad can hide something with them.
+const TURNING = /[\u202a-\u202e\u2066-\u2069]/g;
+
+let state = {running: "start", question: null, ended: {id: 0}};
+let ready = false;            // the program has its folder, so there is something to show
+let answers = {};             // the form as the program knows it
+let filled = {};              // the form as it was filled in last: with these answers, or from an example
+let seen = null;              // the last piece of work whose end was told
+let shown = "";               // the last list that the program knows was shown
+let onScreen = "";            // the list that the cards on the page are from, when none of its jobs is missing
+let looks = 0;                // how often the list was asked for. An answer that a newer look or a click has overtaken is not shown
+let spoken = {words: "", at: 0};      // the last step of a search that was read out
+let previewTimer = 0;
+let pollTimer = 0;
+
+// ---------- small helpers ----------
+
+const $ = (id) => document.getElementById(id);
+
+/** A new element. Everything inside it is text or another element. */
+function make(tag, {role, ...options} = {}, ...inside) {
+  const element = Object.assign(document.createElement(tag), options);
+  if (role) element.setAttribute("role", role);
+  element.append(...inside.filter((x) => x !== null && x !== undefined && x !== ""));
+  return element;
+}
+
+function button(words, action, look = "") {
+  const element = make("button", {type: "button", className: look}, words);
+  element.addEventListener("click", () => action(element));
+  return element;
+}
+
+/** Words that open an ad, when its address is an ordinary web address. */
+function link(words, address, look = "") {
+  if (!/^https?:\/\//i.test(address || "")) return document.createTextNode(words);
+  return make("a", {href: address, target: "_blank", rel: "noopener noreferrer", className: look}, words);
+}
+
+function list(lines) {
+  return make("ul", {}, ...lines.map((line) => make("li", {}, line)));
+}
+
+function jobLines(jobs) {
+  return list(jobs.map((job) => link(job.text, job.link)));
+}
+
+/** 2027-02-10 -> 10 February 2027 */
+function readable(day) {
+  return new Date(`${day}T12:00`).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"});
+}
+
+function folded(title, ...inside) {
+  return make("details", {}, make("summary", {}, title), ...inside);
+}
+
+function count(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function say(words) {
+  $("spoken").textContent = words;
+}
+
+function showProblem(words) {
+  $("problem").textContent = words;
+  $("problem").hidden = !words;
+}
+
+/** Ask the program for something. An answer that says no becomes a line on the page, unless nobody asked. -> the answer, or null */
+async function call(path, body, quiet = false) {
+  const options = body === undefined ? {} : {
+    method: "POST", body: JSON.stringify(body), headers: {"Content-Type": "application/json", "X-CSRF-Token": CSRF},
+    referrerPolicy: "same-origin"};
+  let answer;
+  let result;
+  try {
+    answer = await fetch(path, options);
+    result = JSON.parse(await answer.text(), (key, value) => (typeof value === "string" ? value.replace(TURNING, "") : value));
+  } catch (error) {
+    showProblem("The program is not running any more. Start it again: a new page opens then, and you can close this one.");
+    return null;
+  }
+  if (answer.ok) return result;
+  if (!quiet) showProblem(result.error);
+  if (result.out_of_date) LOADERS[currentTab()]();
+  return null;
+}
+
+/** The same for a click: the old message goes, and the button waits. */
+async function send(path, body, element) {
+  showProblem("");
+  if (element) element.disabled = true;
+  const result = await call(path, body);
+  if (element) element.disabled = false;
+  return result;
+}
+
+// ---------- the tabs ----------
+
+function currentTab() {
+  const wanted = location.hash.slice(1);
+  return TABS.includes(wanted) ? wanted : "search";
+}
+
+function showTab() {
+  const current = currentTab();
+  for (const name of TABS) {
+    const tab = $(`tab-${name}`);
+    tab.setAttribute("aria-selected", String(name === current));
+    tab.tabIndex = name === current ? 0 : -1;
+    $(name).hidden = name !== current || !ready || Boolean(state.question);
+  }
+  showNotes();
+  if (ready) LOADERS[current]();
+}
+
+function go(name) {
+  if (currentTab() === name) showTab();
+  else location.hash = name;
+}
+
+function moveTab(event) {
+  const step = {ArrowRight: 1, ArrowLeft: -1}[event.key];
+  if (!step) return;
+  const next = TABS[(TABS.indexOf(currentTab()) + step + TABS.length) % TABS.length];
+  location.hash = next;
+  $(`tab-${next}`).focus();
+}
+
+// ---------- what is going on ----------
+
+async function poll() {
+  clearTimeout(pollTimer);
+  const now = await call("api/state");
+  if (now) update(now);
+  clearTimeout(pollTimer);        // two clicks can ask at the same time
+  pollTimer = setTimeout(poll, state.running ? 1000 : 10000);
+}
+
+function update(now) {
+  const before = state;
+  const ended = seen !== null && now.ended.id !== seen;
+  state = now;
+  seen = now.ended.id;
+  if ((now.question || {}).id !== (before.question || {}).id) showQuestion(now.question);
+  showProgress(now);
+  if ((ended || now.ended.what === "start" && !ready) && now.ended.problem) showProblem(now.ended.problem);
+  if (ended && now.ended.what === "search") say(now.ended.problem ? "" : "The search is done.");
+  if (now.running !== "start" && now.ended.id && !ready) {
+    ready = true;
+    firstView();
+  } else if (ended || Boolean(now.question) !== Boolean(before.question)) {
+    showTab();
+  }
+}
+
+async function firstView() {
+  const form = await call("api/form");
+  if (form && form.saved && !form.unfinished && !location.hash) location.replace("#jobs");
+  showTab();
+}
+
+function showProgress(now) {
+  const searching = now.running === "search";
+  $("progress").hidden = !searching;
+  $("list").hidden = searching;
+  $("find").disabled = Boolean(now.running);
+  $("starting").hidden = now.running !== "start" || Boolean(now.question);
+  showNotes();
+  if (!searching) return;
+  const [done, all] = now.step;
+  if (all) $("bar").value = (done - 1) / all;
+  else $("bar").removeAttribute("value");
+  const doing = now.stopping ? "Stopping. This can take half a minute." : now.doing || "Checking your answers.";
+  $("doing").textContent = doing;
+  sayNowAndThen(doing);
+  $("time").textContent = `Running for ${Math.floor(now.seconds / 60)} min ${now.seconds % 60} s.`;
+  $("stop").disabled = now.stopping;
+}
+
+/** The steps of a search for a screen reader: only a new one, and not more than two in a minute. */
+function sayNowAndThen(words) {
+  if (state.question || words === spoken.words || Date.now() - spoken.at < 30000) return;
+  spoken = {words, at: Date.now()};
+  say(words);
+}
+
+/** What the program said while it worked, for example about an employer that it did not find. */
+function showNotes() {
+  const about = state.running || state.ended.what;
+  const here = about === "start" || (about === "search" && (currentTab() === "jobs" || Boolean(state.question)));
+  $("notes").hidden = !here || !(state.notes || []).length;
+  $("notes").replaceChildren(...(state.notes || []).map((line) => make("p", {}, line)));
+}
+
+// ---------- a question from the program ----------
+
+function showQuestion(question) {
+  const place = $("question");
+  place.hidden = !question;
+  place.replaceChildren();
+  if (!question) return;
+  const reply = (answer) => send("api/reply", {id: question.id, answer}).then(poll);
+  const box = make("form", {className: "box"}, make("h2", {id: "asked", tabIndex: -1}, question.question));
+  if (question.help) box.append(make("p", {className: "soft", id: "asked-help"}, question.help));
+  if (question.yes_no) box.append(yesOrNo(question, reply));
+  else if (question.names) box.append(...pickNames(question, reply));
+  else box.append(...typeAnswer(question));
+  box.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const typed = box.querySelector("input[type=text]");
+    if (typed) reply(typed.value);
+  });
+  if (state.running === "search") box.append(make("p", {}, button("Stop the search", stopSearch, "plain")));
+  place.append(box);
+  (box.querySelector("input[type=text]") || $("asked")).focus();
+  say(question.question);
+}
+
+function yesOrNo(question, reply) {
+  const yes = button("Yes", () => reply("yes"), question.usual === "yes" ? "main" : "");
+  return make("p", {className: "row"}, yes, button("No", () => reply("no")));
+}
+
+function pickNames(question, reply) {
+  if (!question.several) {
+    const names = question.names.map((name, n) => button(name, () => reply(String(n + 1))));
+    return [make("p", {className: "row"}, ...names, button("None of these", () => reply("")))];
+  }
+  const boxes = question.names.map(() => make("input", {type: "checkbox"}));
+  const chosen = () => boxes.flatMap((box, n) => (box.checked ? [n + 1] : [])).join(" ");
+  return [...question.names.map((name, n) => make("label", {className: "choice"}, boxes[n], make("span", {}, name))),
+    make("p", {className: "row"}, button("Continue", () => reply(chosen()), "main"))];
+}
+
+function typeAnswer(question) {
+  const input = make("input", {type: "text", value: question.usual, required: question.needed});
+  input.setAttribute("aria-labelledby", "asked");
+  if (question.help) input.setAttribute("aria-describedby", "asked-help");
+  return [input, make("p", {className: "row"}, make("button", {type: "submit", className: "main"}, "Continue"))];
+}
+
+async function stopSearch(element) {
+  await send("api/stop", {}, element);
+  poll();
+}
+
+// ---------- the search form ----------
+
+function field(question) {
+  const id = `field-${question.key}`;
+  const input = question.choices.length ? make("select", {id}, ...question.choices.map((x) => make("option", {value: x}, capital(x))))
+    : make("input", {id, type: "text", required: question.needed});
+  const help = question.help ? make("span", {className: "help", id: `${id}-help`}, question.help) : null;
+  if (help) input.setAttribute("aria-describedby", help.id);
+  return make("div", {className: "field"}, make("label", {htmlFor: id}, question.question), help, input);
+}
+
+function capital(words) {
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+async function loadForm() {
+  const form = await call("api/form");
+  $("form").hidden = $("hello").hidden = !form;
+  if (!form) return;
+  $("hello").hidden = form.saved || form.unfinished;
+  $("unfinished").hidden = !form.unfinished || !$("problem").hidden;     // the message above says it already
+  $("unfinished").textContent = `${form.unsaved ? "These answers are not saved yet. They stay here until you close the program."
+    : "Your answers are still here, but the last step was not finished."} Check them and click Find jobs.`;
+  if (!$("first-fields").children.length) buildForm(form);
+  else if (JSON.stringify(readForm()) !== JSON.stringify(answers)) return;     // somebody is typing: keep that
+  fillForm(form.answers);
+}
+
+function buildForm(form) {
+  for (const question of form.fields) $(FIRST.includes(question.key) ? "first-fields" : "more-fields").append(field(question));
+  $("example").append(...form.examples.map((x, n) => make("option", {value: String(n)}, x.name)));
+  $("example").addEventListener("change", () => {
+    $("use-example").disabled = !$("example").value;
+  });
+  $("use-example").addEventListener("click", () => useExample(form.examples[$("example").value]));
+}
+
+/** An example knows words for the work. Everything else that is in the form stays. */
+function useExample(example) {
+  putInForm(example.answers);
+  $("example-told").textContent = "Filled in. Now put in your own place, and change what doesn't fit you.";
+}
+
+function putInForm(values) {
+  for (const [key, value] of Object.entries(values)) $(`field-${key}`).value = value;
+  filled = readFields();
+  preview();
+}
+
+function fillForm(values) {
+  putInForm(values);
+  answers = readFields();
+}
+
+function readFields() {
+  const inputs = [...$("form").querySelectorAll("[id^=field-]")].filter((x) => x.matches("input, select"));
+  return Object.fromEntries(inputs.map((x) => [x.id.slice(6), x.value.trim()]));
+}
+
+/** What is in the form. The words for a title belong to the jobs, so with other jobs the program finds new ones. */
+function readForm() {
+  const now = readFields();
+  if (now.titles !== filled.titles && now.title_words === filled.title_words) now.title_words = "";
+  return now;
+}
+
+/** Is there something in the form that no search has saved? */
+function notSaved() {
+  return state.unsaved || JSON.stringify(readForm()) !== JSON.stringify(answers);
+}
+
+async function preview() {
+  const result = await call("api/preview", {answers: readForm()});
+  if (!result) return;
+  $("preview").replaceChildren(...result.lines.map((line) => make("li", {}, line)));
+  $("no-preview").hidden = result.lines.length > 0;
+}
+
+function previewSoon() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(preview, 500);
+}
+
+async function findJobs(event) {
+  event.preventDefault();
+  const form = readForm();
+  if (!(await send("api/search", {answers: form, loaded: answers}, $("find")))) return;       // what is the same in both was not touched
+  fillForm(form);
+  spoken = {words: "", at: 0};
+  go("jobs");                     // before poll(): it moves the focus, and a question needs that for itself
+  $("tab-jobs").focus();
+  await poll();
+}
+
+// ---------- the jobs ----------
+
+async function loadJobs() {
+  if (state.running === "search") return;
+  const look = ++looks;
+  const found = await call("api/jobs");
+  if (!found || look !== looks) return;
+  const ideas = make("div");
+  const again = button("Look for new jobs", searchAgain, found.picks.length ? "" : "main");
+  onScreen = found.lost ? "" : found.run || "";
+  if (!found.day) {
+    const empty = found.saved ? "There is no list yet." : "There is no list yet. Fill in what you are looking for, and click Find jobs.";
+    $("list").replaceChildren(make("h2", {}, "Your jobs"), make("p", {}, empty), found.saved ? again : button("To the search", () => go("search"), "main"));
+    return;
+  }
+  $("list").replaceChildren(make("h2", {}, `Your list of ${readable(found.day)}`), ...summary(found), ...found.picks.map(card), ...found.more.map(moreJobs),
+    ...otherTitles(found.titles), ideas, make("p", {className: "row"}, again, make("span", {className: "soft small"}, "Takes three to twelve minutes.")), anyJob());
+  if (!found.picks.length || found.from_before) showIdeas(ideas);
+  tellShown();
+}
+
+/** Once for each list: its jobs were on the screen, so they don't come again. A tab in the background waits until somebody looks at it.
+    When the program says no, the next look at the list tries again. */
+async function tellShown() {
+  const run = onScreen;
+  await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));     // the browser does this when it has drawn the cards
+  const visible = document.visibilityState === "visible" && !$("jobs").hidden && !$("list").hidden;
+  if (!visible || !run || run !== onScreen || run === shown || state.running) return;
+  shown = run;
+  if (!await call("api/seen", {run}, true)) shown = "";
+}
+
+async function searchAgain(element) {
+  if (await send("api/search", {}, element)) poll();
+}
+
+function summary(found) {
+  const fresh = found.from_before ? 0 : found.picks.length + found.missing;
+  const missed = found.more.filter((x) => x.head === "Just missed").reduce((n, x) => n + x.jobs.length, 0);
+  const out = [];
+  if (found.problems.length) {
+    out.push(make("div", {className: "box warn"}, make("p", {className: "label"}, "The list may be incomplete"), list(found.problems)));
+  }
+  if (found.lost) {
+    const some = found.picks.length ? count(found.missing, "job", "jobs") : "The jobs";
+    out.push(make("div", {className: "box warn"}, make("p", {className: "label"}, `${some} of this list can't be shown here`),
+      make("p", {}, `The record is gone, so nothing can be noted there. You can still read the whole list in this file: ${found.lost}`),
+      make("p", {}, "This page ticks nothing off now, so what you have not seen yet comes again."),
+      make("p", {}, "If the daily search is running right now, load this page again in a minute.")));
+    if (!found.picks.length) return out;
+  }
+  if (!fresh) out.push(make("p", {}, whyNothing(found)));
+  out.push(make("p", {}, `${found.checked} found, ${count(fresh, "fits", "fit")}, ${missed} just missed it.`));
+  if (found.seen) out.push(make("p", {className: "soft"}, `${found.seen} left out because you saw ${found.seen === "1" ? "it" : "them"} before.`));
+  if (!fresh && found.left_out) out.push(make("p", {className: "soft"}, `Why the others are not here: ${found.left_out}.`));
+  if (found.waiting) out.push(make("p", {className: "soft"}, found.waiting));
+  if (found.from_before) out.push(make("h2", {}, "From your last list with jobs"));
+  if (found.picks.length) out.push(make("p", {className: "soft"}, "Say what you think of a job. It makes the next lists better. Read the whole ad before you apply."));
+  return out;
+}
+
+function whyNothing(found) {
+  if (found.problems.length && found.checked === "0") return "No job site could be read this time. Try again in an hour.";
+  const unread = found.more.some((part) => part.head === "Could not check");
+  return unread ? "Nothing new fits so far, but some ads could not be read. Try again in an hour." : "Nothing new fits this time.";
+}
+
+function card(job, n) {
+  const facts = job.facts.flatMap(([label, words]) => [make("dt", {}, label), make("dd", {}, words)]);
+  const flags = job.flags.map((words) => make("p", {className: "flag"}, words));
+  const title = make("h3", {id: `job-${n}`}, link(job.title, job.link));
+  const talk = make("div");
+  job.name = title.id;
+  showButtons(job, talk);
+  const box = make("article", {className: "box"}, title, make("p", {}, job.company), make("dl", {}, ...facts), ...flags, talk);
+  box.setAttribute("aria-labelledby", title.id);
+  return box;
+}
+
+/** Fill the lower part of a card. A screen reader says the job with each button. */
+function fillTalk(job, talk, ...parts) {
+  talk.replaceChildren(...parts);
+  if (job.name) for (const x of talk.querySelectorAll("button, a.open")) x.setAttribute("aria-describedby", job.name);
+}
+
+/** The buttons of a job, or what was noted about it. */
+function showButtons(job, talk) {
+  if (!job.id) return askLink(job, talk);
+  const row = [button("Copy for AI", (element) => copyForAi(job, talk, element))];
+  if (job.link) row.unshift(link("Open the ad", job.link, "open"));
+  if (job.said) {
+    const undo = button("Undo", (element) => sendOpinion(job, talk, "undo", "", element), "plain");
+    fillTalk(job, talk, make("p", {className: "row"}, make("strong", {}, noted(job)), undo), make("p", {className: "row"}, ...row));
+    return;
+  }
+  const opinion = (words, answer) => button(words, (element) => sendOpinion(job, talk, answer, "", element));
+  row.splice(-1, 0, opinion("Good fit", "yes"), button("Not for me", () => askWhy(job, talk)), opinion("I applied", "applied"));
+  fillTalk(job, talk, make("p", {className: "row"}, ...row));
+}
+
+function noted({said, listed}) {
+  if (said.answer === "applied") {
+    return listed ? "Noted: you applied. It is under Applications."
+      : "You said that you applied, but it is not under Applications. To put it there, click Undo, and then I applied.";
+  }
+  if (said.answer === "yes") return "Noted: a good fit.";
+  return said.reason ? `Noted: not for you (${said.reason}).` : "Noted: not for you.";
+}
+
+function askWhy(job, talk) {
+  const own = make("input", {type: "text", placeholder: "Or in your own words"});
+  own.setAttribute("aria-label", "Why not, in your own words");
+  const no = (words, reason, look) => button(words, (element) => sendOpinion(job, talk, "no", reason(), element), look);
+  const form = make("form", {}, own, make("p", {className: "row"}, make("button", {type: "submit", className: "main"}, "Save"), button("Back", () => showButtons(job, talk))));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    sendOpinion(job, talk, "no", own.value, form.querySelector("button"));
+  });
+  fillTalk(job, talk, make("p", {className: "label"}, "Why not?"), make("p", {className: "row"}, ...WHY_NOT.map((why) => no(capital(why), () => why))), make("p"), form);
+  talk.querySelector("button").focus();
+}
+
+async function sendOpinion(job, talk, answer, reason, element) {
+  looks += 1;                           // a list that is on its way right now doesn't know of this click
+  const result = await send("api/opinion", {run: job.run, id: job.id, said: job.said, answer, reason}, element);
+  if (!result) return;
+  Object.assign(job, result);         // said and listed
+  showButtons(job, talk);
+  say(job.said ? noted(job) : "Taken back.");
+  talk.querySelector("button").focus();
+}
+
+async function copyForAi(job, talk, element, experience) {
+  const about = job.id ? {run: job.run, id: job.id} : {link: job.link};
+  const body = experience === undefined ? about : {...about, experience};
+  const result = await send("api/question", body, element);
+  if (!result) return;
+  if (result.ask) askExperience(job, talk, result.ask);
+  else showQuestionForAi(job, talk, result.text);
+}
+
+function askExperience(job, talk, words) {
+  const input = make("input", {type: "text"});
+  const save = make("button", {type: "submit", className: "main"}, "Copy for AI");
+  const form = make("form", {className: "field"}, make("label", {}, words,
+    make("span", {className: "help"}, "Like: 6 years as a line cook, food safety certificate. It is asked once and kept on this computer."), input),
+  make("p", {className: "row"}, save, button("Back", () => showButtons(job, talk))));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    copyForAi(job, talk, save, input.value);
+  });
+  fillTalk(job, talk, form);
+  input.focus();
+}
+
+/** "Copy for AI" for a job that is not on the list. */
+function anyJob() {
+  const talk = make("div");
+  askLink({link: ""}, talk);
+  return folded("Ask an AI about any other LinkedIn job", talk);
+}
+
+function askLink(job, talk) {
+  const input = make("input", {type: "text", value: job.link, required: true});
+  const copy = make("button", {type: "submit"}, "Copy for AI");
+  const form = make("form", {className: "field"}, make("label", {}, "Paste the link of the job",
+    make("span", {className: "help"}, "Like: linkedin.com/jobs/view/1234567890. The program reads this ad, which takes a few seconds."), input), make("p", {className: "row"}, copy));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    job.link = input.value;
+    copyForAi(job, talk, copy);
+  });
+  talk.replaceChildren(form);
+}
+
+async function showQuestionForAi(job, talk, text) {
+  const area = make("textarea", {readOnly: true, value: text});
+  area.setAttribute("aria-label", "The question for an AI");
+  const told = make("p", {role: "status"});
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      told.textContent = "Copied. Paste it into ChatGPT, Claude, Gemini or your own AI. It has the ad and what you wrote about yourself, so that company sees both.";
+    } catch (error) {
+      told.textContent = "Your browser did not copy it. Click into the text, select all of it and copy it.";
+      area.closest("details").open = true;
+    }
+  };
+  showButtons(job, talk);
+  talk.append(told, folded("See the text", area, make("p", {}, button("Copy it again", copy))));
+  await copy();
+}
+
+function moreJobs(part) {
+  return folded(`${part.head} (${part.jobs.length})`, jobLines(part.jobs));
+}
+
+/** Titles that came up a lot in the same searches. One click looks for them too. */
+function otherTitles(titles) {
+  if (!titles.length) return [];
+  const buttons = titles.map(([title, jobs]) => button(`${capital(title)} (${count(jobs, "job", "jobs")})`, async (element) => {
+    if (await send("api/search", {title}, element)) poll();
+  }));
+  return [make("div", {className: "box"}, make("p", {className: "label"}, "Would one of these suit you too?"),
+    make("p", {}, "These jobs came up a lot, but their names are not on your list. A click adds one and looks again."), make("p", {className: "row"}, ...buttons))];
+}
+
+// ---------- applications, and how the search is doing ----------
+
+async function loadApplications() {
+  const [found, form] = [await call("api/applications"), await call("api/form")];
+  if (!found || !form) return;
+  const going = found.report.filter((x) => x.head === "HOW IT IS GOING");
+  const due = found.report.filter((x) => !going.includes(x));
+  const empty = make("p", {}, "No applications yet. Click I applied under a job, and it lands here.");
+  $("pipeline").replaceChildren(...(found.rows.length ? [report(due), table(found.rows), report(going)] : [empty]));
+  if (found.rows.length) $("pipeline").append(make("p", {className: "soft small"}, `When you hear back, change the row in this file: ${found.file}`));
+  const ideas = make("div");
+  $("health").replaceChildren(ideas);
+  if (form.saved) showIdeas(ideas, true);
+  else ideas.append(make("p", {}, "This comes after your first search."));
+}
+
+/** A report of the program: titles in capitals become ordinary ones. */
+function report(parts) {
+  const title = (words) => (words === words.toUpperCase() ? capital(words.toLowerCase()) : words);
+  return make("div", {className: "box"}, ...parts.filter((part) => part.lines.length).flatMap((part) => [make("p", {className: "label"}, title(part.head)), list(part.lines)]));
+}
+
+function table(rows) {
+  const names = ["Date", "Employer", "Job", "Next step", "Status"];
+  const cells = (row) => [row.date, row.company, link(row["role / req"], row.link), row["next step"], row.status].map((x) => make("td", {}, x));
+  return make("table", {}, make("thead", {}, make("tr", {}, ...names.map((x) => make("th", {scope: "col"}, x)))),
+    make("tbody", {}, ...rows.map((row) => make("tr", {}, ...cells(row)))));
+}
+
+/** Each change that would have brought more jobs, with one click. The whole report only on its own tab. */
+async function showIdeas(place, whole = false) {
+  const health = await call("api/health");
+  if (!health) return;
+  place.append(...health.ideas.map(idea));
+  if (!whole) return;
+  if (!health.ideas.length) place.append(make("p", {}, "No change to suggest right now."));
+  place.append(folded("The whole report", report(health.report)));
+}
+
+function idea(step) {
+  const box = make("div", {className: "box"}, make("p", {className: "label"}, `Idea: ${step.words}`),
+    make("p", {}, `Then ${count(step.count, "more job", "more jobs")} of the last 30 days would have fitted:`), jobLines(step.jobs.slice(0, 3)));
+  box.append(make("p", {className: "row"}, button("Do that", async (element) => {
+    const result = await send("api/loosen", {step: step.step}, element);
+    if (!result) return;
+    box.replaceChildren(make("p", {className: "label"}, "Changed, from the next search on. These are the jobs it kept out:"), jobLines(result.jobs));
+    say("Changed.");
+  })));
+  return box;
+}
+
+// ---------- every day, and privacy ----------
+
+async function loadPrivacy() {
+  const found = await call("api/privacy");
+  if (!found) return;
+  showDaily(found);
+  $("keeps").replaceChildren(...found.keeps.map((line) => make("li", {}, line)));
+  $("remove").replaceChildren(...found.remove.map((line) => make("li", {}, line)));
+  $("version").textContent = `Version ${found.version}. ${found.newer}`;
+}
+
+function showDaily(found) {
+  const on = Boolean(found.daily);
+  const time = make("input", {type: "time", value: found.daily || "07:00", id: "at"});
+  const set = (at) => async (element) => {
+    if (await send("api/daily", {at: at()}, element)) poll();
+  };
+  const start = button(on ? "Change the time" : found.unseen ? "Show me the line to add" : "Switch it on", set(() => time.value), on ? "" : "main");
+  const stop = on ? button("Switch it off", set(() => "stop")) : null;
+  const now = state.running === "daily" ? "One moment." : on ? `It is on: every day at ${found.daily}.` : found.unseen || "It is off.";
+  $("daily").replaceChildren(make("p", {}, "The program can look by itself once a day, while this computer is on. When there is something new, the list opens on your screen."),
+    make("p", {}, make("strong", {}, now), found.other_copy ? ` But ${found.other_copy}. Switch it on again here to change that.` : ""));
+  if (found.saved) $("daily").append(make("p", {className: "row"}, make("label", {htmlFor: "at"}, "Time"), time, start, stop));
+  else {
+    $("daily").append(make("p", {}, `To ${on ? "change the time" : "switch it on"}, first find jobs once, under Search.`));
+    if (on) $("daily").append(make("p", {className: "row"}, stop));
+  }
+  const told = state.ended.what === "daily" ? state.notes.filter((line) => line !== now) : [];
+  if (told.length) $("daily").append(make("div", {className: "box tinted", role: "status"}, ...told.map((line) => make("p", {}, line))));
+}
+
+// ---------- the start and the end ----------
+
+function askToClose(open) {
+  $("closing").hidden = !open;
+  $("closing-unsaved").hidden = !notSaved();
+  $("end").hidden = open;
+  (open ? $("close-no") : $("end")).focus();
+}
+
+async function endProgram(element) {
+  if (!(await send("api/end", {}, element))) return;
+  clearTimeout(pollTimer);
+  document.querySelector("nav").hidden = true;
+  $("closing").hidden = true;
+  $("main").replaceChildren(make("h2", {}, "The program has ended"),
+    make("p", {}, "You can close this page and the black window. Your saved answers and your lists are kept. To go on, start the program again."));
+}
+
+for (const name of TABS) {
+  $(`tab-${name}`).addEventListener("click", () => {
+    showProblem("");            // it was about something on the other tab
+    go(name);
+  });
+}
+$("tabs").addEventListener("keydown", moveTab);
+$("form").addEventListener("input", previewSoon);
+$("form").addEventListener("submit", findJobs);
+$("stop").addEventListener("click", () => stopSearch($("stop")));
+$("end").addEventListener("click", () => askToClose(true));
+$("close-no").addEventListener("click", () => askToClose(false));
+$("close-yes").addEventListener("click", () => endProgram($("close-yes")));
+window.addEventListener("hashchange", showTab);
+document.addEventListener("visibilitychange", tellShown);
+showTab();
+poll();
+</script>
+</body>
+</html>

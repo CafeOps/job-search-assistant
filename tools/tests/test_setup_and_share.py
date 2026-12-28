@@ -201,6 +201,15 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("write", job)          # it runs the code, so it may only read
         for suite in ("scanner", "tools"):      # a step each: PowerShell only reports the last command of a step
             self.assertRegex(job, rf"(?m)^ +run: python -m unittest discover -s {suite}/tests$")
+        self.assertNotIn("mac", needs)          # GitHub may have no Mac for hours: the rehearsal waits for one, the release of the same commit doesn't
+        self.assertIn("    if: github.ref_type == 'branch'\n    uses: ./.github/workflows/tests-mac.yml\n", jobs["mac"])
+        self.assertIn("\n  workflow_call:\n", (self.WORKFLOWS / "tests-mac.yml").read_text(encoding="utf-8"))
+
+    def test_the_page_is_tested_in_a_real_browser(self):
+        job = (self.WORKFLOWS / "page.yml").read_text(encoding="utf-8")
+        self.assertIn('BROWSER_TEST: "1"\n', job)          # without it all of its tests are skipped, and that looks green
+        self.assertIn('-p "test_page_in_browser.py"', job)
+        self.assertRegex(job, r"\n    timeout-minutes: \d\n")
 
 
 if __name__ == "__main__":

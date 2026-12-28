@@ -6,7 +6,10 @@ Standard library only, Python 3.9 or newer. One rule per module: it has one reas
 
 ```
 scanner/
-  start.py            plain questions and a small menu, for people without an AI. Writes the same settings
+  start.py            the program for people without an AI: its questions, and what comes of the answers. Writes the same settings
+  web.py              the same as a page in the user's browser: a small server for this computer only. Its safety checks stand first
+  web_view.py         what the page shows: lists and tables made into cards, in plain words
+  ui.html             the page itself, one file with nothing from outside
   jobscan.py          the command line. Reads arguments, calls the engine, prints
   linkedin_jobs.py    LinkedIn's public pages: a polite client, search, reading, and a tool mode for local AI apps.
                       Works alone. The engine uses it too, so there is one copy of the LinkedIn code
@@ -35,6 +38,18 @@ scanner/
 
 Who may use whom: `jobscan.py` -> `scan.py` -> everything else. The modules that read postings (`pay`, `contracts`, `places`,
 `signals`, `jobs`) know nothing about settings files, the network or the disk, so they are easy to test and reuse.
+
+## The page in the browser
+
+`start.py` opens it through `web.run()` when a person sits at a terminal with a screen. With `--cli`, or when no browser opens, the same questions come in the window.
+
+- `WebTalk` (in `web_view.py`) is `start.Talk` with questions that wait for an answer from the page. Decisions, settings and texts stay in `start.py`, `engine/` and `tools/`: `web.py` asks and shows.
+- `App` holds the state. It has one method for each thing that the page can ask for, and does one piece of work at a time, because two could overwrite each other's settings.
+- `Handler` checks first and works then. Each request has to name exactly `127.0.0.1:<port>`, know the folder with the secret name and bring the cookie. One that changes something also needs the right
+  `Origin`, the second secret (`X-CSRF-Token`), `application/json` and at most 64 KB.
+- All addresses are below `/<secret folder>/api/`. GET: `state`, `form`, `jobs`, `health`, `applications`, `privacy`. POST: `preview`, `search`, `stop`, `reply`, `opinion`, `question`, `loosen`, `daily`, `seen`, `end`.
+- Words from ads travel as JSON and become text nodes, never HTML. A link comes from the job's record, not from its title.
+- An opinion belongs to the list that the page shows: its batch goes along with the click, and the click is refused when the record of that list is gone.
 
 ## A job
 
@@ -85,7 +100,8 @@ a small made-up answer to `scanner/tests/test_sources.py`.
 clock that never waits. `test_example.py` runs the example profile through the real scanner. If the digest's look changes, run it
 with `--write` and read the new sample.
 
-`tests.yml` runs them on Windows and Linux with every change. `tests-mac.yml` runs by itself every night on one of GitHub's Intel Macs, with the
+`tests.yml` runs them on Windows and Linux with every change, and a style check with the rules in `pyproject.toml`. `test_page_in_browser.py` types and clicks in a real Edge or Chrome. It needs `BROWSER_TEST=1`, and `page.yml` sets that. No release waits for it.
+`tests-mac.yml` runs by itself every night, and before each release, on one of GitHub's Intel Macs, with the
 real launchd. Started by hand it can also ask for Apple silicon, but GitHub often has no such machine, and then the run ends red after 15 minutes without a test.
 After 60 days without a change GitHub switches the nightly run off: Actions, "tests on macOS", Enable workflow.
 `release.yml` turns a pushed tag into a signed release ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).

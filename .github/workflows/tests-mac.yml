@@ -1,9 +1,10 @@
 name: tests on macOS
-# By itself every night, so nobody waits for it. On an Intel Mac, because GitHub has those. For a Mac with Apple silicon it often has no machine,
+# By itself every night, and before each release (release.yml). On an Intel Mac, because GitHub has those. For a Mac with Apple silicon it often has no machine,
 # gives up after 15 minutes and calls that a failure, whatever the workflow says. By hand you can still ask for one.
 on:
   schedule:
     - cron: "23 5 * * *"
+  workflow_call:
   workflow_dispatch:
     inputs:
       machine:

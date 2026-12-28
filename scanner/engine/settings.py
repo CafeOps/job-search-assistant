@@ -35,23 +35,23 @@ _EXAMPLE = re.compile(r"\bexample ?co\b|you@example\.com|current employer inc|ex
 _COUNTRY = {"usa": "united states", "us": "united states", "u.s.": "united states", "uk": "united kingdom",
             "united states of america": "united states", "great britain": "united kingdom"}
 _BLOCKED_BY_DEFAULT = ["director", "executive"]
-AGENCIES = ["staffing", "recruitment", "recruiting", "recruiters", "employment agency", "robert half", "randstad", "adecco", "manpower", "kelly", "hays",
-             "reed", "aerotek", "teksystems", "kforce", "quantum management"]
+AGENCIES = ["staffing", "recruitment", "recruiting", "recruiters", "employment agency", "robert half", "randstad", "adecco", "manpower",
+            "kelly", "hays", "reed", "aerotek", "teksystems", "kforce", "quantum management"]
 _TYPES_BY_DEFAULT = ["internship", "intern", "seasonal", "volunteer"]
 _YES, _NO = {"true", "yes", "on", "1"}, {"false", "no", "off", "0", ""}
 
 
-def standard(cfg):
+def standard(cfg: dict) -> dict:
     """The same settings under the names the code uses. A plain name wins from its old name."""
     return {**{k: v for k, v in cfg.items() if k not in PLAIN}, **{PLAIN[k]: v for k, v in cfg.items() if k in PLAIN}}
 
 
-def shown(name):
+def shown(name: str) -> str:
     """The name of a setting as the user sees it."""
     return _SHOWN.get(name, name)
 
 
-def words(terms):
+def words(terms) -> re.Pattern | None:
     """One pattern for a list of words or phrases that must not touch other letters. Works for c++, c# and .net.
     'sql' does not match NoSQL. 'excel' does not match excellent."""
     terms = sorted({str(t).strip() for t in (terms or []) if t and str(t).strip()}, key=len, reverse=True)
@@ -61,16 +61,47 @@ def words(terms):
 _SHORT = {"senior": "sr", "junior": "jr", "manager": "mgr", "supervisor": "supv", "assistant": "asst", "director": "dir", "vice president": "vp"}
 
 
-def with_short_forms(terms):
+def with_short_forms(terms) -> list:
     """Who doesn't want "senior" doesn't want "Sr. Analyst" either."""
     return [*terms, *(_SHORT[t] for t in (str(x).strip().lower() for x in terms) if t in _SHORT)]
 
 
 # One worry, and the ways an ad writes it. "Nights" also has to see "night shift" and "overnight".
-ALSO = {"night": ["nights", "night", "overnight", "overnights", "nightshift"], "weekend": ["weekends", "weekend", "saturday", "saturdays", "sunday", "sundays"],
+ALSO = {"night": ["nights", "night", "overnight", "overnights", "nightshift"],
+        "weekend": ["weekends", "weekend", "saturday", "saturdays", "sunday", "sundays"],
         "evening": ["evenings", "evening"], "on-call": ["on call", "standby", "stand-by"], "on call": ["on-call", "standby", "stand-by"],
-        "travel": ["travelling", "traveling"], "shift": ["shifts", "shift work", "rotating"], "driving": ["driver's license", "driver's licence", "driving licence"],
+        "travel": ["travelling", "traveling"], "shift": ["shifts", "shift work", "rotating"],
+        "driving": ["driver's license", "driver's licence", "driving licence"],
         "lifting": ["heavy lifting", "lift up to"], "heavy lifting": ["lifting", "lift up to"], "cold calling": ["cold calls", "cold-calling"]}
+
+
+def _with_other_wording(term):
+    """A word to watch for, together with the other ways an ad writes the same worry."""
+    if not isinstance(term, str):
+        return term
+    return [term, *ALSO.get(re.sub(r"s$", "", term.strip().lower()), [])]
+
+
+def _with_plurals(titles):
+    """"Cleaner" also has to see "Cleaners wanted"."""
+    out = []
+    for t in titles:
+        out += (str(t), f"{t}s") if len(str(t)) > 3 else (t,)
+    return out
+
+
+def _applications(line):
+    """One line of exclude_postings -> [(employer, title, link or number)]. None: neither was given, so the title is hidden."""
+    parts = [p.strip() for p in str(line).split("|")]
+    if len(parts) < 2 or not parts[0] or not parts[1]:
+        return []
+    # A title can hold a bar itself, so the link or number is looked for behind it.
+    at = next((i for i in range(2, len(parts)) if re.search(r"://|^www\.|^[\w-]+(\.[\w-]+)+/", parts[i])), None)
+    if at is None and len(parts) > 2 and re.fullmatch(r"(\S*\d\S*)?", parts[-1]):
+        at = len(parts) - 1
+    # Without either, the words behind the title may belong to it or be a note ("applied in May"), so each reading is hidden.
+    ends = [at] if at else range(2, len(parts) + 1)
+    return [(norm_company(parts[0]), norm_title(" | ".join(parts[1:end])), None if at is None else parts[at]) for end in ends]
 
 
 def groups(terms):
@@ -86,9 +117,20 @@ def groups(terms):
 
 
 class Settings:
-    def __init__(self, cfg=None):
+    def __init__(self, cfg: dict | None = None):
         self.raw = cfg = standard(cfg if isinstance(cfg, dict) else {})
         self.problems = []
+        # In this order: the problems are listed as they are found.
+        self._read_sources()
+        self._read_titles(cfg)
+        self._read_wishes()
+        self._read_places(cfg)
+        self._read_pay(cfg)
+        self._read_employers(cfg)
+        self._read_limits(cfg)
+
+    def _read_sources(self):
+        """Where the jobs come from."""
         self.keywords = self._list("keywords")
         self.linkedin = {**self._dict("linkedin")}
         for key in ("employers", "searches"):       # "Acme" instead of ["Acme"] is clear enough
@@ -111,10 +153,12 @@ class Settings:
                            "remote": self._flag("remote", False, x, "linkedin.searches: remote")}
                           for x in self.linkedin.get("searches") or [] if isinstance(x, dict) and str(x.get("location") or "").strip()]
 
+    def _read_titles(self, cfg):
+        """Which titles count, which are left out, and the kinds of employment."""
         self.title_seniority = words(with_short_forms(self._list("title_exclude_seniority")))
         self.title_words = words(with_short_forms(self._list("title_exclude_words")))
         self.title_exceptions = words(self._list("title_exceptions"))
-        self.lane = words([x for t in self._list("lane_title_words") for x in ((str(t), f"{t}s") if len(str(t)) > 3 else (t,))])      # "Cleaners wanted" too
+        self.lane = words(_with_plurals(self._list("lane_title_words")))
         self.kin = kin_of([*self.keywords, *self._list("lane_title_words")])
         self.typed, self.field = words(self.keywords), words(field_words([*self.keywords, *self._list("lane_title_words")]))
         self.roles = {role for t in self.keywords for role in roles(str(t))}
@@ -122,11 +166,7 @@ class Settings:
         # A word inside a title the user asked for is never held against it: "staff" in "staff nurse".
         self.own_titles = words([t for t in (*self.keywords, *self._list("lane_title_words"), *self._list("title_exceptions"))
                                  if any(rx and rx.search(str(t)) for rx in (self.title_seniority, self.title_words))])
-        wants_directors = "title_exclude_seniority" in cfg and not (
-            self.title_seniority and self.title_seniority.search("director"))
-        wants_directors = wants_directors or bool(re.search(r"\b(?:director|vp|vice president|chief|head of|executive)\b", " ".join(map(str, self.keywords)), re.I))
-        levels = self._list("exclude_levels") if "exclude_levels" in cfg else [] if wants_directors else _BLOCKED_BY_DEFAULT
-        self.exclude_levels = {str(x).lower() for x in levels}
+        self.exclude_levels = {str(x).lower() for x in self._levels(cfg)}
         # Internships and seasonal work are left out, unless the user searches for them.
         wanted = " ".join(str(k) for k in self.keywords).lower()
         types = self._list("exclude_types") if "exclude_types" in cfg else [t for t in _TYPES_BY_DEFAULT if t[:6] not in wanted]
@@ -134,13 +174,27 @@ class Settings:
             types = [*types, "intern"]
         self.exclude_types = words(types)
 
+    def _levels(self, cfg):
+        """The job levels to leave out. Without a setting these are the top ones, unless the user looks for such work."""
+        if "exclude_levels" in cfg:
+            return self._list("exclude_levels")
+        allows_them = "title_exclude_seniority" in cfg and not (self.title_seniority and self.title_seniority.search("director"))
+        searched = " ".join(map(str, self.keywords))
+        if allows_them or re.search(r"\b(?:director|vp|vice president|chief|head of|executive)\b", searched, re.I):
+            return []
+        return _BLOCKED_BY_DEFAULT
+
+    def _read_wishes(self):
+        """What a posting should say, and what to warn about."""
         self.stack, self.core = groups(self._list("stack_terms")), groups(self._list("core_terms"))
         self.min_hits = self._number("min_stack_hits", 3)
         self.min_hits_off_title = self._number("min_stack_hits_offtitle", 5)
-        self.watch_for = groups([[t, *ALSO.get(re.sub(r"s$", "", str(t).strip().lower()), [])] if isinstance(t, str) else t for t in self._list("watch_for")])
+        self.watch_for = groups([_with_other_wording(t) for t in self._list("watch_for")])
         self.max_office_days = self._number("max_office_days", None)
         self.years_experience = self._number("years_experience", None)
 
+    def _read_places(self, cfg):
+        """Where a job may be, and what else is switched on or off."""
         # Without location_words, the towns that are searched are the towns that count.
         self.places_listed = bool(self._list("location_words"))
         self.places = words(self._list("location_words") or [town_of(x["location"]) for x in self._searches if not x["remote"]])
@@ -152,6 +206,8 @@ class Settings:
         country = str(cfg.get("remote_country") or "").strip().lower()
         self.remote_country = _COUNTRY.get(country, country)
 
+    def _read_pay(self, cfg):
+        """Pay, and the terms of a contract."""
         self.currency = str(cfg.get("currency") or "USD").upper()
         self.pay_floor, self.pay_ceiling = self._number("pay_floor", 0), self._number("pay_ceiling", 0)
         self.require_pay = self._flag("require_pay", False)
@@ -163,22 +219,16 @@ class Settings:
         self.min_months = self._number("min_months", 0, c, "contracts.min_months")
         self.hourly_floor = self._number("hourly_floor", 0, c, "contracts.hourly_floor")
 
+    def _read_employers(self, cfg):
+        """Employers to skip or to flag, and the jobs applied for."""
         self.exclude_companies = words(self._list("exclude_companies"))
         self.include_companies = words(self._list("include_companies"))
         self.flag_companies = words(self._list("flag_companies"))
         self.agencies = words(self._list("agency_words") if "agency_words" in cfg else AGENCIES)
-        self.applied = []       # (employer, title, link or number). None: neither was given, so the title is hidden
-        for line in self._list("exclude_postings"):
-            parts = [p.strip() for p in str(line).split("|")]
-            if len(parts) >= 2 and parts[0] and parts[1]:
-                # A title can hold a bar itself, so the link or number is looked for behind it.
-                at = next((i for i in range(2, len(parts)) if re.search(r"://|^www\.|^[\w-]+(\.[\w-]+)+/", parts[i])), None)
-                if at is None and len(parts) > 2 and re.fullmatch(r"(\S*\d\S*)?", parts[-1]):
-                    at = len(parts) - 1
-                # Without either, the words behind the title may belong to it or be a note ("applied in May"), so each reading is hidden.
-                for end in [at] if at else range(2, len(parts) + 1):
-                    self.applied.append((norm_company(parts[0]), norm_title(" | ".join(parts[1:end])), None if at is None else parts[at]))
+        self.applied = [entry for line in self._list("exclude_postings") for entry in _applications(line)]
 
+    def _read_limits(self, cfg):
+        """How far back, how long and how much."""
         self.max_age_hours = max(1, self._number("max_age_hours", 48))
         self.catch_up_days = self._number("catch_up_days", 7)
         self.first_scan_days = self._number("first_scan_days", 30)
@@ -268,7 +318,7 @@ class Settings:
         return hashlib.sha1(json.dumps(rules, sort_keys=True).encode()).hexdigest()[:10]
 
 
-def load_config(path):
+def load_config(path) -> dict:
     """-> the config dict. Raises ValueError with a message for the user."""
     path = Path(path)
     if not path.exists():
@@ -283,7 +333,7 @@ def load_config(path):
     return cfg
 
 
-def unknown_settings(cfg):
+def unknown_settings(cfg: dict) -> list[str]:
     """-> a line for each setting the scanner doesn't know. Usually a typing mistake."""
     out = []
     names = {*KNOWN, *PLAIN}
@@ -296,7 +346,7 @@ def unknown_settings(cfg):
     return out
 
 
-def check(cfg, boards, services=(), example=None):
+def check(cfg: dict, boards: dict, services=(), example: dict | None = None) -> list[str]:
     """Everything worth fixing in a config, in plain words. boards: {ats name: fields its watchlist entry needs}.
     services: the names that "job_banks" can hold. example: config.example.json, to notice values that were never replaced.
     -> list of lines, empty when all is well."""

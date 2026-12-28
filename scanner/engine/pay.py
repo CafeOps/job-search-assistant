@@ -3,13 +3,22 @@ from __future__ import annotations
 
 import re
 
+from .signals import ANY_FEE, COST, FEE, YOU_PAY
+
 # 59 500 | 90,000.50 | 6,00,000 | 3.500,00 | 90.000 | 15,50 | 90000.50
-_NUM = (r"\d{1,3}(?:[ \u00a0\u202f'\u2019]\d{3})+(?:[.,]\d{2})?(?!\d|[,.]\d)|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:\.\d{3})+,\d{2}(?!\d)|\d{1,3}(?:\.\d{3})+(?![\d.])|"
-        r"\d+,\d{1,2}(?!\d)|\d+(?:\.\d+)?")
+_NUM = (r"\d{1,3}(?:[ \u00a0\u202f'\u2019]\d{3})+(?:[.,]\d{2})?(?!\d|[,.]\d)|"
+        r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|"
+        r"\d{1,2}(?:,\d{2})+,\d{3}|"
+        r"\d{1,3}(?:\.\d{3})+,\d{2}(?!\d)|"
+        r"\d{1,3}(?:\.\d{3})+(?![\d.])|"
+        r"\d+,\d{1,2}(?!\d)|"
+        r"\d+(?:\.\d+)?")
 # Currencies written as a code, and roughly how many of them make a dollar.
 MORE_MONEY = {"SEK": 10, "NOK": 11, "DKK": 7, "PLN": 4, "CZK": 23, "HUF": 360, "RON": 5, "ZAR": 18, "AED": 4, "SAR": 4, "QAR": 4, "ILS": 4, "TRY": 30,
-              "BRL": 5, "MXN": 18, "PHP": 57, "MYR": 5, "THB": 35, "HKD": 8, "TWD": 32, "JPY": 150, "KRW": 1350, "KES": 130, "NGN": 1500, "PKR": 280, "ISK": 130}
-_CUR = r"[Ee]uros?|(?:USD|CAD|AUD|NZD)\s?\$|US\s?\$|CA\s?\$|CDN\s?\$|CAD\s?\$|C\$|AU\s?\$|A\$|NZ\s?\$|\$|\u00a3|\u20ac|\u20b9|USD|CAD|CDN|AUD|NZD|EUR|GBP|CHF|INR|SGD|" + "|".join(MORE_MONEY)
+              "BRL": 5, "MXN": 18, "PHP": 57, "MYR": 5, "THB": 35, "HKD": 8, "TWD": 32, "JPY": 150, "KRW": 1350, "KES": 130,
+              "NGN": 1500, "PKR": 280, "ISK": 130}
+_CUR = (r"[Ee]uros?|(?:USD|CAD|AUD|NZD)\s?\$|US\s?\$|CA\s?\$|CDN\s?\$|CAD\s?\$|C\$|AU\s?\$|A\$|NZ\s?\$|"
+        r"\$|\u00a3|\u20ac|\u20b9|USD|CAD|CDN|AUD|NZD|EUR|GBP|CHF|INR|SGD|" + "|".join(MORE_MONEY))
 _TO = r"\s*(?:-|\u2013|\u2014|(?i:to|and|through|rising to|up to|bis(?: zu)?|und))\s*"
 _UNIT = r"(?:(?i:p[./]?[ahdw])\b|pcm\b|/|per\b)"      # may touch the number: 30,000pa, 12.60ph, 300p/d
 
@@ -21,20 +30,24 @@ def _amount(n):
 
 
 _SINGLE = re.compile(r"(?<![\w.,])" + _amount(1))
-_CODES = {"us$": "USD", "usd$": "USD", "aud$": "AUD", "nzd$": "NZD", "usd": "USD", "ca$": "CAD", "c$": "CAD", "cdn$": "CAD", "cad$": "CAD", "cad": "CAD",
-          "cdn": "CAD", "au$": "AUD", "a$": "AUD", "aud": "AUD", "nz$": "NZD", "nzd": "NZD", "\u00a3": "GBP",
-          "gbp": "GBP", "\u20ac": "EUR", "eur": "EUR", "euro": "EUR", "euros": "EUR", "chf": "CHF", "\u20b9": "INR", "inr": "INR", "sgd": "SGD", **{c.lower(): c for c in MORE_MONEY}}
+_CODES = {"us$": "USD", "usd$": "USD", "usd": "USD", "ca$": "CAD", "c$": "CAD", "cdn$": "CAD", "cad$": "CAD", "cad": "CAD", "cdn": "CAD",
+          "aud$": "AUD", "au$": "AUD", "a$": "AUD", "aud": "AUD", "nzd$": "NZD", "nz$": "NZD", "nzd": "NZD",
+          "\u00a3": "GBP", "gbp": "GBP", "\u20ac": "EUR", "eur": "EUR", "euro": "EUR", "euros": "EUR", "chf": "CHF",
+          "\u20b9": "INR", "inr": "INR", "sgd": "SGD", **{c.lower(): c for c in MORE_MONEY}}
 PER_DOLLAR = {"INR": 85, **MORE_MONEY}      # for the check whether a number can be a year's pay
 SYMBOL = {"GBP": "\u00a3", "EUR": "\u20ac", "CHF": "CHF "}
 
 PER_YEAR = {"hour": 2080, "day": 260, "week": 52, "two weeks": 26, "month": 12, "year": 1}
 _PERIODS = [        # in English, and as German, French, Dutch and Spanish ads say it
     ("two weeks", r"bi-?weekly|fortnightly|(?:/|per|a) fortnight|every (?:two|2) weeks|(?:/|per )\s*pay period"),
-    ("hour", r"(?:/|per|an?)\s*(?:hr|hour)\b|hourly|p[./]?h\b|/\s*h\b|(?:/|pro|je)\s*(?:std|stunde)\b|de l['\u2019]heure|per uur\b|(?:por|la) hora\b"),
+    ("hour", r"(?:/|per|an?)\s*(?:hr|hour)\b|hourly|p[./]?h\b|/\s*h\b|"
+             r"(?:/|pro|je)\s*(?:std|stunde)\b|de l['\u2019]heure|per uur\b|(?:por|la) hora\b"),
     ("day", r"(?:/|per|a)\s*day\b|daily|p[./]?d\b"),
     ("week", r"(?:/|per|a)\s*(?:wk|week)\b|weekly|p[./]?w\b"),
-    ("month", r"(?:/|per|a)\s*(?:mo|mth|month)\b|monthly|pcm\b|(?:/|pro|im)\s*monat\b|monatlich|monatsgehalt|(?:/|par)\s*mois\b|per maand\b|al mes\b"),
-    ("year", r"(?:/|per|a)\s*(?:yr|year|annum)\b|annual(?:ly)?|annuali[sz]ed|yearly|p(?:/|\.?\s?)a\b\.?|(?:/|pro|im)\s*jahr\b|j\u00e4hrlich|jahres\w+|(?:/|par)\s*an\b|per jaar\b|al a\u00f1o\b"),
+    ("month", r"(?:/|per|a)\s*(?:mo|mth|month)\b|monthly|pcm\b|"
+              r"(?:/|pro|im)\s*monat\b|monatlich|monatsgehalt|(?:/|par)\s*mois\b|per maand\b|al mes\b"),
+    ("year", r"(?:/|per|a)\s*(?:yr|year|annum)\b|annual(?:ly)?|annuali[sz]ed|yearly|p(?:/|\.?\s?)a\b\.?|"
+             r"(?:/|pro|im)\s*jahr\b|j\u00e4hrlich|jahres\w+|(?:/|par)\s*an\b|per jaar\b|al a\u00f1o\b"),
 ]
 _PER = r"(?i:\s*(?=[/a-z])(?:" + "|".join(rx for _, rx in _PERIODS) + r")(?:(?<=\.[hdw])\.)?)?"   # "$50/hr to $60/hr", "30,000pa - 35,000pa"
 _RANGE = re.compile(r"(?<![\w.,])" + _amount(1) + _PER + _TO + _amount(2))
@@ -54,11 +67,14 @@ _SCHEDULE = re.compile(
     r"(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven)(?:\s*(?:-|\u2013|to)\s*\d+)?\+?\s*(?:[a-z-]+\s+){0,3}?"
     r"(?:days?|hours?|hrs?|times?|shifts?)\s*(?:a|per|/|each|every)\s*(?:day|week|wk|month|year)\b"
     r"|\b(?:once|twice)\s+(?:a|per)\s+(?:day|week|month|year)\b", re.I)
-_BASE_WORDS = r"salary|salaries|compensation|\bpay\b|pays|\bbase\b|\brate\b|wage|wages|remuneration|earn|\bote\b|hiring range|gehalt|verg\u00fctung|stundenlohn|salaire|salaris|salario"
+_BASE_WORDS = (r"salary|salaries|compensation|\bpay\b|pays|\bbase\b|\brate\b|wage|wages|remuneration|earn|\bote\b|hiring range|"
+               r"gehalt|verg\u00fctung|stundenlohn|salaire|salaris|salario")
 _EXTRA_WORDS = (r"bonus|allowance|stipend|reimburse\w*|budget|tuition|sign(?:ing|-on)|referral|relocation|equity|"
                 r"rrsp|401\s*\(?k|pension|benefit|insurance|coverage|training|learning|wellness|commission|funding|"
                 r"differential|shift premium|salary packaging|repayment|forgiveness|on-call (?:pay|rate)|voucher|contribut\w+|"
-                r"raised|revenue|sales|grant|award|savings?|assets|portfolio|budgets?|deductible|discount|credit|zuschuss|zulage|pr\u00e4mie|umsatz|weiterbildung|primes? (?:d[eu]\b|d['\u2019]|(?:mensuel|annuel|trimestriel|exceptionnel)le|variable|:)")
+                r"raised|revenue|sales|grant|award|savings?|assets|portfolio|budgets?|deductible|discount|credit|"
+                r"zuschuss|zulage|pr\u00e4mie|umsatz|weiterbildung|"
+                r"primes? (?:d[eu]\b|d['\u2019]|(?:mensuel|annuel|trimestriel|exceptionnel)le|variable|:)")
 _BASE = re.compile(_BASE_WORDS, re.I)
 _WORDS = re.compile(rf"(?P<extra>{_EXTRA_WORDS})|(?P<base>{_BASE_WORDS})", re.I)
 _EXTRA_AFTER = re.compile(r"^[\s,)]*(?:(?:/|per|an?)\s*(?:year|yr|annum|month|day|hour|hr|week)|annual(?:ly)?|yearly)?[\s,)]*"
@@ -66,7 +82,21 @@ _EXTRA_AFTER = re.compile(r"^[\s,)]*(?:(?:/|per|an?)\s*(?:year|yr|annum|month|da
 _NOT_MONEY = re.compile(r"^\s*\+?\s*(?:million|billion|mm\b|m\b|b\b|bn\b|users?|employees|customers|people|staff|devices|"
                         r"endpoints|clients|members|records|rows|companies|students|patients|locations|%)", re.I)
 _PER_DIEM = re.compile(r"per diem\W{0,3}(?:of|rate|is)?\W{0,3}$", re.I)      # "Per diem $100/day", but not "Per diem RN: $55 an hour"
-_ODD_UNIT = re.compile(r"^\s*(?:/|per|an?)\s*(?:shift|visit|night|lesson|session|class|mile|km|kilomet|delivery|piece|unit|call|client|project)", re.I)
+# An amount that goes the other way: "You pay \u00a335 for your DBS check", "a \u00a350 deposit", "\u00a310 a week is deducted for the uniform".
+_OWN = r"(?:(?:your|their|the|an?|own|enhanced|basic) )*"
+_ALMOST = r"(?: (?:us|for|towards|an?|the|your|own|one-off|small|(?:non-)?refundable|initial|enhanced|basic|just|only|about|around|up to))*"
+_COST_BEFORE = re.compile(rf"{YOU_PAY}{_ALMOST}(?: (?:{COST}|{FEE})(?: of)?)?\s*\(?$|\bpay(?:ing)? for {_OWN}{COST}\s*\(?$", re.I)
+_FEE_BEFORE = re.compile(rf"\b(?:{FEE}|{COST} (?:costs?|is charged at))(?: (?:of|is|are|will be|costs?))?"
+                         r"(?: (?:just|only|about|up to))?\s*[:(]?\s*$", re.I)
+_ANY_FEE_BEFORE = re.compile(rf"\b{ANY_FEE}(?: (?:of|is|are|will be|costs?))?(?: (?:just|only|about|up to))?\s*[:(]?\s*$", re.I)
+_COST_AFTER = re.compile("|".join((
+    rf"^\s*\)?\s*(?:(?:one-off|(?:non-)?refundable|returnable|small|initial|upfront) )*{FEE}",
+    rf"^\s*\)?\s*(?:for|towards|to cover) {_OWN}{COST}",
+    r"^\s*to (?:secure (?:your|a|the)|register(?! (?:your|an) interest))\b",
+    rf"^{_PER}[\s,)]*(?:(?:is|are|will be) )?(?:deducted|taken from|payable by you|paid by you)\b")), re.I)
+_BY_THE_HOUR = re.compile(r"^\s*(?:/|per|an?)\s*(?:h|hr|hour|year|yr|annum)\b|^\s*p[./]?[ah]\b", re.I)
+_ODD_UNIT = re.compile(r"^\s*(?:/|per|an?)\s*(?:shift|visit|night|lesson|session|class|mile|km|kilomet|"
+                       r"delivery|piece|unit|call|client|project)", re.I)
 _OPEN_TOP = re.compile(r"(?:from|starting (?:at|from)|starts (?:at|from)|minimum(?: of)?|at least|min\.?|"
                        r"starting (?:base )?(?:salary|pay|wage|rate|compensation)(?: is| of)?)\s*:?\s*$", re.I)
 # "+" after a figure means "or more", unless it only adds something on top.
@@ -122,12 +152,16 @@ def _record(low, high, currency, period, raw, home, open_top=False):
     """The pay record, or None when the numbers make no sense as pay."""
     if low is None or high is None or low <= 0 or high < low:
         return None
-    for p in (period or _guess_period(low, high),):      # a period that is written down is believed, or the number isn't pay
-        if p and (8000 if currency not in PER_DOLLAR else 3000 * PER_DOLLAR[currency]) <= high * PER_YEAR[p] <= 2_000_000 * PER_DOLLAR.get(currency, 1) and high <= low * 6:
-            return {"low": low, "high": high, "currency": currency, "period": p, "raw": re.sub(r"\s+", " ", raw).strip(),
-                    "annual_low": low * PER_YEAR[p], "annual_high": high * PER_YEAR[p],
-                    "comparable": currency in (None, home), "open_top": open_top}
-    return None
+    p = period or _guess_period(low, high)      # a period that is written down is believed, or the number isn't pay
+    if not p or high > low * 6:
+        return None
+    least = 3000 * PER_DOLLAR[currency] if currency in PER_DOLLAR else 8000
+    most = 2_000_000 * PER_DOLLAR.get(currency, 1)
+    if not least <= high * PER_YEAR[p] <= most:
+        return None
+    return {"low": low, "high": high, "currency": currency, "period": p, "raw": re.sub(r"\s+", " ", raw).strip(),
+            "annual_low": low * PER_YEAR[p], "annual_high": high * PER_YEAR[p],
+            "comparable": currency in (None, home), "open_top": open_top}
 
 
 def _from_fields(s, home):
@@ -157,6 +191,16 @@ def _clause(src, start, end):
     return line, after[:stop.start()] if stop else after
 
 
+def _a_cost(before, after):
+    """Does the worker pay this, or is it for something like a check or a uniform? before, after: the sentence around the amount."""
+    if _COST_AFTER.search(after):
+        return True
+    if _ANY_FEE_BEFORE.search(before) and not _period(after, ""):       # "Fee: \u00a3200 per day" is pay, "a fee of \u00a335" is none
+        return True
+    by_the_hour = _BY_THE_HOUR.search(after)        # "No joining fee \u00a312 an hour" and "Starters pay \u00a312 an hour" are pay
+    return bool((_FEE_BEFORE.search(before) or _COST_BEFORE.search(before)) and not by_the_hour)
+
+
 def _candidates(src, home, prefer, avoid, trusted):
     taken = []
     for rx, is_range in ((_RANGE, True), (_SINGLE, False)):
@@ -166,7 +210,7 @@ def _candidates(src, home, prefer, avoid, trusted):
             g = m.groupdict()
             marks = [g.get(x) for x in ("d2", "d1", "c2", "c1")]
             before, after = _clause(src, m.start(), m.end())
-            if _NOT_MONEY.search(after):
+            if _NOT_MONEY.search(after) or _a_cost(before, after):
                 continue
             nearest = None
             for w in _WORDS.finditer(before):
@@ -257,7 +301,10 @@ def rate_label(p, home="USD"):
     code = p["currency"] or home
     sign = SYMBOL.get(code) or (f"{code} " if code in PER_DOLLAR else "$")
     prefix = "from " if p.get("open_top") else "up to " if p.get("up_to") else ""
-    return prefix + " to ".join(dict.fromkeys(f"{sign}{n:,.2f}" for n in (p["low"], p["high"]))) + (" a day" if p["period"] == "day" else " an hour") + ("" if p["comparable"] else f" ({code}, not compared with your floor)")
+    amounts = " to ".join(dict.fromkeys(f"{sign}{n:,.2f}" for n in (p["low"], p["high"])))
+    unit = "a day" if p["period"] == "day" else "an hour"
+    note = "" if p["comparable"] else f" ({code}, not compared with your floor)"
+    return f"{prefix}{amounts} {unit}{note}"
 
 
 def pay_label(p, home="USD"):

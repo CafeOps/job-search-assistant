@@ -17,6 +17,7 @@ class Teamtailor(Board):
 
     def find_at(self, entry, ctx):
         host = entry["host"]
+
         def make(p):
             places = [", ".join(x for x in (q.findtext(NS + "city"), q.findtext(NS + "country")) if x) for q in p.iter(NS + "location")]
             when = email.utils.parsedate_to_datetime(p.findtext("pubDate")) if p.findtext("pubDate") else None

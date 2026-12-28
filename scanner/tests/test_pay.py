@@ -206,5 +206,30 @@ class Floor(unittest.TestCase):
         self.assertEqual(self.judge("", require_pay=True)[0], "no pay posted")
 
 
+class WhatTheWorkerPays(unittest.TestCase):
+    """Money that goes the other way is never shown as the pay."""
+
+    def pay(self, text):
+        return find_pay(job(desc=text), "GBP")
+
+    def test_a_cost_is_no_pay(self):
+        for text in ("You pay \u00a335 for your DBS check", "You pay \u00a335.00 for your DBS check.", "Pay for your own DBS (\u00a338)", "New starters pay for their uniform (\u00a328)", "You'll be charged \u00a330 for your DBS", "Pay \u00a320 for your uniform",
+                     "You will have to pay a \u00a350 deposit", "Pay a \u00a330 deposit for the uniform", "Pay a deposit of \u00a330", "Pay the \u00a340 uniform cost",
+                     "You will need to pay a one-off registration fee of \u00a325", "Pay $99 to register", "You need to pay about $60 for the background check",
+                     "You pay \u00a315 for training materials", "\u00a380 a week is deducted for accommodation", "We pay \u00a335 for your DBS check",
+                     "You pay a non-refundable fee of \u00a335.", "Candidates pay a one-off charge of $40 for processing.", "Clients pay a fee of \u00a335.",
+                     "To apply you pay \u00a335.", "There is a fee of \u00a320 to apply."):
+            self.assertIsNone(self.pay(text), text)
+
+    def test_the_pay_beside_a_cost_is_still_found(self):
+        for text, want in (("You pay \u00a335 for your DBS check. \u00a311.50 an hour.", 11.5), ("Pay is \u00a312.50 per hour and you pay \u00a335 for your DBS check", 12.5),
+                           ("\u00a312.50 per hour (uniform deposit \u00a320)", 12.5), ("\u00a312.50 per hour, \u00a335 deposit for the uniform", 12.5),
+                           ("Uniform provided, \u00a312.50 per hour", 12.5), ("No joining fee \u00a312 an hour", 12), ("Weekly pay by direct deposit $18 an hour", 18),
+                           ("Rate of pay \u00a312.60 for equipment operators", 12.6), ("Pay \u00a313.50 to register your interest call us", 13.5), ("Fee: \u00a3200 per day", 200),
+                           ("\u00a312.50 an hour. You pay a non-refundable fee of \u00a335.", 12.5), ("Pay is \u00a312.50 an hour. You pay an application cost of \u00a335.", 12.5),
+                           ("Starters pay \u00a312.50 an hour", 12.5), ("You pay 5% into the pension and we pay \u00a312.50 an hour.", 12.5)):
+            self.assertEqual((self.pay(text) or {}).get("low"), want, text)
+
+
 if __name__ == "__main__":
     unittest.main()

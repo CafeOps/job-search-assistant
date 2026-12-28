@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -81,14 +82,15 @@ class BuildResume(unittest.TestCase):
         phone = doc["contact"].split("|")[1].strip()
         self.assertEqual(build_resume.missing_text(doc, everything.replace(phone, "")), [phone])
 
-    def run_builder(self, folder, *more, pages=1, code=0):
-        """main() with a pretended Word: the built files hold "new". -> what it printed"""
+    def run_builder(self, folder, *more, pages=1, code=0, source=SAMPLE, during=lambda: None):
+        """main() with a pretended Word: the built files hold "new". during: what happens while Word works. -> what it printed"""
         def pretend_pdf(docx_path, pdf_path):
+            during()
             pdf_path.write_bytes(b"new")
             return dict(ok=True, pages=pages, how="test", wraps=[])
         fakes = dict(build_docx=lambda doc, path, *a: Path(path).write_bytes(b"new"), make_pdf=pretend_pdf, pdf_text=lambda p: (None, None), render_pages=lambda *a, **k: [])
         with mock.patch.multiple(build_resume, **fakes), mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": str(folder)}), \
-                mock.patch.object(sys, "argv", ["x", str(SAMPLE), *more]), mock.patch("builtins.print") as said:
+                mock.patch.object(sys, "argv", ["x", str(source), *more]), mock.patch("builtins.print") as said:
             try:
                 build_resume.main()
                 got = 0
@@ -119,6 +121,21 @@ class BuildResume(unittest.TestCase):
             self.run_builder(t, "--publish")
             self.assertEqual(live.read_bytes(), b"new")
             self.assertEqual([f.name for f in draft.iterdir()], ["John_Smith_Resume.original.docx"])
+
+    def test_a_change_while_word_works_is_noticed(self):
+        """The page has the old words then, so it must not go live as the newest."""
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(build_resume, "gate", lambda *a: [("Page count", "PASS", "1")]):
+            source, rules = Path(t) / "resume" / "resume.md", ("--profile", str(SAMPLE.parent))
+            source.parent.mkdir()
+            source.write_bytes(SAMPLE.read_bytes())
+            self.run_builder(t, *rules, source=source, during=lambda: source.write_bytes(SAMPLE.read_bytes() + b"\n"))
+            self.assertIn("changed after the last build", self.run_builder(t, *rules, "--publish", source=source, code=1))
+
+    def test_an_add_on_that_is_only_half_there_is_named(self):
+        with mock.patch.dict(sys.modules, {"docx": types.ModuleType("docx"), "docx.shared": None}), mock.patch("builtins.print") as said, \
+                self.assertRaises(SystemExit):
+            build_resume.build_docx(build_resume.parse(SAMPLE.read_text(encoding="utf-8")), Path("never.docx"))
+        self.assertIn("python-docx is not installed", " ".join(str(c.args[0]) for c in said.call_args_list if c.args))
 
     def test_only_what_was_checked_is_published(self):
         with tempfile.TemporaryDirectory() as t:

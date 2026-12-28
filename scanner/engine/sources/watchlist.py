@@ -29,11 +29,13 @@ class Watchlist(Source):
             except SourceError as e:
                 found = e.jobs
                 ctx.report.incomplete.add(me)
-                ctx.report.problem(f"Watchlist: {name} ({board.label}) gave {'only a part' if found else 'nothing'}: {e}.", f"watchlist {board.name}: {e}")
+                how_much = "only a part" if found else "nothing"
+                ctx.report.problem(f"Watchlist: {name} ({board.label}) gave {how_much}: {e}.", f"watchlist {board.name}: {e}")
             except Exception as e:      # one broken employer must not stop the scan
                 found = []
                 ctx.report.incomplete.add(me)
-                ctx.report.problem(f"Watchlist: {name} ({board.label}) failed: {type(e).__name__}: {e}", f"watchlist {board.name}: {type(e).__name__}")
+                ctx.report.problem(f"Watchlist: {name} ({board.label}) failed: {type(e).__name__}: {e}",
+                                   f"watchlist {board.name}: {type(e).__name__}")
             for j in found:
                 j.setdefault("found_by", me)
                 j.update(look_back=ctx.hours, chosen=True)

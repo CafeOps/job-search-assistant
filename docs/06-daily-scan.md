@@ -141,7 +141,7 @@ standing permission in `<data>/AUTHORIZATIONS.md`.
 
 **Mac:** `bash scanner/install-launchagent.sh 07:00` installs a launchd job. It catches up when the Mac wakes, and waits for the Wi-Fi first. A Mac that was
 switched off skips that day. macOS may say that "bash" can run in the background: that is this search, so it stays on (System Settings, General, Login
-Items & Extensions). After an update, the menu of `scanner/start.py` asks whether the search shall start the new copy (on Windows too). macOS blocks scheduled programs in
+Items & Extensions). After an update, `scanner/start.py` asks at its start whether the search shall use the new copy (on Windows too). macOS blocks scheduled programs in
 Downloads, Desktop, Documents and iCloud Drive: when the kit or the data folder is there, the script refuses and says what to move.
 
 After days off, the next scan looks back further by itself (up to `catch_up_days`, normally 7). Once a week it also asks GitHub whether a newer version of

@@ -60,6 +60,9 @@ jobs:
         run: python -m unittest discover -s scanner/tests
       - name: Tool tests
         run: python -m unittest discover -s tools/tests
+  mac:                          # the tests of every night, in the rehearsal. The tag comes on the same commit then, and doesn't wait for a Mac again
+    if: github.ref_type == 'branch'
+    uses: ./.github/workflows/tests-mac.yml
   publish:
     needs: [build, addons, windows]
     if: github.ref_type == 'tag'

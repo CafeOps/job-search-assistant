@@ -68,10 +68,10 @@ class Guides(unittest.TestCase):
         self.assertEqual(number("Ads that it could not open"), f"{inspect.signature(store.Store.save_unread).parameters['days'].default} days")
 
     def test_the_parts_that_github_builds_with_are_exact(self):
-        """A name like v4 can be moved to other code at any time, a commit can't."""
+        """A name like v4 can be moved to other code at any time, a commit can't. Our own files (./) are from the same commit anyway."""
         used = [line.strip() for p in (ROOT / ".github" / "workflows").glob("*.yml") for line in p.read_text(encoding="utf-8").split("\n") if "uses:" in line]
         self.assertGreater(len(used), 5)
-        self.assertEqual([x for x in used if not re.search(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$", x)], [])
+        self.assertEqual([x for x in used if not re.search(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$|^uses: \./\.github/workflows/[\w-]+\.yml$", x)], [])
 
     def test_no_real_job_numbers(self):
         """Made-up LinkedIn numbers start with 40000. A real one can point at the person who copied it from their own mail."""

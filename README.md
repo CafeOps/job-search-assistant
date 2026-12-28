@@ -14,7 +14,7 @@ Built from real job searches, to fix what AI chats get wrong on their own: made-
 <p><picture><source media="(max-width: 600px)" srcset="docs/assets/before-after-phone.png"><img src="docs/assets/before-after.png" width="820" alt="The same made-up person twice. First, a typical chat resume with buzzwords and an invented number. Then the page made with this: confirmed numbers and plain words"></picture></p>
 
 **Check it yourself, you don't need to trust us:**
-- **You can read all of it.** It is plain text: [start.bat](start.bat) has 20 lines, and every web page that the job search reads goes through [one function](scanner/linkedin_jobs.py), `open_web`.
+- **You can read all of it.** It is plain text, and nothing is packed or hidden: [start.bat](start.bat) only starts [the program](scanner/start.py), and every web page that the job search reads goes through [one function](scanner/linkedin_jobs.py), `open_web`. It is about 11,000 lines. Code says nothing to you? Ask somebody who reads it, or stay with option 1, which is only text.
 - **GitHub builds the download from this code and signs it.** Nobody uploads it by hand. [How to check yours](SECURITY.md#is-your-download-the-real-one).
 - **It runs on your own computer.** No account with us, no server, no tracking, no ads. It never asks for money, bank details or your LinkedIn password. [What it opens, reads and keeps](SECURITY.md).
 
@@ -31,17 +31,17 @@ Fifteen seconds, on a phone or a computer. Open one, press the copy button in it
 It is told to ask one question at a time and to make nothing up. This is coaching in text: it can't search for jobs or lay out a page. Finished examples: [interview](examples/john-smith/sample-interview-prep.md), [letter](examples/john-smith/preview/letter.png), [messages](examples/john-smith/messages.md).
 
 ## Option 2: Let your computer look for jobs
-Free, without an AI. You answer a few questions, and a few minutes later the jobs that fit open in your browser, with links to click.
+Free, without an AI. A page opens in your browser: say which job and where, and a few minutes later the jobs that fit stand there, each with a link to the ad. The page comes from your own computer, and no other computer can open it. The small window beside it is the program: leave it open.
 1. **Install Python** (free), which this program needs to run: [python.org](https://www.python.org/downloads/), the yellow button, open the file, **Install**.
 2. **[Download the ZIP](https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip)** and unzip it (Windows: right-click, **Extract All**).
 3. **Start it.**
-   - **Windows:** open the folder **job-search-assistant-main** that it made, and double-click **start** (or **start.bat**). Windows may show a blue box, "Windows protected your PC", as it does for every small program that it doesn't know. Read [the 20 lines](start.bat) first, then **More info**, **Run anyway**. Or start it without the box: click into the folder's address bar, type `cmd`, press Enter, and type `py scanner\start.py`. Rather not? Option 1 needs none of this.
+   - **Windows:** open the folder **job-search-assistant-main** that it made, and double-click **start** (or **start.bat**). Windows may show a blue box, "Windows protected your PC", as it does for every small program that it doesn't know. It can't tell the good ones from the bad ones. So first [check that your ZIP is the real one](SECURITY.md#is-your-download-the-real-one), then **More info**, **Run anyway**. Or start it without the box: click into the folder's address bar, type `cmd`, press Enter, and type `py scanner\start.py`. Rather not? Option 1 needs none of this.
    - **Mac or Linux:** open **Terminal**, paste this and press Enter. A Mac may ask for access to Downloads: the program is in there.
      ```
      cd ~/Downloads/job-search-assistant-main && python3 scanner/start.py
      ```
 
-<p><a href="examples/john-smith/sample-digest.txt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/jobs-dark.png"><img src="docs/assets/jobs-light.png" width="362" alt="The job list in a browser: titles to click, with place, pay and what matches"></picture></a> <a href="examples/john-smith/preview/page-1.png"><img src="docs/assets/resume.png" width="434" alt="A finished one-page resume"></a></p>
+<p><a href="examples/john-smith/sample-digest.txt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app-dark.png"><img src="docs/assets/app-light.png" width="362" alt="The page in a browser: each job with place, pay, what matches and what the ad asks for, and buttons to open the ad or say what you think"></picture></a> <a href="examples/john-smith/preview/page-1.png"><img src="docs/assets/resume.png" width="434" alt="A finished one-page resume"></a></p>
 
 **Where it looks, and where it can't:** LinkedIn's public job pages, Job Bank (Canada), NHS Jobs and Teaching Vacancies (England), and the job pages of employers that you name: it can read about 80,000 of them, on 17 hiring systems. Not Indeed, not ZipRecruiter, and no employers on iCIMS, Taleo or UKG. LinkedIn's rules don't allow automatic reading, so it opens only what anybody can see without an account, goes slowly, and may get nothing from LinkedIn for some hours. Your own account has no part in it. Job ads in English only.
 
@@ -61,7 +61,7 @@ It asks tough questions like a career coach, you bring the facts. It writes a on
 ```
 py scanner/linkedin_jobs.py --mcp-config
 ```
-More examples, all of made-up people and so far judged only by AI readers: [first job, at a snack kiosk](examples/benchmarks/first-job/preview/page-1.png), [factory engineer](examples/benchmarks/hands-on/preview/page-1.png), [store manager who moves to HR](examples/benchmarks/new-field/preview/page-1.png). Free to use, change and share ([MIT license](LICENSE)). [Ask us anything](https://github.com/CafeOps/job-search-assistant/issues/new/choose).
+More examples, all of made-up people, and so far judged only by AI readers, not by anybody who hires: [first job, at a snack kiosk](examples/benchmarks/first-job/preview/page-1.png), [factory engineer](examples/benchmarks/hands-on/preview/page-1.png), [store manager who moves to HR](examples/benchmarks/new-field/preview/page-1.png). Free to use, change and share ([MIT license](LICENSE)). [Ask us anything](https://github.com/CafeOps/job-search-assistant/issues/new/choose).
 
 ## More, if you want it
 
@@ -77,18 +77,19 @@ Click a line to open it.
 - **It says Python is missing?** Do step 1, close that window, open a new one and start it again. A Mac may offer "command line developer tools"
   instead: click Cancel, the Python from step 1 is newer and much smaller.
 - **Is it slow?** The first list takes three to eight minutes. LinkedIn turns fast readers away, so going slowly finds you more jobs.
-- **Not enough jobs?** Choose *how is my search doing* in the menu. It shows which of your answers hide good jobs, and changes one when you say yes.
-- **Wrong jobs?** After a list, type what you think, like "1 yes, 2 no, too junior". The next lists get better.
-- **Every day by itself:** choose it in the menu. New jobs open on your screen (on Linux it gives you a line to add). After days off it looks back further.
+- **Not enough jobs?** The tab **Applications** shows which of your answers hide good jobs, and changes one with a click.
+- **Wrong jobs?** Click **Good fit** or **Not for me** under a job, and say why. The next lists get better.
+- **Every day by itself:** switch it on in the tab **Daily & privacy**. New jobs open on your screen (on Linux it gives you a line to add). After days off it looks back further.
   On a Mac, first move the folder from Downloads to your home folder, because macOS blocks daily programs in Downloads. Then start it with
   `cd ~/job-search-assistant-main && python3 scanner/start.py`.
 - **By email instead:** [docs/09-tool-setup.md](docs/09-tool-setup.md). It needs an address that can make an "app password", like Gmail, Yahoo or iCloud.
-- **Ask an AI about a job:** choose *ask any AI about a job* and type its number. The ad, what you said about yourself and four questions (should I
-  apply, what do I have and miss, what to find out first, a cover letter) are copied. Paste them in any AI chat. On Linux they land in a file.
+- **Ask an AI about a job:** click **Copy for AI** under it. The ad, what you said about yourself and four questions (should I apply, what do I have and miss,
+  what to find out first, a cover letter) are copied. Paste them into any AI chat.
 - **More places to look:** it reads the job pages of employers on 17 hiring systems, like Workday, Greenhouse and Lever. Instead of a name you can also paste a careers link or an RSS feed. And it can read
   LinkedIn's own alert emails, if you want that ([docs/06-daily-scan.md](docs/06-daily-scan.md)).
 - **Ready-made settings** for fourteen kinds of work, from nurse and electrician to finance, IT support, teaching and a first job: [examples/searches](examples/searches).
-- **Remove it?** Type 9 in the menu. It shows every folder that it uses and what is switched on, and tells you step by step what to delete and what to look through first.
+- **No page, or you like the window better?** `py scanner/start.py --cli` asks the same questions there.
+- **Remove it?** The tab **Daily & privacy** shows every folder that it uses and what is switched on, and tells you step by step what to delete and what to look through first.
   You had set up the daily email? `py tools/email_setup.py --remove` in the kit's folder takes the password out (on a Mac: `python3`).
 - **A new version?** It checks once a week and tells you. Download the ZIP again (on a Mac, put the old folder in the Trash first, and the new one in its place). Your answers and lists
   are in their own folder, so they stay. Is the daily search on? The new copy asks whether it shall take over: press Enter.
@@ -127,7 +128,7 @@ Help me find a job with this free tool: https://github.com/CafeOps/job-search-as
 First ask me which jobs I want, which city, and what experience I have. Then run these with my answers filled in
 (on a Mac or Linux: curl and python3):
 
-curl.exe -LO https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.5/scanner/linkedin_jobs.py
+curl.exe -LO https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.3.0/scanner/linkedin_jobs.py
 py linkedin_jobs.py "office administrator" --location "Chicago, Illinois, United States" --hours 336
 
 Pick the 5 titles that fit me best and open them (takes a minute):
@@ -147,7 +148,7 @@ skip steps. Google Antigravity (`agy`) is tested too. Other assistants that can 
 <summary><b>Only the LinkedIn search, and other commands</b></summary>
 
 **One file, no account, nothing to install but Python.** Save
-[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.5/scanner/linkedin_jobs.py) (right-click, Save link as) in your
+[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.3.0/scanner/linkedin_jobs.py) (right-click, Save link as) in your
 Downloads folder. Windows: press Start, type `powershell`, press Enter, then type these two lines. On a Mac use Terminal and `python3` instead of `py`.
 
 ```
@@ -158,7 +159,7 @@ py linkedin_jobs.py nurse --location "Leeds, England" --read 5 --out jobs.txt
 Open `jobs.txt`, or paste it into any AI chat and ask which jobs fit you. `py linkedin_jobs.py --help` shows the rest, like `--company "Mayo Clinic"`,
 `--remote`, `--hours 336` (two weeks) and `--must forklift`.
 
-With a local AI, [rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.5/scanner/rate_jobs.py) asks it: it checks that the
+With a local AI, [rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.3.0/scanner/rate_jobs.py) asks it: it checks that the
 words the model quotes are really in the posting.
 
 **Something broke?** In the kit's folder, `py scanner/jobscan.py --status` says what (on a Mac: `python3`), and `py scanner/jobscan.py --bug-report` makes a report with

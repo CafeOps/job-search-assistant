@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from typing import TYPE_CHECKING
 
 from . import contracts, signals
 from .jobs import job_key, norm_company, norm_title, old_key, same_place, text_mark, title_key
 from .occupations import roles
 from .pay import PER_YEAR, day_hours, find_pay, pay_label, rate_label, week_hours
 from .places import eligible, place_unknown, same_region
+
+if TYPE_CHECKING:
+    from .settings import Settings
 
 KEY_DAYS = 60            # a job sent once isn't sent again under a new id for this many days
 _INSIDERS = r"(?:current|internal|existing) (?:[\w&'.-]+ ){0,3}?(?:employees?|staff|applicants?|candidates?|colleagues?|associates?|team members?)"
@@ -18,7 +22,7 @@ INTERNAL = re.compile(rf"internal (?:applicants?|candidates?|staff|employees)(?:
 
 # ---------- before the posting is opened ----------
 
-def same_opening(j, notes, today):
+def same_opening(j: dict, notes: dict, today: dt.date) -> str | tuple[str, str] | None:
     """Is there an earlier job with this employer, title and city? notes: key -> 'day|source|text mark'.
     -> 'same', None, or (day, mark) when only the text can tell a repost from another opening with the same title: a hospital
     can have ten "Staff Nurse" jobs at once.
@@ -38,21 +42,28 @@ def same_opening(j, notes, today):
     return None
 
 
-def already_applied(j, s):
+def _bare(link):
+    """A link without the parts that differ for one and the same page."""
+    return re.sub(r"^(https?://)?(www\.)?", "", str(link or ""), flags=re.I).rstrip("/")
+
+
+def already_applied(j: dict, s: Settings) -> bool:
     """exclude_postings: 'Employer | Job title' hides that title at that employer.
     'Employer | Job title | link or number' is one application and hides only that opening. The number is the site's own."""
-    bare = lambda link: re.sub(r"^(https?://)?(www\.)?", "", str(link or ""), flags=re.I).rstrip("/")
     title, company, number = norm_title(j["title"]), norm_company(j["company"]), j["id"].split(":")[-1]
     for co, t, ref in s.applied:
         if ref is None:
             if (co, t) == (company, title):
                 return True
-        elif ref and (bare(ref) == bare(j.get("link")) or ref.lstrip("#") == number and (co == company or len(number) >= 8)):
-            return True
+        elif ref:
+            same_link = _bare(ref) == _bare(j.get("link"))
+            same_number = ref.lstrip("#") == number and (co == company or len(number) >= 8)
+            if same_link or same_number:
+                return True
     return False
 
 
-def listing_reasons(j, s):
+def listing_reasons(j: dict, s: Settings) -> list[str]:
     """Every reason that the title and employer alone give against a job."""
     keep = s.title_exceptions and s.title_exceptions.search(j["title"])
     title = s.own_titles.sub(" ", j["title"]) if s.own_titles else j["title"]
@@ -74,12 +85,12 @@ def settle(j, reasons):
     return reasons[0] if reasons else None
 
 
-def by_listing(j, s):
+def by_listing(j: dict, s: Settings) -> str | None:
     """What the title and employer alone can settle."""
     return settle(j, listing_reasons(j, s))
 
 
-def early(j, s, seen, queued, today):
+def early(j: dict, s: Settings, seen: dict, queued: dict, today: dt.date) -> str | None:
     for notes, why in ((queued, "already queued"), (seen, "already sent")):      # sent comes last, so its day is the one kept
         if j["id"] in notes["ids"]:
             return why
@@ -91,12 +102,12 @@ def early(j, s, seen, queued, today):
     return by_listing(j, s)
 
 
-def too_old(j, s):
+def too_old(j: dict, s: Settings) -> bool:
     """look_back is how far back the source that found it was searched."""
     return j["age_hours"] > max(s.max_age_hours, j.get("look_back") or 0)
 
 
-def late(j, s):
+def late(j: dict, s: Settings) -> str | None:
     """Age and place, once the date is known."""
     if too_old(j, s):
         return "too old"
@@ -108,7 +119,7 @@ def late(j, s):
     return "location"
 
 
-def rejudge(j, s):
+def rejudge(j: dict, s: Settings) -> str | None:
     """A posting that was read before, against other settings. Fills in j like judge() does. -> reason or None."""
     for old in ("near_miss", "gap", "also", "concerns", "uncertain", "pay", "stack_hits"):
         j.pop(old, None)
@@ -116,10 +127,11 @@ def rejudge(j, s):
     return by_listing(j, s) or (None if eligible(j, s)[0] else "location") or judge(j, s)
 
 
-def recheck_queued(j, s, desc=""):
+def recheck_queued(j: dict, s: Settings, desc: str = "") -> str | None:
     """A job still waiting to be emailed, against today's settings. desc is its saved text, when there is one."""
     if desc:
-        kept = [f for f in j.get("flags") or [] if f.startswith(("Listed before", "You applied", "Another site", "posting date", "from your LinkedIn"))]
+        lasting = ("Listed before", "You applied", "Another site", "posting date", "from your LinkedIn")
+        kept = [f for f in j.get("flags") or [] if f.startswith(lasting)]
         fresh = {**j, "desc": desc}
         why = rejudge(fresh, s)
         if why is None:
@@ -142,10 +154,11 @@ def _under_floor(annual_high, hourly_basis, s):
     return "under pay floor" if s.pay_floor and annual_high < s.pay_floor else None
 
 
-_HIRING = r"(?:looking for|seeking|hiring|recruiting|searching for|in need of|join (?:us|our team|the team) as|opportunity for|vacancy for|role of)\s+"
+_HIRING = (r"(?:looking for|seeking|hiring|recruiting|searching for|in need of|join (?:us|our team|the team) as|"
+           r"opportunity for|vacancy for|role of)\s+")
 
 
-def named_in_text(j, s):
+def named_in_text(j: dict, s: Settings) -> bool:
     """A posting often names the job in its text and not in its title: "Screening Practitioner. We are looking for a registered nurse"."""
     if not s.lane:
         return False
@@ -153,15 +166,22 @@ def named_in_text(j, s):
     m = (re.search(_HIRING + r"((?:[\w&'/-]+[ ,]+){0,8}[\w&'/-]+)", text, re.I)
          or re.search(r"((?:[\w&'/-]+ ){1,4})(?:wanted|needed|required|sought)\b", text, re.I))      # "Care assistant wanted"
     said = m.group(1) if m else ""
-    return bool(s.lane.search(said)) and not any(rx and rx.search(s.own_titles.sub(" ", said) if s.own_titles else said) for rx in (s.title_seniority, s.title_words))
+    if not s.lane.search(said):
+        return False
+    rest = s.own_titles.sub(" ", said) if s.own_titles else said
+    return not any(rx and rx.search(rest) for rx in (s.title_seniority, s.title_words))
 
 
-def closeness(title, s):
+def closeness(title: str, s: Settings) -> int:
     """0: what the user typed. 1: another title from their list. 2: the same field. 3: something else."""
-    return 0 if s.typed and s.typed.search(title) else 1 if not s.lane or s.lane.search(title) else 2 if s.field and s.field.search(title) else 3
+    if s.typed and s.typed.search(title):
+        return 0
+    if not s.lane or s.lane.search(title):
+        return 1
+    return 2 if s.field and s.field.search(title) else 3
 
 
-def related(j, s):
+def related(j: dict, s: Settings) -> bool:
     """Much the same kind of work, at an employer that the user named."""
     return bool(j.get("chosen") and s.kin & roles(j["title"]))
 
@@ -185,14 +205,15 @@ def _skills(j, s):
 
 
 _KIND = r"(?:full|part)[\s-]?time|temporary|casual|seasonal|internship|volunteer|permanent"
-_TYPE_SAID = re.compile(rf"\b(?:job|employment|position|contract) type\W{{1,3}}((?:{_KIND})[^\n.;]{{0,30}})|\bthis is an? (?:[\w-]+,? ){{0,2}}?({_KIND}) "
-                        rf"(?:job|role|position|opportunity)|(?:^|[\n.;:!*\u2022]\s*)({_KIND}) only\b", re.I)
+_TYPE_SAID = re.compile(rf"\b(?:job|employment|position|contract) type\W{{1,3}}((?:{_KIND})[^\n.;]{{0,30}})|"
+                        rf"\bthis is an? (?:[\w-]+,? ){{0,2}}?({_KIND}) (?:job|role|position|opportunity)|"
+                        rf"(?:^|[\n.;:!*\u2022]\s*)({_KIND}) only\b", re.I)
 
 
 _HOURS_SAID = re.compile(r"\bworking pattern\W{0,4}((?:full|part)[\s-]?time\b[^\n]{0,60})", re.I)
 
 
-def type_said(j):
+def type_said(j: dict) -> str:
     """The employment type. Not every site has a field for it, and then the text often says it: "This is a part-time position".
     Small employers tick "Internship" on LinkedIn for ordinary jobs, so that only counts when the ad speaks of one."""
     if re.fullmatch(r"\s*internship\s*", str(j.get("type") or ""), re.I) and not re.search(
@@ -200,7 +221,9 @@ def type_said(j):
         return ""
     m = None if j.get("type") else _TYPE_SAID.search(j.get("desc") or "")
     kind = j.get("type") or (next(filter(None, m.groups())) if m else "")
-    hours = None if re.search(r"\b(?:full|part)[\s_-]?time", kind, re.I) else _HOURS_SAID.search(j.get("desc") or "")      # the NHS: "Permanent", and the hours further down
+    hours = None
+    if not re.search(r"\b(?:full|part)[\s_-]?time", kind, re.I):        # the NHS: "Permanent", and the hours further down
+        hours = _HOURS_SAID.search(j.get("desc") or "")
     return ", ".join(x for x in (kind, hours and hours.group(1).strip()) if x)
 
 
@@ -245,6 +268,52 @@ def _contract(j, s):
     return None
 
 
+def _paid_week(j, p, week, short):
+    """-> (the hours of a week that the pay is for, if known; True when nobody can tell how long a paid day is)."""
+    # A short week says nothing about the length of a day, or the hours behind a full-time figure.
+    if short and p["period"] == "day":
+        hours = day_hours(j)
+        return (5 * hours if hours else None), not hours
+    if short and p.get("full_time") == "fte":
+        return 37.5, False
+    return week, False
+
+
+def _hourly_rate(p, usual):
+    """What an hour of this pays, or 0 when it can't be worked out. 14,026 a year for 20 hours a week is 13.49 an hour."""
+    if p["period"] == "hour":
+        return p["high"]
+    return p["annual_high"] / 52 / usual if usual else 0
+
+
+def _compared_range(p, hourly, usual):
+    """The two ends of the pay as figures for a year, the way they are held against the floor."""
+    if not hourly:
+        return p["annual_low"], p["annual_high"]
+    if p["period"] == "hour":
+        return p["low"] * PER_YEAR["hour"], p["high"] * PER_YEAR["hour"]
+    # what an hour of a yearly salary pays depends on the hours, and 37.5 is common when nothing is said
+    low, high = (x * 40 / (usual or 37.5) for x in (p["annual_low"], p["annual_high"]))
+    return low, high
+
+
+def _against_floor(j, s, low, high, hourly, open_top, label):
+    """The pay against the user's floor and ceiling. -> reason or None."""
+    floor = s.hourly_floor * PER_YEAR["hour"] if hourly else s.pay_floor
+    if not open_top:
+        why = _under_floor(high, hourly, s)
+        if why:
+            shortfall = 1 - high / floor
+            gap = 1 if shortfall <= 0.1 else 2 if shortfall <= 0.2 else 9
+            return _near(j, why, gap, f"the pay is under your floor: {label}")
+    if floor and low < floor:
+        j["flags"].append("Only a starting figure is posted, and it is under your floor." if open_top else
+                          "Pay range crosses your floor: the bottom is under it, the top is not.")
+    if s.pay_ceiling and low > s.pay_ceiling:
+        return "pay says too senior"
+    return None
+
+
 def _pay(j, s):
     p = find_pay(j, s.currency, s.pay_prefer, s.pay_avoid)
     if not p:
@@ -255,21 +324,11 @@ def _pay(j, s):
     kind = f"{type_said(j)} {j['title']}"
     part_time = bool(re.search(r"part[\s-]?time", kind, re.I) and not re.search(r"full[\s-]?time", kind, re.I))
     short = part_time or bool(week and week < 35)
-    # A short week says nothing about the length of a day, or the hours behind a full-time figure.
-    usual, unsure = week, False
-    if short and p["period"] == "day":
-        hours = day_hours(j)
-        usual, unsure = 5 * hours if hours else None, not hours
-    elif short and p.get("full_time") == "fte":
-        usual = 37.5
-    rate = p["high"] if p["period"] == "hour" else p["annual_high"] / 52 / usual if usual else 0       # 14,026 a year for 20 hours a week is 13.49 an hour
+    usual, unsure = _paid_week(j, p, week, short)
+    rate = _hourly_rate(p, usual)
     hourly = bool(s.hourly_floor and (contracts.is_contract(j) or not s.pay_floor or rate >= s.hourly_floor))
-    low, high = p["annual_low"], p["annual_high"]
-    if hourly and p["period"] == "hour":
-        low, high = p["low"] * PER_YEAR["hour"], p["high"] * PER_YEAR["hour"]
-    elif hourly:                    # what an hour of a yearly salary pays depends on the hours, and 37.5 is common when nothing is said
-        low, high = (x * 40 / (usual or 37.5) for x in (low, high))
-    by_rate = p["period"] == "day" and short or p["period"] == "hour" and part_time and not week
+    low, high = _compared_range(p, hourly, usual)
+    by_rate = (p["period"] == "day" and short) or (p["period"] == "hour" and part_time and not week)
     label = rate_label(p, s.currency) if by_rate else pay_label(p, s.currency)
     if hourly and s.pay_floor and week and p["comparable"] and p["annual_high"] < s.pay_floor and not contracts.is_contract(j):
         j["flags"].append(f"At {week:g} hours a week a year of this pays less than you asked for.")
@@ -283,38 +342,46 @@ def _pay(j, s):
         j["pay_comparable"] = False
         j["flags"].append("How long a paid day is isn't clear from the ad, so check what it pays an hour.")
         return None
-    floor = s.hourly_floor * PER_YEAR["hour"] if hourly else s.pay_floor
-    if not p["open_top"]:
-        why = _under_floor(high, hourly, s)
-        if why:
-            short = 1 - high / floor
-            return _near(j, why, 1 if short <= 0.1 else 2 if short <= 0.2 else 9, f"the pay is under your floor: {label}")
-    if floor and low < floor:
-        j["flags"].append("Only a starting figure is posted, and it is under your floor." if p["open_top"] else
-                          "Pay range crosses your floor: the bottom is under it, the top is not.")
-    if s.pay_ceiling and low > s.pay_ceiling:
-        return "pay says too senior"
-    return None
+    return _against_floor(j, s, low, high, hourly, p["open_top"], label)
 
 
-def judge(j, s):
+def _sent_before(j):
+    """Was a job with this title here sent already? The same text means the same job. A different one gets a note."""
+    if not j.get("like_sent") or not j.get("desc"):
+        return False
+    day, mark = j["like_sent"]
+    if text_mark(j["desc"]) == mark:
+        return True
+    if day:
+        j["flags"].append(f"You got a job with this title here on {day}. The text is different, so it may be another opening.")
+    return False
+
+
+def _wrong_place(j, s):
+    """Why a job outside every place is left out. Some remote jobs never say so, so the good titles can be looked at."""
+    if not j.get("maybe_remote"):
+        return "location"
+    wanted = not s.lane or s.lane.search(j["title"])
+    return _near(j, "not remote", 2 if wanted else 9, "your remote search found it, but the posting never says it is remote")
+
+
+def _unwanted_type(j, s):
+    """Is it a kind of employment that the user doesn't want, by the posting's type or by its title?"""
+    title = s.own_titles.sub(" ", j["title"]) if s.own_titles else j["title"]
+    return _unwanted(type_said(j), s) or _unwanted(title, s)
+
+
+def judge(j: dict, s: Settings) -> str | None:
     """The final word on one job. -> reject reason or None. Sets flags, stack_hits, pay and near_miss.
     A job whose posting could not be read keeps j['uncertain'] and is never rejected for what is missing."""
     j["flags"] = list(j.get("flags") or [])
     if j.get("closed"):
         return "closed"
-    if j.get("like_sent") and j.get("desc"):
-        day, mark = j["like_sent"]
-        if text_mark(j["desc"]) == mark:
-            return "already sent"
-        if day:
-            j["flags"].append(f"You got a job with this title here on {day}. The text is different, so it may be another opening.")
+    if _sent_before(j):
+        return "already sent"
     ok, note = eligible(j, s)
     if not ok and not (j.get("uncertain") and place_unknown(j)):
-        if not j.get("maybe_remote"):
-            return "location"
-        wanted = not s.lane or s.lane.search(j["title"])       # some remote jobs never say so, so the good titles can be looked at
-        return _near(j, "not remote", 2 if wanted else 9, "your remote search found it, but the posting never says it is remote")
+        return _wrong_place(j, s)
     if note:
         j["flags"].append(note)
     if str(j.get("seniority") or "").lower() in s.exclude_levels:
@@ -326,13 +393,16 @@ def judge(j, s):
         return None
     if INTERNAL.search(j.get("desc", "")):
         return "internal applicants only"
-    if s.exclude_types and (_unwanted(type_said(j), s) or _unwanted(s.own_titles.sub(" ", j["title"]) if s.own_titles else j["title"], s)):
+    if s.exclude_types and _unwanted_type(j, s):
         return "job type you don't want"
     why = settle(j, [r for r in (_skills(j, s), _contract(j, s), _pay(j, s)) if r])
     if j.get("also"):               # more than one setting is in the way, so it did not "just miss"
         j.pop("near_miss", None)
+    if j.get("near_miss"):          # it is shown with its link, so the warnings come along
+        j["near_miss"] = ". ".join([j["near_miss"], *signals.warnings(j)])
     if why is None:
         j["concerns"], j["asks"] = signals.concerns(j, s), signals.asks_for(j.get("desc"))
         if not signals.in_english(j.get("desc")):
-            j["flags"].append("This ad isn't in English, so its pay, hours or something you wanted a warning about can be missed. Read it yourself.")
+            j["flags"].append("This ad isn't in English, so its pay, hours or something you wanted a warning about can be missed. "
+                              "Read it yourself.")
     return why

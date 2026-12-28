@@ -13,8 +13,8 @@ class Breezy(Board):
 
         def make(p):
             place = p.get("location") or {}
-            return make_job(self.name, slug, p["id"], p.get("name"), entry.get("company") or slug,
-                            ", ".join(x for x in (place.get("city"), (place.get("state") or {}).get("name"), (place.get("country") or {}).get("name")) if x),
+            where = (place.get("city"), (place.get("state") or {}).get("name"), (place.get("country") or {}).get("name"))
+            return make_job(self.name, slug, p["id"], p.get("name"), entry.get("company") or slug, ", ".join(x for x in where if x),
                             p.get("published_date"), p.get("url"), type=(p.get("type") or {}).get("name") or "", salary_box=p.get("salary") or "",
                             remote_search=bool(place.get("is_remote")), country_hint=(place.get("country") or {}).get("id") or "")
         return collect(ctx, entry.get("company") or slug, fetch_json(ctx, f"https://{slug}.breezy.hr/json"), make)

@@ -43,6 +43,7 @@ import threading
 import time
 import zipfile
 import zlib
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -94,15 +95,20 @@ PROGRESS_SECONDS = 2.0
 EVIDENCE_DEST = paths.data_dir() / "source" / "evidence"
 EVIDENCE_EXTS = EXTS | {".png", ".jpg", ".jpeg", ".heic", ".tif", ".tiff", ".zip", ".pptx"}
 _S = r"[ _.-]*"
-_W = lambda words: rf"(?<![a-z])(?:{words})(?![a-z])"  # whole word, where a prefix or suffix would mislead
+def _whole_word(words):
+    """A regex for one of the words, where a prefix or suffix would mislead."""
+    return rf"(?<![a-z])(?:{words})(?![a-z])"
+
+
+
 EVIDENCE_KINDS = [(kind, re.compile(rx, re.I)) for kind, rx in [
     ("linkedin", rf"linked{_S}in"),
     ("transcript", rf"transcript|academic{_S}record|grade{_S}report|mark{_S}sheet|course{_S}(list|history)|"
                    rf"statement{_S}of{_S}(results|marks|grades)|degree{_S}audit|"
                    rf"enrol+ment{_S}(verification|confirmation)"),
-    ("certificate", rf"certificat|certification|credential|diploma|degree|licensure|{_W('licen[cs]e')}|"
-                    rf"score{_S}report|exam{_S}result|{_W('ielts|toefl|celpip|gmat|nclex|whmis|osha|cpr')}|"
-                    rf"{_W('certs?')}|course{_S}completion|training{_S}record"),
+    ("certificate", rf"certificat|certification|credential|diploma|degree|licensure|{_whole_word('licen[cs]e')}|"
+                    rf"score{_S}report|exam{_S}result|{_whole_word('ielts|toefl|celpip|gmat|nclex|whmis|osha|cpr')}|"
+                    rf"{_whole_word('certs?')}|course{_S}completion|training{_S}record"),
     ("review", rf"(performance|perf|employee|staff|teaching|teacher|probation(ary)?){_S}"
                rf"(review|appraisal|evaluation|eval|assessment|feedback|plan|summary)|appraisal|"
                rf"self{_S}(assessment|evaluation|review)|(year|mid){_S}(end|year){_S}review|annual{_S}review|"
@@ -111,13 +117,13 @@ EVIDENCE_KINDS = [(kind, re.compile(rx, re.I)) for kind, rx in [
                           rf"employment{_S}(letter|agreement|contract|offer|verification|confirmation)|"
                           rf"(promotion|compensation|comp|merit|bonus|appointment){_S}letter|merit{_S}increase|"
                           rf"salary{_S}(increase|review|letter)|(job|position|role){_S}(description|profile)|"
-                          rf"{_W('jd|voe')}"),
+                          rf"{_whole_word('jd|voe')}"),
     ("reference", rf"(reference|recommendation|rec){_S}letter|letter{_S}of{_S}(reference|recommendation|support)|"
-                  rf"lettre{_S}de{_S}recommandation|{_W('recommendations?|references|lor')}"),
-    ("award", rf"{_W('awards?')}|recognition|employee{_S}of{_S}the|kudos|commendation|dean'?s{_S}list|"
+                  rf"lettre{_S}de{_S}recommandation|{_whole_word('recommendations?|references|lor')}"),
+    ("award", rf"{_whole_word('awards?')}|recognition|employee{_S}of{_S}the|kudos|commendation|dean'?s{_S}list|"
               rf"honou?r{_S}roll|scholarship"),
     ("portfolio", rf"portfolio|case{_S}stud(y|ies)|(work|writing){_S}samples?|thesis|capstone|dissertation"),
-    ("bio", rf"bio{_S}data|{_W('bio|biography')}"),
+    ("bio", rf"bio{_S}data|{_whole_word('bio|biography')}"),
 ]]
 # Names that match a word above but are something else: software licence files, product paperwork, money.
 EVIDENCE_NOT = re.compile(
@@ -383,6 +389,13 @@ def read_content(p):
 
 # ---------- hashing ----------
 
+def _feed(h, path):
+    """Adds a file to the hash, a megabyte at a time."""
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+
+
 def sha_of(p):
     """SHA-256 of a file, or of a bundle directory (.pages on macOS can be a folder)."""
     p = Path(p)
@@ -390,14 +403,11 @@ def sha_of(p):
     if p.is_dir():
         for sub in sorted(x for x in p.rglob("*") if x.is_file()):
             h.update(sub.relative_to(p).as_posix().encode("utf-8", "ignore"))
-            with open(sub, "rb") as f:
-                for b in iter(lambda: f.read(1 << 20), b""):
-                    h.update(b)
-        return h.hexdigest()
-    with open(p, "rb") as f:
-        for b in iter(lambda: f.read(1 << 20), b""):
-            h.update(b)
+            _feed(h, sub)
+    else:
+        _feed(h, p)
     return h.hexdigest()
+
 
 
 def _bundle_size(p):
@@ -437,6 +447,16 @@ class Progress:
                   file=self.stream, flush=True)
 
 
+def _library_folders(library, searched):
+    """The parts of a Library folder that are worth searching."""
+    found = []
+    for keep in LIBRARY_KEEP:
+        sub = Path(library) / keep
+        if sub.is_dir() and not _leads_out(sub, searched):
+            found.append(sub)
+    return found
+
+
 def _walk(roots, visited, skipped, links, work, progress, exts=EXTS):
     """Yield (path, is_bundle). Each real folder is visited once, so loops and overlaps are harmless."""
     searched = [_real(r) for r in roots]
@@ -460,28 +480,55 @@ def _walk(roots, visited, skipped, links, work, progress, exts=EXTS):
                     name = e.name
                     is_dir = e.is_dir()
                     ext = os.path.splitext(name)[1].lower()
-                    if is_dir and ext != ".pages" and (name.lower() in SKIP_DIRS or name.startswith(".")):
+                    is_bundle = is_dir and ext == ".pages"          # macOS bundle: a document, not a folder to search
+                    is_folder = is_dir and not is_bundle
+                    if is_folder and (name.lower() in SKIP_DIRS or name.startswith(".")):
                         continue
                     if (is_dir or ext in exts) and _is_link(e) and _leads_out(e.path, searched):
                         links.append(e.path)
                         continue
                 except OSError:
                     continue
-                if is_dir and ext != ".pages" and is_work_storage(name):
+                if is_folder and is_work_storage(name):
                     work.append(e.path)                      # also inside a searched folder. One the user named is a root itself
-                    continue
-                if is_dir:
-                    if ext == ".pages":  # macOS bundle: a document, not a folder to search
-                        yield Path(e.path), True
-                    elif name == "Library":
-                        for keep in LIBRARY_KEEP:
-                            sub = Path(e.path) / keep
-                            if sub.is_dir() and not _leads_out(sub, searched):
-                                stack.append(sub)
-                    else:
-                        stack.append(Path(e.path))
-                elif ext in exts:
-                    yield Path(e.path), False
+                elif is_folder and name == "Library":
+                    stack.extend(_library_folders(e.path, searched))
+                elif is_folder:
+                    stack.append(Path(e.path))
+                elif is_bundle or ext in exts:
+                    yield Path(e.path), is_bundle
+
+
+def _why_listed(f, is_bundle, st, evidence, counts):
+    """Why a file goes on the list, or None. counts gets the files that are only in the cloud and the PDFs that could not be read."""
+    if evidence:
+        return evidence_kind(f)
+    if NAME_HINT.search(f.stem) or NAME_HINT.search(plain_name(f.stem)):
+        return "name"
+    if PRIVATE_NAME.search(plain_name(f.stem)) or evidence_kind(f):
+        return None            # the name says it is something private, so it is not opened to find out
+    if f.suffix.lower() not in CONTENT_EXTS or is_bundle:
+        return None
+    if cloud_only(st):
+        counts["in_cloud"] += 1
+        return None
+    text = read_content(f)
+    if text is None:
+        counts["unreadable_pdfs"] += 1
+        return None
+    return "content" if TEXT_HINT.search(text) else None
+
+
+def _entry(f, is_bundle, st, size, reason, evidence, counts):
+    """-> (the hash that tells two copies of a file apart, one row of the list).
+    Proof documents can be very private, so nothing is opened (or pulled down from a cloud) before the user has picked it.
+    Its id comes from the name, size and date. The same goes for a cloud-only file."""
+    cloud = not evidence and _in_cloud(f, st, is_bundle)
+    counts["in_cloud"] += cloud
+    unopened = evidence or cloud
+    h = hashlib.sha256(f"{f.name}|{size}|{st.st_mtime}".encode()).hexdigest() if unopened else sha_of(f)
+    return h, {"path": str(f), "size": size, "mtime": st.st_mtime, "reason": reason,
+               "sha256": "" if unopened else h, "id": h[:8], "bundle": is_bundle, "real": _real(f)}
 
 
 def scan(roots, progress_stream=None, quiet=False, evidence=False):
@@ -489,7 +536,7 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
     With evidence=True, list proof documents by file name only (see evidence_kind)."""
     progress = Progress(None if quiet else progress_stream)
     visited, skipped, links, work, found, hashes = set(), [], [], [], [], set()
-    unreadable_pdfs = in_cloud = 0
+    counts = Counter()
     interrupted = False
     try:
         for f, is_bundle in _walk([Path(r) for r in roots], visited, skipped, links, work, progress,
@@ -504,40 +551,18 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
                 continue
             if size > MAX_MB * 1024 * 1024 or size == 0:
                 continue
-            reason = None
-            if evidence:
-                reason = evidence_kind(f)
-            elif NAME_HINT.search(f.stem) or NAME_HINT.search(plain_name(f.stem)):
-                reason = "name"
-            elif PRIVATE_NAME.search(plain_name(f.stem)) or evidence_kind(f):
-                continue            # the name says it is something private, so it is not opened to find out
-            elif f.suffix.lower() in CONTENT_EXTS and not is_bundle:
-                if cloud_only(st):
-                    in_cloud += 1
-                    continue
-                text = read_content(f)
-                if text is None:
-                    unreadable_pdfs += 1
-                elif TEXT_HINT.search(text):
-                    reason = "content"
+            reason = _why_listed(f, is_bundle, st, evidence, counts)
             if not reason:
                 continue
             try:
-                # Proof documents can be very private, so nothing is opened (or pulled down from a cloud) before the
-                # user has picked it. Its id comes from the name, size and date. The same goes for a cloud-only file.
-                cloud = not evidence and _in_cloud(f, st, is_bundle)
-                in_cloud += cloud
-                unopened = evidence or cloud
-                h = hashlib.sha256(f"{f.name}|{size}|{st.st_mtime}".encode()).hexdigest() if unopened else sha_of(f)
-                real = _real(f)
+                digest, entry = _entry(f, is_bundle, st, size, reason, evidence, counts)
             except OSError as e:
                 skipped.append((str(f), type(e).__name__))
                 continue
-            if h in hashes:  # same file saved twice
+            if digest in hashes:  # same file saved twice
                 continue
-            hashes.add(h)
-            found.append({"path": str(f), "size": size, "mtime": st.st_mtime, "reason": reason,
-                          "sha256": "" if unopened else h, "id": h[:8], "bundle": is_bundle, "real": real})
+            hashes.add(digest)
+            found.append(entry)
             progress.cands = len(found)
     except KeyboardInterrupt:
         interrupted = True
@@ -546,9 +571,10 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
     found.sort(key=lambda c: (-c["mtime"], c["path"]))
     for i, c in enumerate(found, 1):
         c["n"] = i
-    return {"candidates": found, "skipped": skipped, "unreadable_pdfs": unreadable_pdfs, "links": links, "work": work, "in_cloud": in_cloud,
-            "interrupted": interrupted, "folders": progress.folders, "roots": [str(r) for r in roots],
+    return {"candidates": found, "skipped": skipped, "unreadable_pdfs": counts["unreadable_pdfs"], "links": links, "work": work,
+            "in_cloud": counts["in_cloud"], "interrupted": interrupted, "folders": progress.folders, "roots": [str(r) for r in roots],
             "pdftotext": bool(shutil.which("pdftotext")), "evidence": evidence}
+
 
 
 def write_listing(result, dest):
@@ -674,6 +700,90 @@ def dest_name(c):
     return f"{date}_{safe_name(p.stem)[:80]}_{c['sha256'][:8]}{p.suffix.lower()}"  # Windows limits a path's length
 
 
+def _chosen_rows(candidates, pick, copy_all):
+    """What --pick or --all ask for. Raises PickError when it is neither or both."""
+    if copy_all and pick is not None:
+        raise PickError("Use either --all or --pick, not both. Nothing was copied.")
+    if copy_all:
+        return candidates
+    if pick is not None:
+        return parse_picks(pick, candidates)
+    raise PickError("Say what to copy: --pick 1,3 (rows or ids from candidates.md) or --all. "
+                    "Nothing was copied.")
+
+
+def _check_original(src, c, roots):
+    """Is the original still the file that was listed? -> (why it is not copied, None), or (None, its sha256)."""
+    if not src.exists():
+        return "original no longer exists", None
+    try:
+        if _moved(src, c, roots):
+            return "its path now leads somewhere else; re-run the listing", None
+        if src.is_dir() and _holds_a_link(src):
+            return "it has a link inside, which can point anywhere", None
+        if changed(src, c):
+            return "original changed since the list was made; re-run the listing", None
+        return None, c["sha256"] or sha_of(src)
+    except OSError as e:
+        return f"cannot read original ({type(e).__name__})", None
+
+
+def _reserve(src, target):
+    """Takes the name before anything is written: what another run put there is never removed. -> why it can't, or None."""
+    try:
+        if src.is_dir():
+            target.mkdir()
+        else:
+            open(target, "xb").close()
+    except FileExistsError:
+        return "already copied"
+    except OSError as e:
+        return f"could not copy ({type(e).__name__})"
+    return None
+
+
+def _copy_checked(src, c, target, roots):
+    """Copy to the reserved place and check what arrived. -> what went wrong, or None."""
+    try:
+        if src.is_dir():
+            shutil.copytree(src, target, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src, target)
+        # What arrived must be what was checked. A copied folder can gain system files on some disks, so there the original is read
+        # again, and then each of its files is looked up in the copy.
+        if sha_of(src if src.is_dir() else target) != c["sha256"] or _moved(src, c, roots):
+            return "original changed while it was being copied; re-run the listing"
+        if src.is_dir() and not _arrived(src, target):
+            return "the copy is not the same as the original; copy it again"
+    except OSError as e:
+        return f"could not copy ({type(e).__name__})"
+    return None
+
+
+def _copy_one(src, c, dest, roots):
+    """-> (the name of the copy, why there is none). The second is None when the copy is good."""
+    name = dest_name(c)
+    target = dest / name
+    problem = _reserve(src, target)
+    if problem:
+        return name, problem
+    problem = _copy_checked(src, c, target, roots)
+    if problem:
+        _remove_copy(target)                               # half a copy would count as "already copied"
+        if target.exists():
+            problem += f". Delete {name} from {dest} yourself: it is not a good copy"
+    return name, problem
+
+
+def _add_to_index(dest, rows):
+    index = dest / "INDEX.md"
+    if not index.exists():
+        index.write_text("# Harvested files (copies; originals untouched)\n\n"
+                         "| copy | original | modified | sha256 |\n|---|---|---|---|\n", encoding="utf-8")
+    with open(index, "a", encoding="utf-8") as f:
+        f.write("\n".join(rows) + "\n")
+
+
 def copy_from_manifest(dest, pick=None, copy_all=False, out=print):
     """Copy manifest entries. Returns (copied, skipped) lists; raises PickError for bad input."""
     dest = Path(dest)
@@ -683,80 +793,26 @@ def copy_from_manifest(dest, pick=None, copy_all=False, out=print):
                         "review it with the user, then copy.")
     manifest = json.loads(mf.read_text(encoding="utf-8"))
     cands, roots = manifest["candidates"], manifest.get("roots", [])
-    if copy_all and pick is not None:
-        raise PickError("Use either --all or --pick, not both. Nothing was copied.")
-    if copy_all:
-        chosen = cands
-    elif pick is not None:
-        chosen = parse_picks(pick, cands)
-    else:
-        raise PickError("Say what to copy: --pick 1,3 (rows or ids from candidates.md) or --all. "
-                        "Nothing was copied.")
     copied, skipped = [], []
     index_rows = []
-    for c in chosen:
+    for c in _chosen_rows(cands, pick, copy_all):
         src = Path(c["path"])
-        if not src.exists():
-            skipped.append((c, "original no longer exists"))
+        why, sha = _check_original(src, c, roots)
+        if why:
+            skipped.append((c, why))
             continue
-        try:
-            if _moved(src, c, roots):
-                skipped.append((c, "its path now leads somewhere else; re-run the listing"))
-                continue
-            if src.is_dir() and _holds_a_link(src):
-                skipped.append((c, "it has a link inside, which can point anywhere"))
-                continue
-            if changed(src, c):
-                skipped.append((c, "original changed since the list was made; re-run the listing"))
-                continue
-            c = {**c, "sha256": c["sha256"] or sha_of(src)}
-        except OSError as e:
-            skipped.append((c, f"cannot read original ({type(e).__name__})"))
-            continue
-        name = dest_name(c)
-        target = dest / name
-        try:
-            if src.is_dir():
-                target.mkdir()                    # taken before it is written: what another run put there is never removed
-            else:
-                open(target, "xb").close()
-        except FileExistsError:
-            skipped.append((c, "already copied"))
-            continue
-        except OSError as e:
-            skipped.append((c, f"could not copy ({type(e).__name__})"))
-            continue
-        problem = None
-        try:
-            if src.is_dir():
-                shutil.copytree(src, target, dirs_exist_ok=True)
-            else:
-                shutil.copy2(src, target)
-            # What arrived must be what was checked. A copied folder can gain system files on some disks, so there the original is read
-            # again, and then each of its files is looked up in the copy.
-            if sha_of(src if src.is_dir() else target) != c["sha256"] or _moved(src, c, roots):
-                problem = "original changed while it was being copied; re-run the listing"
-            elif src.is_dir() and not _arrived(src, target):
-                problem = "the copy is not the same as the original; copy it again"
-        except OSError as e:
-            problem = f"could not copy ({type(e).__name__})"
-        if problem:
-            _remove_copy(target)                               # half a copy would count as "already copied"
-            if target.exists():
-                problem += f". Delete {name} from {dest} yourself: it is not a good copy"
-            skipped.append((c, problem))
+        c = {**c, "sha256": sha}
+        name, why = _copy_one(src, c, dest, roots)
+        if why:
+            skipped.append((c, why))
             continue
         copied.append((c, name))
-        index_rows.append(f"| {name} | {c['path']} | {datetime.fromtimestamp(c['mtime']):%Y-%m-%d} | "
-                          f"{c['sha256']} |")
-    idx = dest / "INDEX.md"
+        modified = datetime.fromtimestamp(c["mtime"])
+        index_rows.append(f"| {name} | {c['path']} | {modified:%Y-%m-%d} | {c['sha256']} |")
     if index_rows:
-        if not idx.exists():
-            idx.write_text("# Harvested files (copies; originals untouched)\n\n"
-                           "| copy | original | modified | sha256 |\n|---|---|---|---|\n", encoding="utf-8")
-        with open(idx, "a", encoding="utf-8") as f:
-            f.write("\n".join(index_rows) + "\n")
+        _add_to_index(dest, index_rows)
     return copied, skipped
+
 
 
 # ---------- CLI ----------

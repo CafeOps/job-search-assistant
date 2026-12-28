@@ -20,18 +20,25 @@ A broken file is set aside as <name>.broken-<time>, and starts empty. A test run
   postings/*.jsonl.gz    the postings that were opened, for --try (30 days)
   picks/*.txt            the full text of every pick, kept for interview preparation: job pages disappear
   alerts/                job alert emails saved as files, if the user saves them there
-  run.lock               exists only while a scan is running"""
+  run.lock               exists only while a scan is running, and names its owner"""
 from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import errno
 import gzip
 import json
 import os
 import re
+import secrets
 import sys
 import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None        # on Windows, where nobody can delete a file that a program has open
 
 from linkedin_jobs import marked
 
@@ -47,6 +54,10 @@ READ_DAYS = 30
 
 class Busy(Exception):
     """Another scan is running, or another program holds one of its files."""
+
+
+class NotNoted(Exception):
+    """Files that belong together could not all be written. The words say what did and what didn't happen."""
 
 
 def patiently(action):
@@ -87,14 +98,70 @@ def load(path, default, broken=None):
 
 
 def write_text(path, body):
+    write_bytes(path, body.replace("\n", os.linesep).encode("utf-8"))
+
+
+def write_bytes(path, body):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(body)
-        f.flush()
-        os.fsync(f.fileno())        # or a power cut can leave the new file empty
-    patiently(lambda: os.replace(tmp, path))
+    try:
+        with open(tmp, "wb") as f:
+            f.write(body)
+            f.flush()
+            os.fsync(f.fileno())        # or a power cut can leave the new file empty
+        patiently(lambda: os.replace(tmp, path))
+    except OSError:
+        with contextlib.suppress(OSError):      # half a file takes room on a full disk
+            tmp.unlink()
+        raise
+
+
+def disk_is_full(error):
+    return isinstance(error, OSError) and error.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC))
+
+
+def why_not(error):
+    """Why a file could not be written, and what the user can do."""
+    if disk_is_full(error):
+        return "The disk is full. Make some room, and try again."
+    return "Is one of your files open in another program, like Excel? Close it there, and try again."
+
+
+def put_back(path, before):
+    """before: what was in the file, or None when there was none. -> True when it is like that again"""
+    try:
+        now = path.read_bytes() if path.exists() else None
+        if now == before:
+            return True
+        if before is None:
+            patiently(path.unlink)
+        elif now is not None and now.startswith(before):
+            patiently(lambda: os.truncate(path, len(before)))       # only the new end goes, which needs no room on a full disk
+        else:
+            write_bytes(path, before)
+        return True
+    except OSError:
+        return False
+
+
+@contextlib.contextmanager
+def together(*files):
+    """For steps that change several files that belong together. When one step fails, what was there before is put back.
+    Raises NotNoted then, with a sentence for the user."""
+    before = {}
+    try:
+        for file in files:
+            before[file] = patiently(file.read_bytes) if file.exists() else None
+        yield
+    except BaseException as e:
+        changed = [file.name for file, was in before.items() if not put_back(file, was)]
+        if changed:
+            why = why_not(e) if isinstance(e, OSError) else "Try again."
+            raise NotNoted(f"This was noted only in part. Changed already: {', '.join(changed)}. {why} Doing it again puts it right.") from e
+        if isinstance(e, OSError):
+            raise NotNoted(f"Nothing was noted, and nothing has changed. {why_not(e)}") from e
+        raise
 
 
 def write_json(path, obj):
@@ -132,6 +199,7 @@ class Store:
         self.seen_file, self.outbox_file, self.status_file = f / "seen.json", f / "outbox.json", f / "status.json"
         self.firstseen_file, self.read_file, self.lookups_file = f / "firstseen.json", f / "read.json", f / "lookups.json"
         self.unread_file, self.lock_file = f / "unread.json", f / "run.lock"
+        self.held = None        # the open lock file and its mark, while this store has the lock
 
     def load(self, path, default):
         return load(path, default, self.broken)
@@ -145,21 +213,65 @@ class Store:
 
     @contextlib.contextmanager
     def lock(self):
+        """One program at a time. The file names its owner with a random mark, and only the owner takes it away again."""
         self.folder.mkdir(parents=True, exist_ok=True)
+
+        def make():
+            return os.open(self.lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+
         try:
-            fd = os.open(self.lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            try:
+                fd = make()
+            except FileExistsError:
+                if not self.clear_old_lock():
+                    raise
+                fd = make()
         except FileExistsError:
-            age = (time.time() - self.lock_file.stat().st_mtime) / 3600 if self.lock_file.exists() else 0
-            if age < LOCK_STALE_HOURS and not self.killed():
-                raise Busy(f"Another scan is running (lock file {self.lock_file}). Try again later.") from None
-            self.lock_file.unlink(missing_ok=True)      # left behind by a crash
-            fd = os.open(self.lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            raise Busy(f"Another scan is running (lock file {self.lock_file}). Try again later.") from None
+        self.held = fd, secrets.token_hex(8)
         try:
-            os.write(fd, f"{os.getpid()} {dt.datetime.now(UTC).isoformat()}".encode())
-            os.close(fd)
+            if fcntl:
+                with contextlib.suppress(OSError):      # some network folders can't do this
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+            os.write(fd, f"{os.getpid()} {dt.datetime.now(UTC).isoformat()} {self.held[1]}".encode())
             yield
         finally:
-            self.lock_file.unlink(missing_ok=True)
+            self.unlock()
+
+    def unlock(self):
+        """Take away the lock file that this store made, and no other one."""
+        held, self.held = self.held, None
+        if not held:
+            return
+        fd, mark = held
+        ours = os.fstat(fd).st_size == 0        # the disk was full before the mark was in it
+        os.close(fd)                            # first, or Windows keeps the file
+        with contextlib.suppress(FileNotFoundError):
+            if ours or patiently(self.lock_file.read_text).endswith(mark):
+                patiently(self.lock_file.unlink)
+
+    def clear_old_lock(self):
+        """Take away the lock of a program that crashed. -> True when the way is free. One that still runs has the file open, also when
+        the computer slept for hours. Then Windows doesn't delete it, and elsewhere flock() says so."""
+        try:
+            with open(self.lock_file, "r+b") as f:
+                if (time.time() - os.fstat(f.fileno()).st_mtime) / 3600 < LOCK_STALE_HOURS and not self.killed():
+                    return False
+                if fcntl:
+                    with contextlib.suppress(OSError):          # some network folders can't do this
+                        try:
+                            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            return False
+                    if os.path.samestat(os.fstat(f.fileno()), os.stat(self.lock_file)):     # or somebody else was faster
+                        self.lock_file.unlink()
+            if not fcntl:
+                self.lock_file.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return False
+        return True
 
     def killed(self):
         """The scan that made the lock file is gone without a goodbye. launchd ends one like that when the schedule changes. Not on Windows:

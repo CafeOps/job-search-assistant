@@ -10,11 +10,13 @@ _TITLE = re.compile(r"\b(?:contractor|temporary|temp|c2c|fixed[- ]term|ftc|locum
                     r"\bcontract\b(?! (?:admin|manag|special|coordin|analyst|negotiat|law|officer|execut|assist|support|clean))|"
                     r"contract[- ]to[- ](?:hire|perm)", re.I)
 _DESC = re.compile(
-    r"contract[- ](?:position|role|opportunity|assignment|to[- ]hire|to[- ]perm)|temporary (?:position|role|assignment|full[- ]time|part[- ]time|post)\b"
+    r"contract[- ](?:position|role|opportunity|assignment|to[- ]hire|to[- ]perm)"
+    r"|temporary (?:position|role|assignment|full[- ]time|part[- ]time|post)\b"
     r"|(?:fixed|limited|specified|maximum)[- ]term (?:contract|position|role|post|appointment|until|for|of)|fixed[- ]term,"
     r"|\b\d+[- ](?:month|week) (?:contract|assignment|engagement|term|ftc|fixed)|specified purpose contract"
     r"|(?:w2|c2c|1099) contract|contract (?:duration|length|term)\s*:(?!\s*permanent)|(?:is|be) a (?:contract|temporary|casual)\b"
-    r"|(?:maternity|parental|paternity) (?:leave )?cover\b|zero[- ]hours? contract|(?:casual|per diem|prn|bank|relief|as[- ]needed) (?:position|role|basis|post|contract|shifts?|work\b)"
+    r"|(?:maternity|parental|paternity) (?:leave )?cover\b|zero[- ]hours? contract"
+    r"|(?:casual|per diem|prn|bank|relief|as[- ]needed) (?:position|role|basis|post|contract|shifts?|work\b)"
     r"|\bon a (?:casual|bank|relief|per diem|temporary) basis", re.I)
 _NOT = re.compile(r"\b(?:no|not|isn't|without|never)\b[^.;\n]{0,25}$", re.I)
 _TO_PERM = re.compile(

@@ -29,7 +29,8 @@ def add(jobs, cfg, folder, report, progress, clock, ask=None):
         return
     url, name = str(cfg.get("url") or ""), str(cfg.get("model") or "")
     if not ask and not (url and name):
-        report.problem("Local AI: not asked, because you have not said which one may read about you. The menu of start.py asks.", "local AI: not chosen")
+        report.problem("Local AI: not asked, because you have not said which one may read about you. The menu of start.py asks.",
+                       "local AI: not chosen")
         return
     person, started = about.read_text(encoding="utf-8-sig", errors="replace"), clock()
     try:

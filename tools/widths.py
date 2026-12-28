@@ -96,23 +96,9 @@ def find_band(argv, start):
     return None
 
 
-def main():
-    argv = sys.argv[1:]
-    files = [a for a in argv if not a.startswith("--") and not re.match(r"^\d+\s*-\s*\d+$", a)]
-    if not files:
-        print(__doc__)
-        return
-    path = Path(files[0]).resolve()
-    if not path.exists():
-        print(f"File not found: {path}")
-        return
-    lines = read_lines(path)
-    if lines is None:
-        return
-    band = find_band(argv, path.parent)
-
-    # Sort lines into sections: everything before the first section heading after the name is HEADER,
-    # bullets under a heading with "skill" in it are SKILLS, all other bullets are BULLETS.
+def sort_lines(lines):
+    """-> (header, skills, bullets). Everything before the first section heading after the name is header, bullets under a heading with
+    "skill" in it are skills, all other bullets are bullets."""
     section, seen_heading = "header", 0
     header, skills, bullets = [], [], []
     for kind, text in lines:
@@ -129,6 +115,50 @@ def main():
             bullets.append(text)
         elif section == "skills" and ":" in text[:40]:
             skills.append(text)
+    return header, skills, bullets
+
+
+def mark_for(length, band):
+    """What to say behind a bullet of this length. band is (lowest, highest, where it comes from)."""
+    if length < band[0]:
+        return "  short"
+    if length > 2 * band[1]:
+        return "  LONG: three lines"
+    if band[1] < length <= band[1] + STUB:
+        return "  LONG: a second line of only a word or two"
+    return ""
+
+
+def show(title, items, band=None):
+    """Prints the lines with their lengths, with marks when there is a band. -> how many are too long."""
+    if not items:
+        return 0
+    print(f"{title} ({len(items)})")
+    bad = 0
+    for t in items:
+        n = len(t)
+        mark = mark_for(n, band) if band else ""
+        bad += "LONG" in mark
+        print(f"  {n:>4}  {t[:90]}{'...' if len(t) > 90 else ''}{mark}")
+    print()
+    return bad
+
+
+def main():
+    argv = sys.argv[1:]
+    files = [a for a in argv if not a.startswith("--") and not re.match(r"^\d+\s*-\s*\d+$", a)]
+    if not files:
+        print(__doc__)
+        return
+    path = Path(files[0]).resolve()
+    if not path.exists():
+        print(f"File not found: {path}")
+        return
+    lines = read_lines(path)
+    if lines is None:
+        return
+    band = find_band(argv, path.parent)
+    header, skills, bullets = sort_lines(lines)
 
     print(f"Resume: {path.name}")
     if band:
@@ -139,28 +169,9 @@ def main():
         print("RESUME-RULES.md in the data folder:  Line width band (Rule 1): A to B")
     print()
 
-    def show(title, items, flag):
-        if not items:
-            return 0
-        print(f"{title} ({len(items)})")
-        bad = 0
-        for t in items:
-            n = len(t)
-            mark = ""
-            if flag and band:
-                if n < band[0]:
-                    mark = "  short"
-                elif n > 2 * band[1]:
-                    mark, bad = "  LONG: three lines", bad + 1
-                elif band[1] < n <= band[1] + STUB:
-                    mark, bad = "  LONG: a second line of only a word or two", bad + 1
-            print(f"  {n:>4}  {t[:90]}{'...' if len(t) > 90 else ''}{mark}")
-        print()
-        return bad
-
-    show("HEADER lines (not flagged; check the render)", header, False)
-    show("SKILLS lines (not flagged; capital-heavy lines need a lower limit)", skills, False)
-    bad = show("BULLETS", bullets, True)
+    show("HEADER lines (not flagged; check the render)", header)
+    show("SKILLS lines (not flagged; capital-heavy lines need a lower limit)", skills)
+    bad = show("BULLETS", bullets, band)
 
     if band:
         if bad:
@@ -170,6 +181,7 @@ def main():
     longest = max(bullets, key=len, default="")
     if longest:
         print(f"Longest bullet: {len(longest)} characters.")
+
 
 
 if __name__ == "__main__":
