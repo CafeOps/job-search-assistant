@@ -18,7 +18,7 @@ The rest of this page is the list in detail: first what the program does by itse
 | The job pages of employers that you name, on 17 hiring systems like Greenhouse, Workday and Lever | each job search | a normal visit |
 | `storage.stapply.ai`, a public list of employers (21 MB) | when you name an employer, at most once a month | a download, not the name. LinkedIn is asked for the name too, to find its jobs there |
 | `raw.githubusercontent.com` | once a week | a visit: it reads the number of the newest version. `"check_updates": false` in the settings turns it off |
-| `pypi.org`, where Python gets its add-ons | only for the resume builder or the daily email, after your yes | a download of python-docx, pypdf, pypdfium2, Pillow or keyring |
+| `pypi.org`, where Python gets its add-ons | only for the resume builder or the daily email, after your yes | a download of python-docx, pypdf, pypdfium2, Pillow or keyring, in the [exact versions](tools/constraints.txt) that were tried |
 | LinkedIn, Greenhouse and `example.com` | when the setup checks your computer | three visits, to see if the internet works |
 | Your own mailbox | only if you turn on `job_alerts` | read only, and only mail from LinkedIn's alert addresses |
 | Your own mail server | only if you set up the daily email | the job list, sent to yourself |
@@ -37,6 +37,22 @@ A local AI model is asked only after you said yes, and only the one you said yes
 | The clipboard | only when you choose "ask any AI about a job": it puts the text there and never reads what was in it |
 | Your computer's password store (Windows Credential Manager, macOS Keychain) | only for the app password of the daily email |
 | One daily task | only if you switch the daily search on |
+
+## How long it keeps things
+
+| What | How long |
+|---|---|
+| Your answers, job lists with their ads, letters, resumes, copies of old papers that you picked, and small notes like when it last searched | until you delete them |
+| Every other ad that it opened, and why it left it out | 30 days |
+| Ads that it could not open yet | 14 days |
+| When it first saw an ad | 90 days |
+| The log of its searches | about 6 months (`log_days` in the settings) |
+| Jobs that wait for the daily email | 7 days (`outbox_max_days`) |
+| The numbers of the jobs that you already got, so that none comes twice | until you delete them |
+| The password for the daily email | until you take it out with `tools/email_setup.py --remove` |
+| What an AI assistant read | its company decides. Look in the privacy settings of its app |
+
+It cleans up with each search. After your last one, nothing goes away by itself: type 9 in the menu, and it says step by step what to delete.
 
 ## LinkedIn
 
@@ -63,8 +79,14 @@ leave LinkedIn out: `"linkedin": {"enabled": false}` in the settings.
 
 ## Is your download the real one?
 
-The front page always leads to the newest [release](https://github.com/CafeOps/job-search-assistant/releases/latest). That page shows the SHA-256 checksum of the
-ZIP. Type this where you saved it and compare: `Get-FileHash job-search-assistant.zip` (Windows, PowerShell), `shasum -a 256 job-search-assistant.zip` (Mac).
+The front page always leads to the newest [release](https://github.com/CafeOps/job-search-assistant/releases/latest). From 2.2.2 on, GitHub itself builds its ZIP from the
+public code and signs it ([the steps](.github/workflows/release.yml)). Two ways to check yours, in the folder where you saved it:
+
+- **The signature** says which code the ZIP was built from. A ZIP that somebody changed later fails, even if that was us. With [GitHub's own program](https://cli.github.com),
+  which asks you to sign in to GitHub first:
+  `gh attestation verify job-search-assistant.zip --repo CafeOps/job-search-assistant`
+- **The checksum** says if your download is complete. The release page shows it. Compare: `Get-FileHash job-search-assistant.zip` (Windows, PowerShell) or
+  `shasum -a 256 job-search-assistant.zip` (Mac).
 
 ## Report a problem
 

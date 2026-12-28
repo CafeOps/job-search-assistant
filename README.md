@@ -134,7 +134,7 @@ Help me find a job with this free tool: https://github.com/CafeOps/job-search-as
 First ask me which jobs I want, which city, and what experience I have. Then run these with my answers filled in
 (on a Mac or Linux: curl -O and python3):
 
-irm https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.1/scanner/linkedin_jobs.py -OutFile linkedin_jobs.py
+irm https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.2/scanner/linkedin_jobs.py -OutFile linkedin_jobs.py
 py linkedin_jobs.py "office administrator" --location "Chicago, Illinois, United States" --hours 336
 
 Pick the 5 titles that fit me best and open them (takes a minute):
@@ -156,7 +156,7 @@ skip steps. Google Antigravity (`agy`) is tested too. Other assistants that can 
 <summary><b>Only the LinkedIn search, and other commands</b></summary>
 
 **One file, no account, nothing to install but Python.** Save
-[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.1/scanner/linkedin_jobs.py) (right-click, Save link as) in your
+[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.2/scanner/linkedin_jobs.py) (right-click, Save link as) in your
 Downloads folder. Windows: press Start, type `powershell`, press Enter, then type these two lines. On a Mac use Terminal and `python3` instead of `py`.
 
 ```
@@ -167,7 +167,7 @@ py linkedin_jobs.py nurse --location "Leeds, England" --read 5 --out jobs.txt
 Open `jobs.txt`, or paste it into any AI chat and ask which jobs fit you. `py linkedin_jobs.py --help` shows the rest, like `--company "Mayo Clinic"`,
 `--remote`, `--hours 336` (two weeks) and `--must forklift`.
 
-With a local AI, [rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.1/scanner/rate_jobs.py) asks it: it checks that the
+With a local AI, [rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.2/scanner/rate_jobs.py) asks it: it checks that the
 words the model quotes are really in the posting.
 
 **Something broke?** In the folder you unzipped, `py scanner/jobscan.py --status` says what, and `py scanner/jobscan.py --bug-report` makes a report with
@@ -182,8 +182,8 @@ The search reads LinkedIn's public pages and 17 hiring systems with Python's sta
 
 The job search needs Python 3.9 or newer and nothing else. The resume builder also uses python-docx, pypdf, pypdfium2 and Pillow. [`docs/architecture.md`](docs/architecture.md) explains the modules, the tests (none needs the internet) and how
 to add a job site in one file. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to add a trade in one line.
-[`AGENTS.md`](AGENTS.md) is where an AI starts, and [`CHANGELOG.md`](CHANGELOG.md) says what changed. Every download on this page is a [release](https://github.com/CafeOps/job-search-assistant/releases), and its
-page shows the checksum of the ZIP. [MIT license](LICENSE).
+[`AGENTS.md`](AGENTS.md) is where an AI starts, and [`CHANGELOG.md`](CHANGELOG.md) says what changed. Every download on this page is a [release](https://github.com/CafeOps/job-search-assistant/releases): GitHub
+builds its ZIP from this code and signs it ([how to check yours](SECURITY.md#is-your-download-the-real-one)). [MIT license](LICENSE).
 
 </details>
 

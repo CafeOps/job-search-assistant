@@ -1,0 +1,39 @@
+# The add-ons of the resume builder and the daily email, in the exact versions that were tried on Windows, Mac and Linux. pip installs only
+# what you said yes to, and uses this list (-c) for the versions. The job search itself needs none of them.
+# Made with: uv pip compile --universal --python-version 3.9 --no-header --no-annotate (python-docx, pypdf, pypdfium2, pillow, keyring)
+backports-tarfile==1.2.0 ; python_full_version < '3.12'
+cffi==2.0.0 ; python_full_version < '3.10' and platform_python_implementation != 'PyPy' and sys_platform == 'linux'
+cffi==2.1.1 ; python_full_version >= '3.10' and platform_python_implementation != 'PyPy' and sys_platform == 'linux'
+cryptography==47.0.0 ; python_full_version <= '3.9' and sys_platform == 'linux'
+cryptography==51.0.1 ; python_full_version > '3.9' and sys_platform == 'linux'
+importlib-metadata==8.7.1 ; python_full_version < '3.10'
+importlib-metadata==9.0.1 ; python_full_version == '3.10.*'
+importlib-metadata==10.2.0 ; python_full_version == '3.11.*'
+jaraco-classes==3.4.0
+jaraco-context==6.1.1 ; python_full_version < '3.10'
+jaraco-context==6.1.2 ; python_full_version >= '3.10'
+jaraco-functools==4.4.0 ; python_full_version < '3.10'
+jaraco-functools==4.6.0 ; python_full_version >= '3.10'
+jeepney==0.9.0 ; sys_platform == 'linux'
+keyring==25.7.0
+lazy-importer==0.1.0 ; python_full_version == '3.11.*'
+lxml==6.2.1
+more-itertools==10.8.0 ; python_full_version < '3.10'
+more-itertools==11.1.0 ; python_full_version == '3.10.*'
+more-itertools==11.2.1 ; python_full_version >= '3.11'
+pillow==11.3.0 ; python_full_version < '3.10'
+pillow==12.3.0 ; python_full_version == '3.10.*'
+pillow==13.0.0 ; python_full_version >= '3.11'
+pycparser==2.23 ; python_full_version < '3.10' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy' and sys_platform == 'linux'
+pycparser==3.11 ; python_full_version == '3.10.*' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy' and sys_platform == 'linux'
+pycparser==3.12 ; python_full_version >= '3.11' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy' and sys_platform == 'linux'
+pypdf==6.21.4 ; python_full_version < '3.10'
+pypdf==7.4.2 ; python_full_version >= '3.10'
+pypdfium2==5.16.1
+python-docx==1.2.0
+pywin32-ctypes==0.2.3 ; sys_platform == 'win32'
+secretstorage==3.3.3 ; python_full_version < '3.10' and sys_platform == 'linux'
+secretstorage==3.5.0 ; python_full_version >= '3.10' and sys_platform == 'linux'
+typing-extensions==4.16.0
+zipp==3.23.1 ; python_full_version < '3.10'
+zipp==4.1.2 ; python_full_version >= '3.10' and python_full_version < '3.12'

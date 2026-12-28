@@ -46,11 +46,17 @@ class Guides(unittest.TestCase):
         self.assertEqual([x for x in got if re.search(r"/archive/|/zipball|/tarball|githubusercontent\.com/CafeOps/job-search-assistant/main/", x[1])], [])
         names = {url.rsplit("/", 1)[1] for _, url in got if "/releases/latest/download/" in url}
         self.assertEqual(names, {"job-search-assistant.zip"})
-        self.assertIn("-o job-search-assistant.zip HEAD", TEXT[ROOT / "CONTRIBUTING.md"])
+        self.assertIn('ZIP="job-search-assistant.zip"', (ROOT / "tools" / "make_release.sh").read_text(encoding="utf-8"))
         number = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         single = {url.split("/")[5] for _, url in got if "raw.githubusercontent.com" in url}
         self.assertEqual(single, {f"v{number}"})
         self.assertTrue(TEXT[ROOT / "CHANGELOG.md"].split("\n## ")[1].startswith(number))
+
+    def test_the_parts_that_github_builds_with_are_exact(self):
+        """A name like v4 can be moved to other code at any time, a commit can't."""
+        used = [line.strip() for p in (ROOT / ".github" / "workflows").glob("*.yml") for line in p.read_text(encoding="utf-8").split("\n") if "uses:" in line]
+        self.assertGreater(len(used), 5)
+        self.assertEqual([x for x in used if not re.search(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$", x)], [])
 
     def test_no_real_job_numbers(self):
         """Made-up LinkedIn numbers start with 40000. A real one can point at the person who copied it from their own mail."""

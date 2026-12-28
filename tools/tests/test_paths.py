@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -28,7 +29,7 @@ class PathsTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_a_python_that_refuses_packages(self):          # Homebrew's on a Mac, and the one that belongs to Linux
-        with mock.patch.object(paths.sysconfig, "get_path", lambda name: str(self.tmp)), mock.patch.multiple(paths.sys, prefix="/usr", base_prefix="/usr"):
+        with mock.patch.object(paths, "TRIED", (3, 0)), mock.patch.object(paths.sysconfig, "get_path", lambda name: str(self.tmp)), mock.patch.multiple(paths.sys, prefix="/usr", base_prefix="/usr"):
             self.assertEqual(paths.pip_install("pillow")[1:], ["-m", "pip", "install", "pillow"])
             (self.tmp / "EXTERNALLY-MANAGED").write_text("")
             self.assertEqual(paths.pip_install("pillow")[1:], ["-m", "pip", "install", "--user", "--break-system-packages", "pillow"])
@@ -37,6 +38,21 @@ class PathsTests(unittest.TestCase):
                     self.assertEqual(paths.pip_line("pillow", "pypdf"), line + " --user --break-system-packages pillow pypdf")
             with mock.patch.object(paths.sys, "prefix", "/my/venv"):
                 self.assertEqual(paths.pip_install("pillow")[1:], ["-m", "pip", "install", "pillow"])
+
+    def test_the_add_ons_come_in_exact_versions(self):
+        with mock.patch.object(paths, "VERSIONS", Path("/My Kit/tools/constraints.txt")), mock.patch.object(paths.sys, "prefix", "/my/venv"), mock.patch.object(paths.sys, "executable", "python3"):
+            with mock.patch.object(paths, "TRIED", sys.version_info[:2]):
+                self.assertEqual(paths.pip_install("pillow")[3:], ["install", "-c", str(paths.VERSIONS), "pillow"])
+                self.assertEqual(paths.pip_line("pillow"), f'python3 -m pip install -c "{paths.VERSIONS}" pillow')
+            with mock.patch.object(paths, "TRIED", (3, 0)):         # a Python that is newer than the list: the listed ones may not exist for it
+                self.assertEqual(paths.pip_install("pillow")[3:], ["install", "pillow"])
+
+    def test_every_add_on_has_its_version(self):
+        listed = {re.split("==", line)[0] for line in paths.VERSIONS.read_text(encoding="utf-8").split("\n") if line and not line.startswith("#")}
+        code = "\n".join(p.read_text(encoding="utf-8") for p in paths.VERSIONS.parent.glob("*.py"))
+        wanted = {name for names in re.findall(r"pip_(?:line|install)\(((?:'[\w-]+'|\"[\w-]+\")(?:, (?:'[\w-]+'|\"[\w-]+\"))*)\)", code) for name in re.findall(r"[\w-]+", names)}
+        self.assertEqual(wanted, {"python-docx", "pypdf", "pypdfium2", "pillow", "keyring"})
+        self.assertLessEqual(wanted, listed)
 
     def test_libre_office_in_its_usual_folder(self):          # its installer for Windows doesn't put it on the PATH
         program = self.tmp / "LibreOffice" / "program" / "soffice.exe"

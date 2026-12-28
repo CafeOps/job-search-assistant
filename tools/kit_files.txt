@@ -2,6 +2,7 @@
 .github/ISSUE_TEMPLATE/bug-report.yml
 .github/ISSUE_TEMPLATE/config.yml
 .github/ISSUE_TEMPLATE/trade-or-site.yml
+.github/workflows/release.yml
 .github/workflows/tests-mac.yml
 .github/workflows/tests.yml
 .gitignore
@@ -190,9 +191,11 @@ tools/build_resume.py
 tools/check_render.ps1
 tools/check_render.sh
 tools/compare.py
+tools/constraints.txt
 tools/email_setup.py
 tools/harvest.py
 tools/kit_files.txt
+tools/make_release.sh
 tools/next_step.py
 tools/paths.py
 tools/pipeline.py

@@ -19,8 +19,8 @@ jobs:
     env:      # after five minutes a test that hangs says where, and ends. At the time limit above the log can be lost
       TESTS: "import faulthandler, unittest; faulthandler.dump_traceback_later(300, exit=True); unittest.main(None)"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
       - name: Scanner tests (no network, nothing installed)
@@ -32,6 +32,8 @@ jobs:
           for f in scanner/*.sh tools/*.sh; do /bin/bash -n "$f"; done
           /usr/bin/python3 -c "$TESTS" discover -s scanner/tests
           /usr/bin/python3 -c "$TESTS" discover -s tools/tests
+      - name: The add-ons install with the kit's own command, in the versions that users get
+        run: python -c "import subprocess, sys; sys.path.insert(0, 'tools'); import paths; sys.exit(subprocess.call(paths.pip_install('python-docx', 'pypdf', 'pypdfium2', 'pillow', 'keyring')) or subprocess.call([sys.executable, '-c', 'import docx, pypdf, pypdfium2, PIL, keyring']))"
       - name: The daily search with the real launchd, from the menu to the list on the screen
         shell: bash
         run: |

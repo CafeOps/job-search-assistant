@@ -40,10 +40,8 @@ and official feeds: no logins, one request at a time, and stop when the site say
 
 Everybody downloads the newest release and never `main`, so a fix reaches people only with a release.
 
-1. Raise the number in `VERSION` and in the README's links to single files (a test compares them), and say in `CHANGELOG.md` what changed.
-2. When the tests are green, make the two files. Their names stay the same, because the front page links to them:
-   ```
-   TZ=UTC git archive --format=zip --prefix=job-search-assistant-main/ -o job-search-assistant.zip HEAD
-   sha256sum job-search-assistant.zip > job-search-assistant.zip.sha256
-   ```
-3. Publish the release `v` + number with both files and the checksum in its text. Only then move `main`: from that moment every copy tells its user about it.
+1. Raise the number in `VERSION` and in the README's links to single files (a test compares them), and say in `CHANGELOG.md` what changed. Now and then also raise
+   the versions in `tools/constraints.txt` and in `.github/workflows`: they are exact on purpose, so nothing newer comes in by itself.
+2. Push it to a branch. When the tests are green, push the tag: `git tag v1.2.3` and `git push origin v1.2.3`, with your number.
+3. GitHub tests it again, builds the ZIP, signs it and leaves a draft under Releases. Read the draft and publish it.
+4. Only then move `main` to the same commit: from that moment every copy tells its user about the new version.

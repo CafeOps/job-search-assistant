@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.2 (December 2026)
+
+For everybody who wants to check it before trusting it.
+
+- GitHub builds the ZIP from the public code and signs it, so you don't have to take our word for what is in it. [SECURITY.md](SECURITY.md) says how to check yours.
+- [SECURITY.md](SECURITY.md) also says how long everything is kept.
+- The add-ons of the resume builder and the daily email come in [exact versions](tools/constraints.txt) that were tried, and not in whatever is newest that day.
+  The same goes for the parts that GitHub builds and tests with.
+
 ## 2.2.1 (December 2026)
 
 Mistakes that a blind read of the whole project found.
