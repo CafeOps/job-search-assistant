@@ -1,6 +1,8 @@
 """LinkedIn's public job pages, through linkedin_jobs.py (which also works alone)."""
 from __future__ import annotations
 
+import re
+
 from linkedin_jobs import LinkedIn, explain, says_remote
 
 from ..jobs import absorb, make_job
@@ -16,6 +18,14 @@ def job_from(card, found_by, remote=False, in_range=False, chosen=False):
     chosen: at an employer that the user named."""
     return make_job("linkedin", "", card["id"], card["title"], card["company"], card["location"],
                     card.get("posted", ""), card["link"], maybe_remote=remote, in_range=in_range, chosen=chosen, found_by=found_by)
+
+
+def take_page_words(job, page):
+    """An alert email can be made up, so LinkedIn's own page wins. The email's "(Remote)" stays: the page doesn't say it there."""
+    style = re.search(r"\s*\((?:remote|hybrid|on-?site)\)\s*$", job["location"], re.I)
+    job.update({k: page[k] for k in ("title", "company", "location") if page.get(k)})
+    if style and page.get("location"):
+        job["location"] += " " + style.group().strip()
 
 
 class LinkedInSource(Source):
@@ -78,6 +88,8 @@ class LinkedInSource(Source):
 
     def read(self, job, ctx):
         state, status, d = LinkedIn(ctx.client).read(job["id"].split(":")[-1])
+        if "job alert email" in str(job.get("found_by")):
+            take_page_words(job, d)
         if state == "failed":
             ctx.report.could_not_read(self.label, explain(status) if status != 200 else "the page had no description")
             return state

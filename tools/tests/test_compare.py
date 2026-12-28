@@ -1,6 +1,7 @@
 """Tests for tools/compare.py and the example resumes it uses. No Word, no picture and no network needed."""
 import datetime as dt
 import json
+import os
 import re
 import sys
 import tempfile
@@ -36,6 +37,32 @@ class Examples(unittest.TestCase):
         self.assertEqual(len(builder.copied([line, "Served about 90 orders on game days and counted the cash alone"], Path("resume.md"))), 1)
         self.assertEqual(builder.copied([line], compare.FOLDERS["first-job"] / "resume.md"), [])
 
+
+    def gray_rows(self, width, tops, doc, letter=False, sign=()):
+        """A drawn page with a line of text at every top. -> which of them got covered"""
+        from PIL import Image, ImageDraw
+        page = Image.new("RGB", (width, 1300), "white")
+        for top in tops:
+            ImageDraw.Draw(page).rectangle((100, top, 500, top + 12), fill="black")
+        with tempfile.TemporaryDirectory() as t:
+            compare.covered(page, Path(t) / "one.png", doc, letter, sign)
+            seen = Image.open(Path(t) / "one.png").convert("RGB")
+            return [seen.getpixel((120, top + 6)) == (225, 225, 225) for top in tops]
+
+    @unittest.skipUnless(builder.has_pillow(), "Pillow not installed")
+    def test_a4_paper_keeps_the_headline(self):
+        contact = "Leeds | 07700 900123 | ana.lopez@example.com"
+        while builder.inches(contact, 10) < 7.16:          # one line on Letter paper, two on A4
+            contact += "p"
+        doc = {"contact": contact, "headline": "Stylist"}
+        self.assertEqual(self.gray_rows(910, [50, 90, 110, 126, 190, 210], doc), [True, False, True, True, False, False])
+
+    @unittest.skipUnless(builder.has_pillow(), "Pillow not installed")
+    def test_a_long_signature_is_covered(self):
+        doc = {"contact": "Bristol | ana@example.com", "headline": ""}
+        sign = ["Ana Lopez", "07700 900123", "ana@example.com"]          # below "Kind regards,"
+        tops = [50, 90, 150, 200, 250, 270, 290, 310]
+        self.assertEqual(self.gray_rows(935, tops, doc, True, sign), [True, True, False, False, False, True, True, True])
 
     @unittest.skipUnless(builder.has_pillow(), "Pillow not installed")
     def test_names_and_contact_lines_are_covered(self):
@@ -91,6 +118,121 @@ class Verdict(unittest.TestCase):
                 code = e.code
         return code, " ".join(str(c.args[0]) for c in said.call_args_list if c.args)
 
+    def built(self, name="Ana_Lopez_Resume", text=None, **note):
+        """A draft as the builder leaves it: the PDF and the note of which text it came from."""
+        pdf, text = self.folder / "draft" / f"{name}.pdf", text or self.resume
+        pdf.parent.mkdir(exist_ok=True)
+        pdf.write_bytes(b"pdf")
+        pdf.with_suffix(".check").write_text(json.dumps({"text": str(text), "source": builder.fingerprint(text), "passed": True, **note}), encoding="utf-8")
+        return pdf
+
+    def run_compare(self, *args, pictures=True, pages=("page",)):
+        """main() with pretended pictures. -> what it printed"""
+        fakes = dict(has_pillow=lambda: pictures, render_pages=lambda *a: list(pages))
+        with mock.patch.multiple(builder, **fakes), mock.patch.object(compare, "one_picture", lambda pages: "picture"), mock.patch.object(compare, "covered") as self.covered, \
+                mock.patch.object(sys, "argv", ["x", *args]), mock.patch("builtins.print") as said:
+            try:
+                compare.main()
+            except SystemExit:
+                pass
+        return " ".join(str(c.args[0]) for c in said.call_args_list if c.args)
+
+    def a_letter(self, sign="Kind regards,\n\nAna Lopez\n"):
+        letter = self.data / "cover-letters" / "acme.md"
+        letter.parent.mkdir(exist_ok=True)
+        letter.write_text(f"# Ana Lopez\nBristol | ana@example.com\n\nDear Hiring Manager,\n\nYou need a stylist who can start in May.\n\n{sign}", encoding="utf-8")
+        (letter.parent / "Ana_Lopez_Cover_Letter_acme.pdf").write_bytes(b"pdf")
+        return letter
+
+    def test_a_letter_is_not_judged_by_how_full_the_page_is(self):
+        said = self.run_compare("--with", "office", "--letter", str(self.a_letter()))
+        self.assertIn("White space under a letter is normal", said)
+        self.assertNotIn("down to the bottom", said)
+        self.built()
+        self.assertIn("down to the bottom", self.run_compare("--with", "office"))
+
+    def test_another_resume_than_the_last_one_built(self):
+        other = self.folder / "resume-salon.md"
+        other.write_text(self.resume.read_text(encoding="utf-8").replace("Cut and", "Washed, cut and"), encoding="utf-8")
+        os.utime(self.built("Ana_Lopez_Resume_Salon", other), (1, 1))          # built first
+        self.built()
+        self.run_compare("--with", "office", "--file", str(other))
+        self.assertEqual(compare.load(self.folder / "comparison.json")["file"], "Ana_Lopez_Resume_Salon")
+        self.run_compare("--with", "office")          # without it: the one built last
+        self.assertEqual(compare.load(self.folder / "comparison.json")["file"], "Ana_Lopez_Resume")
+        self.assertIn(f'--file "{other}"', compare.still_open(self.folder, other, "Ana_Lopez_Resume_Salon")[0])
+        never = self.folder / "resume-shop.md"
+        never.write_text("# Ana Lopez\n", encoding="utf-8")
+        self.assertIn(f"build_resume.py {never.resolve()}", self.run_compare("--with", "office", "--file", str(never)))
+        self.assertIn("--file needs", self.run_compare("--with", "office", "--file"))
+
+    def test_the_text_says_what_is_newest_not_the_clock(self):
+        self.built()
+        os.utime(self.resume, (2e9, 2e9))          # saved again, or touched by a cloud folder: the same words
+        self.assertIn("Give this brief", self.run_compare("--with", "office"))
+        self.resume.write_text(self.resume.read_text(encoding="utf-8") + "- One more line that is not in the PDF at all\n", encoding="utf-8")
+        os.utime(self.resume, (1, 1))          # an older file copied back
+        self.assertIn("Build it first", self.run_compare("--with", "office"))
+
+    def test_without_pictures_the_words_are_compared(self):
+        self.resume.write_text("# Ana Lopez\nBristol | ana@example.com\nHeadline: Stylist\n\n## Experience\n- Cut and coloured hair for 12 clients on a normal day\n", encoding="utf-8")
+        self.built()
+        said = self.run_compare("--with", "office", pictures=False)
+        self.assertIn("two text files", said)
+        self.assertIn("pip install", said)
+        self.assertNotIn("down to the bottom", said)
+        key = compare.load(self.folder / "comparison.json")
+        mine = (self.folder / "compare" / f"{key['mine']}.txt").read_text(encoding="utf-8")
+        theirs = (self.folder / "compare" / f"{'two' if key['mine'] == 'one' else 'one'}.txt").read_text(encoding="utf-8")
+        self.assertEqual(mine.split(), "Stylist ## Experience - Cut and coloured hair for 12 clients on a normal day".split())
+        self.assertIn("## EXPERIENCE", theirs.upper())
+        for gone in ("John Smith", "312-555", "example.com"):
+            self.assertNotIn(gone, theirs)
+        self.run_compare("--scores", "one 4 4 4 4 4, two 4 4 4 4 4")
+        self.assertEqual(self.still_open(), (None, False))
+        self.assertIn("two text files", self.run_compare("--with", "office", pages=()))          # Pillow is there, but nothing that draws a PDF
+
+    def test_without_pictures_a_letter_loses_its_signature(self):
+        letter = self.a_letter("Kind regards,\nAna Lopez\n07700 900123\nana@example.com\n")
+        self.run_compare("--with", "office", "--letter", str(letter), pictures=False)
+        both = [(letter.parent / "compare" / f"{n}.txt").read_text(encoding="utf-8") for n in ("one", "two")]
+        for text in both:
+            self.assertIn("Dear Hiring Manager,", text)
+            self.assertIn("Kind regards,", text)
+            for gone in ("Ana", "900123", "@", "John Smith"):
+                self.assertNotIn(gone, text)
+
+    def test_the_whole_signature_is_handed_to_the_cover(self):
+        self.run_compare("--with", "office", "--letter", str(self.a_letter("Kind regards,\nAna Lopez\n07700 900123\n")))
+        self.assertEqual(self.covered.call_args_list[0].args[4], ["Ana Lopez", "07700 900123"])
+
+    def test_a_link_address_does_not_give_the_name_away(self):
+        link = "[the booking page](https://ana-lopez.example/book)"
+        self.resume.write_text(f"# Ana Lopez\nBristol\n\n## Projects\n- Built {link} for a salon of 6 chairs\n", encoding="utf-8")
+        letter = self.a_letter(f"I built {link}.\n\nKind regards,\nAna Lopez\n")
+        for file, is_letter in ((self.resume, False), (letter, True)):
+            text = compare.words_only(file, {"name": "Ana Lopez", "headline": ""}, is_letter)
+            self.assertIn("the booking page", text)
+            self.assertNotIn("ana-lopez", text)
+
+    def test_a_sentence_is_not_the_signature(self):
+        for name, said in (("Ana Lopez", "I can start on 01.03.2027."), ("Ana Lopez", "I ran the salon floor in 2019-2024."),
+                           ("Will Turner", "I will bring my portfolio to an interview."), ("May Chen", "I can start in May.")):
+            self.assertEqual(compare.signature([said, "", "Thank you for reading.", "Kind regards,", name], name), 4, said)
+
+    def test_where_a_signature_starts(self):
+        body = ["You need a stylist. I am one, and I can start two weeks after a written offer.", "", "Kind regards,", ""]
+        for sign in (["Ana Lopez"], ["Ana Lopez", "07700 900123", "Senior Stylist"], ["07700 900123", "Ana Lopez"], ["ana@example.com"], ["A.L."]):
+            self.assertEqual(compare.signature(body + sign, "Ana Lopez"), 4, sign)
+
+    def test_scores_next_to_the_words_one_and_two(self):
+        for text in ("Page one has two weak lines. one 4 3 4 5 5, two 5 5 4 5 5",
+                     "one: craft 4 (two small gaps), specific 3, proof 4, order 5, look 5. two: craft 5, specific 5 (one gap), proof 4, order 5, look 5",
+                     "one 4 3 4 5 5 is the better of the two. two 5 5 4 5 5"):
+            found = compare.scores(text)
+            self.assertIsNotNone(found, text)
+            self.assertEqual((found[0][0], found[0][3], found[1]), (4, 5, [5, 5, 4, 5, 5]), text)
+
     def test_a_gap_sends_the_ai_back_to_the_user(self):
         code, said = self.scores("one 5 5 5 5 5, two 4 4 2 5 5")
         self.assertEqual(code, 1)
@@ -120,6 +262,7 @@ class Verdict(unittest.TestCase):
     def test_nobody_asks_again_when_the_user_is_done(self):
         (self.data / "DECISIONS.md").write_text(f'{dt.date.today()} | finished as it is, nothing more to add after the tick list: "thats all" | revisit when: a new job', encoding="utf-8")
         self.assertEqual(self.scores("one 5 5 5 5 5, two 4 3 2 4 4")[0], 0)            # only facts are missing
+        self.assertEqual(self.scores("one 5 5 5 5 5, two 4 3 2 4 2")[0], 0)            # and so the page is short
         code, said = self.scores("one 5 5 5 5 5, two 3 3 2 4 4")
         self.assertEqual((code, "Your own work" in said, "word for word" in said), (1, True, False))
 
@@ -176,7 +319,7 @@ class Verdict(unittest.TestCase):
             self.assertEqual((self.scores(text)[0], compare.scores(text)), (1, None), text)
 
     def test_the_brief_does_not_say_whose_page_it_is(self):
-        words = (compare.BRIEF + str(compare.LETTER) + str(compare.POINTS)).lower()
+        words = (compare.BRIEF + str(compare.LETTER) + str(compare.POINTS) + str(compare.SHOWN) + str(compare.WORDS)).lower()
         self.assertFalse([x for x in ("example", "draft", "benchmark", "user") if x in words])
 
 

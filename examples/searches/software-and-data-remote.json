@@ -1,6 +1,6 @@
 {
   "keywords": ["data analyst", "software developer", "qa tester"],
-  "wanted_titles": ["data analyst", "software developer", "qa tester", "data", "developer", "tester"],
+  "wanted_titles": ["data analyst", "software developer", "qa tester", "developer", "tester", "software engineer", "qa analyst", "qa engineer", "test engineer", "data engineer", "data scientist", "data analytics", "bi analyst", "business intelligence", "reporting analyst", "data and analytics", "data & analytics", "insights analyst", "data quality"],
   "title_exclude_words": ["senior", "staff", "principal", "manager", "lead"],
   "linkedin": {"enabled": true, "searches": [{"location": "Austin, Texas, United States", "distance": 25}, {"location": "United States", "remote": true}]},
   "skills": ["sql", "python", "javascript", "excel", "testing", "power bi"],

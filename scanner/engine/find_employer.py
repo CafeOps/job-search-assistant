@@ -18,6 +18,7 @@ from linkedin_jobs import LinkedIn
 from .jobs import norm_company
 
 from .sources import BOARDS, SourceError
+from .sources.base import reason
 
 MORE = re.compile(r"""href=["']([^"'#]+)["'][^>]*>(?:(?!</a>).)*?(?:career|jobs?\b|openings|vacanc|opportunit|join us|work (?:with|at))""", re.I | re.S)
 
@@ -45,7 +46,7 @@ def look(link, client):
         return found
     status, page = client.get(link)
     if status != 200:
-        raise SourceError(f"the page did not open (HTTP {status})")
+        raise SourceError(f"the page did not open: {reason(status, 'link')}")
     found = recognise(client.last_url) or recognise(page)       # many careers addresses only forward to the job system
     for more in list(dict.fromkeys(MORE.findall(page)))[:4] if not found else []:
         status, page = client.get(urllib.parse.urljoin(link, html.unescape(more)))
@@ -70,13 +71,15 @@ def employer_list(ctx, folder):
             with open(file, "w", encoding="utf-8", newline="") as f:
                 f.write(body)
         elif not file.exists():
-            raise SourceError(f"the list of employers could not be downloaded (HTTP {status})")
+            raise SourceError(f"the list of employers could not be downloaded: {reason(status, 'address')}")
     return [r for r in csv.DictReader(io.StringIO(file.read_text(encoding="utf-8"))) if r.get("ats") in BOARDS and r.get("name")]
 
 
 def by_name(name, rows, most=8):
     """-> watchlist entries for employers with this name, the closest first."""
     wanted = norm_company(name)
+    if not wanted:          # "&" names nobody
+        return []
     close = []
     for r in rows:
         theirs = norm_company(r["name"])

@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/CafeOps/job-search-assistant#more-if-you-want-it
     about: Windows warnings, missing Python, too few jobs or the wrong ones.
   - name: A security problem
-    url: https://github.com/CafeOps/job-search-assistant/blob/main/SECURITY.md#report-a-problem
-    about: How to report one without telling everybody.
+    url: https://github.com/CafeOps/job-search-assistant/security/advisories/new
+    about: A private form that only the maintainer sees.

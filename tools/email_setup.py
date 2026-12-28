@@ -2,7 +2,8 @@
 
 Steps:
   python tools/email_setup.py --configure --provider gmail --from me@gmail.com --to me@gmail.com
-      writes the email block into <data folder>/scanner-config.json (stops if `keyring` is missing)
+      writes the new settings aside, under email.new in <data folder>/scanner-config.json (stops if `keyring` is
+      missing). The daily email goes on as before until --turn-on
   python tools/email_setup.py --install-deps
       installs `keyring` into this Python. Ask the user first. Nothing else installs anything.
   python tools/email_setup.py --password
@@ -13,6 +14,9 @@ Steps:
       and prints the exact command for the user to run.
   python tools/email_setup.py --test
       sends one test email (only after the user said yes to a test)
+  python tools/email_setup.py --turn-on
+      THE DAILY EMAIL USES THE NEW SETTINGS FROM HERE ON. Until then it stays off, or goes on as before.
+      Run this once the user has said that the test email arrived.
   python tools/email_setup.py --remove
       deletes the saved password
 
@@ -21,6 +25,7 @@ Some accounts can't make app passwords (work or school accounts, Advanced Protec
 sign-in). Then use another address, or skip email and read the digest file.
 """
 import argparse
+import contextlib
 import importlib
 import json
 import os
@@ -30,11 +35,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scanner"))
 import paths  # noqa: E402
+from engine.store import write_text  # noqa: E402
 
 ROOT = paths.kit_root()
 CFG = paths.data_dir() / "scanner-config.json"
 SERVICE = "job-search-assistant-smtp"
+CONNECTORS = ("claude", "codex")         # these send the daily email without the app password
 PROVIDERS = {
     "gmail": ("smtp.gmail.com", 465),
     "outlook": ("smtp-mail.outlook.com", 587),
@@ -49,6 +57,26 @@ def load():
     if CFG.exists():
         return json.loads(CFG.read_text(encoding="utf-8-sig"))
     return {}
+
+
+def block(cfg):
+    """The email settings. What --configure wrote waits in them under "new" until --turn-on."""
+    email = cfg.get("email")
+    return email if isinstance(email, dict) else {}
+
+
+def newest(cfg):
+    """The settings that --password and --test work on."""
+    email = block(cfg)
+    return {**email, **email.get("new", {})}
+
+
+def as_before(email):
+    """-> what the daily email does until --turn-on"""
+    mode = email.get("mode", "smtp")
+    if mode in CONNECTORS:
+        return "still goes through the mail connector"
+    return f"still goes to {email.get('to')} as before" if mode == "smtp" and email.get("smtp_host") else "stays off"
 
 
 def command(flag):
@@ -77,13 +105,15 @@ def install_deps():
     cmd = paths.pip_install("keyring")
     if not in_venv and "--user" not in cmd:
         cmd.insert(4, "--user")
-    print("Installing the 'keyring' package into this Python: " + " ".join(cmd))
-    subprocess.run(cmd, check=True)
+    print("Installing the 'keyring' package into this Python: " + " ".join(cmd), flush=True)
+    if subprocess.run(cmd).returncode != 0:
+        other = " Debian and Ubuntu also have it as: sudo apt install python3-keyring" if sys.platform.startswith("linux") else ""
+        sys.exit("The install did not work. The lines above say why." + other)
     if "--user" in cmd:
         site.addsitedir(site.getusersitepackages())     # the first package makes that folder, and a running Python doesn't look again
     importlib.invalidate_caches()
     ensure_keyring()
-    print("keyring is installed and a secure password store is available.")
+    print("keyring is installed and a secure password store is available. Next: python tools/email_setup.py --configure")
 
 
 def gui_available():
@@ -110,22 +140,26 @@ def configure(a):
         host, port = PROVIDERS.get(a.provider, (None, None))
     if not host or not port:
         sys.exit("Unknown provider. Pass --smtp-host and --smtp-port.")
-    old = cfg.get("email") if isinstance(cfg.get("email"), dict) else {}
-    cfg["email"] = {"subject_prefix": "Job picks", **old, "from": a.sender, "to": a.to or a.sender, "smtp_host": host,
-                    "smtp_port": int(port), "mode": "smtp"}
-    CFG.parent.mkdir(parents=True, exist_ok=True)
-    CFG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    email = {k: v for k, v in block(cfg).items() if v != "you@example.com"}      # the example's stand-ins are nobody's settings
+    if not email.get("smtp_host"):
+        email.setdefault("mode", "none")
+    new = {"from": a.sender, "to": a.to or a.sender, "smtp_host": host, "smtp_port": int(port)}
+    if email.get("mode", "smtp") != "smtp":
+        # The app password sends nothing yet. The job alert reader and the menu in start.py look for these two here.
+        email.update({"from": a.sender, "smtp_host": host})
+    cfg["email"] = {"subject_prefix": "Job picks", **email, "new": new}
+    write_text(CFG, json.dumps(cfg, indent=2))
     if "outlook" in host:
         print("NOTE: Microsoft often refuses app passwords for personal Outlook.com, Hotmail and Live accounts now. If the "
               "test email fails, send from another address (Gmail works) or use digest-only mode.")
     if not had_config:
         print(f"NOTE: {CFG} now holds ONLY the email settings. The scanner settings (keywords, places, pay) "
               "do not exist yet: the intake interview still has to create them before a scan can run.")
-    print(f"Email configured: from {a.sender} to {cfg['email']['to']} via {host}:{port}. "
-          "Next: python tools/email_setup.py --password (the user types the password).")
+    print(f"Email configured: from {a.sender} to {new['to']} via {host}:{port}. Until --turn-on, the daily email "
+          f"{as_before(email)}. Next: python tools/email_setup.py --password (the user types the password).")
 
 
-def password_box():
+def password_box(sender):
     """Ask for the app password in a local window. Fallback: hidden terminal input."""
     try:
         import tkinter as tk
@@ -134,14 +168,14 @@ def password_box():
         root.withdraw()
         root.attributes("-topmost", True)
         pw = simpledialog.askstring("Job search assistant: email password",
-                                    "Paste the APP PASSWORD for the sending address.\n"
+                                    f"Paste the APP PASSWORD for {sender}.\n"
                                     "It is saved in your computer's password store, not shown to the AI.",
                                     show="*", parent=root)
         root.destroy()
         return pw
     except Exception:
         import getpass
-        return getpass.getpass("App password (typing is hidden): ")
+        return getpass.getpass(f"App password for {sender} (typing is hidden): ")
 
 
 def clean_password(cfg, pw):
@@ -152,8 +186,8 @@ def clean_password(cfg, pw):
 
 
 def save_password():
-    cfg = load()
-    sender = cfg.get("email", {}).get("from")
+    cfg = {"email": newest(load())}
+    sender = cfg["email"].get("from")
     if not sender:
         sys.exit("Run --configure first.")
     keyring = ensure_keyring()
@@ -161,25 +195,58 @@ def save_password():
         sys.exit("STOP: this environment has no screen and no interactive terminal, so the password can't be typed "
                  "safely here. The USER must run this command themselves, in a terminal on their own computer "
                  f"(not through the AI tool): {command('--password')}")
-    pw = password_box()
+    pw = password_box(sender)
     if not pw:
         sys.exit("No password entered. Nothing saved.")
     try:
         keyring.set_password(SERVICE, sender, clean_password(cfg, pw))
+        keyring.set_password(SERVICE + "-server", sender, cfg["email"].get("smtp_host") or "")      # the password goes to no other one
     except Exception as e:  # never echo the password, only the store's error type
         sys.exit(f"The password store refused to save it ({type(e).__name__}). Nothing was saved.")
-    print("Password saved in the system password store. To revoke it completely, also delete the app "
+    print(f"Password for {sender} saved in the system password store. To revoke it completely, also delete the app "
           "password in your email account's security settings.")
+    if sender != block(load()).get("from"):
+        print(f"{sender} is the new setup, not turned on yet. For another address, run --configure with it first.")
+    print("Next, with the user's yes, send one test email: python tools/email_setup.py --test")
+
+
+def send_test():
+    code = subprocess.run([sys.executable, str(ROOT / "scanner" / "send_email.py"), "--test"]).returncode
+    email = block(load())
+    mode = email.get("mode", "smtp")
+    if email.get("new") or mode != "smtp":
+        daily = as_before(email)
+        if code:
+            print(f"The daily email {daily}. Next: fix what the lines above say, then run --test again.")
+        else:
+            then = (". If they want it sent with the app password from now on, run" if mode in CONNECTORS else
+                    " until they say yes. Then run")
+            print(f"Next: ask the user whether the test email arrived (spam folder too). The daily email {daily}{then}: "
+                  "python tools/email_setup.py --turn-on")
+    sys.exit(code)
+
+
+def turn_on():
+    cfg = load()
+    email = newest(cfg)
+    email.pop("new", None)
+    if not all(email.get(k) for k in ("from", "to", "smtp_host", "smtp_port")):
+        sys.exit("Run --configure first.")
+    cfg["email"] = {**email, "mode": "smtp"}
+    write_text(CFG, json.dumps(cfg, indent=2))
+    print(f"The daily email is on, to {email['to']}. Next: the daily search sends it. If none is scheduled yet, see "
+          "docs/06-daily-scan.md, section 6.")
 
 
 def remove():
     keyring = ensure_keyring()
-    sender = load().get("email", {}).get("from")
-    try:
-        keyring.delete_password(SERVICE, sender)
-        print("Saved password removed.")
-    except Exception:
-        print("No saved password found.")
+    cfg, removed = load(), False
+    for sender in {block(cfg).get("from"), newest(cfg).get("from")} - {None}:
+        with contextlib.suppress(Exception):
+            keyring.delete_password(SERVICE, sender)
+            removed = True
+            keyring.delete_password(SERVICE + "-server", sender)
+    print("Saved password removed." if removed else "No saved password found.")
 
 
 def main():
@@ -193,6 +260,7 @@ def main():
     ap.add_argument("--install-deps", action="store_true")
     ap.add_argument("--password", action="store_true")
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--turn-on", action="store_true")
     ap.add_argument("--remove", action="store_true")
     a = ap.parse_args()
     if a.install_deps:
@@ -204,8 +272,9 @@ def main():
     elif a.password:
         save_password()
     elif a.test:
-        r = subprocess.run([sys.executable, str(ROOT / "scanner" / "send_email.py"), "--test"])
-        sys.exit(r.returncode)
+        send_test()
+    elif a.turn_on:
+        turn_on()
     elif a.remove:
         remove()
     else:

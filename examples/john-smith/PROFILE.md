@@ -1,9 +1,9 @@
 # Profile
 
-Last updated: 2027-02-07. Sources are named once per section.
+Last updated: 2026-12-11. Sources are named once per section.
 
 ## Identity
-Source: user, 2027-01-13.
+Source: user, 2026-11-16.
 - Legal name / goes by: John Smith / John. Pronouns: they/them.
 - City, region, country: Chicago, Illinois, United States. Lives in Logan Square.
 - Application email / digest email: john.smith.jobs@example.com / john.smith.digest@example.com
@@ -14,14 +14,14 @@ Source: user, 2027-01-13.
 
 ## Work history (newest first)
 ### Lakeshore Dental Group, Chicago. Mar 2023 to present
-Source: user, 2027-01-15. Results: user, 2027-01-17, locked 2027-01-20.
+Source: user, 2026-11-18. Results: user, 2026-11-20, locked 2026-11-23.
 - HR-record title: Office Administrator
 - Resume title: Office Administrator, unchanged
 - Company and team size: 6 clinics, 60 employees, office team of 4: the office manager, a bookkeeper, a payroll clerk and John (all confirmed).
 - Owns day to day: The evening check of insurance claims, the follow-up on unpaid ones, the weekly front-desk schedule and sick cover, the monthly page for the owners, invoices, supplies for all clinics within the manager's budget, front-desk procedures and the training of new front-desk staff.
 - Tools and systems: Dentrix, Excel (pivot tables, lookups), Word, Outlook and QuickBooks Online. In QuickBooks only entering and checking, no bookkeeping sign-off. No clinical duties.
 - Also part of the job: questions about bills, stock counts with the clinic leads, patient files, and the yearly HIPAA training.
-- Results (also in NUMBERS.md): N14 about 70 claims an evening, N15 denials from 11% to 4%, N16 unpaid claims over 60 days from $52,000 to $17,000, N01 planning cut from 8 hours to 1.5 a week, N02 38 staff on the schedule, N17 supply budget of $21,000 a month, N18 9% less spent, N23 2 suppliers instead of 5, N10 6 clinics on one list, N13 rush orders from 5 a month to 1, N03 212 to 141 missed visits a month, N04 11 procedures written, N08 9 new staff trained, N19 alone after 2 weeks instead of 5, N20 sixth clinic ready in 8 weeks, N26 about 6 sick days a month with 4 shifts left open in 2026, N31 60 invoices a month with 31 corrected in 2026, N34 2 clinics open on Saturdays, N29 checklist with 64 steps, N30 prices of 180 items compared, N24 3,000 visits a month (all measured). N25 about 15 patients a week with questions about a bill (estimated). N07 $8,400 a year in possible double charges (identified, not realized, interview only).
+- Results (also in NUMBERS.md): N14 about 70 claims an evening, N15 denials from 11% to 4%, N16 unpaid claims over 60 days from $52,000 to $17,000, N01 planning cut from 8 hours to 1.5 a week, N02 38 staff on the schedule, N17 supply budget of $21,000 a month, N18 9% less spent, N23 2 suppliers instead of 5, N10 6 clinics on one list, N13 rush orders from 5 a month to 1, N03 212 to 141 missed visits a month, N04 11 procedures written, N08 9 new staff trained, N19 alone after 2 weeks instead of 5, N20 sixth clinic ready in 8 weeks, N26 about 6 sick days a month with 4 shifts left open in the last 12 months, N31 60 invoices a month with 31 corrected in the last 12 months, N34 2 clinics open on Saturdays, N29 checklist with 64 steps, N30 prices of 180 items compared, N24 3,000 visits a month (all measured). N25 about 15 patients a week with questions about a bill (estimated). N07 $8,400 a year in possible double charges (identified, not realized, interview only).
 - Source files: None. Evidence is described in STORIES.md. No patient data is kept here.
 
 ### Westbrook Physical Therapy, Chicago. Jun 2021 to Feb 2023
@@ -31,14 +31,14 @@ Source: same interviews.
 - Company and team size: One clinic with 15 employees, front desk of 2 (both confirmed), about 60 patients a day (N11, estimated).
 - Owns day to day: Booking and check-in, co-pays, insurance claims before they are sent, the month-end billing summary, recall letters and patient records.
 - Tools and systems: Excel, Word with mail merge, the clinic's booking system and paper records.
-- Results (also in NUMBERS.md): N05 94% of claims accepted the first time, N21 month-end summary in 3 hours instead of 2 days, N09 with 3 steps instead of 12, N28 1,900 paper files entered in 4 months, N33 with 6 mistakes in 190 checked, N32 drawer off by more than $5 on 3 days in 20 months (all measured). N12 about 80% before, N27 about $1,100 in co-pays a day, N22 about 8 of 30 patients a month back after a letter, N06 4 hours saved per week (estimated).
+- Results (also in NUMBERS.md): N05 94% of claims accepted the first time, N21 month-end summary in 3 hours instead of 2 days, N09 with 3 steps instead of 12, N28 1,900 paper files entered in 4 months, N33 with 6 mistakes in 190 checked and N35 14 wrong birth dates found and corrected afterwards (both interview only), N32 drawer off by more than $5 on 3 days in 20 months (all measured). N12 about 80% before, N27 about $1,100 in co-pays a day, N22 about 8 of 30 patients a month back after a letter, N06 4 hours saved per week (estimated).
 - Source files: None.
 
 ## Education
-Source: user, 2027-01-15.
+Source: user, 2026-11-18.
 - Bramblewood City College, Associate in Arts. Status: completed. Dates: Aug 2019 to May 2021.
 
 ## Certifications (held only)
-Source: user, 2027-01-15.
+Source: user, 2026-11-18.
 - Microsoft Office Specialist: Excel Associate, Microsoft. Earned 2024-10-18. Doesn't expire.
 - QuickBooks Online Certified User, Intuit. Earned 2025-09-20. Held and current.

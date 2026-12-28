@@ -3,7 +3,7 @@ Cardiff | 07700 900 162 | david.jones.jobs@example.com
 Headline: Maintenance Engineer | Packing Lines, Electrical Fault Finding, Shift Lead
 
 ## Summary
-Time-served electrical and mechanical engineer (18th Edition) with 11 years in food factories, now leading 4 engineers on a rotating shift. No reportable accident on the shift since 2021.
+Time-served electrical and mechanical engineer (18th Edition) with 15 years in food factories, now leading 4 engineers on a rotating shift. No reportable accident on the shift since 2021.
 
 ## Skills
 - **Electrical:** three-phase motors, inverters, sensors, control panels, safety relays, fault finding on Siemens S7
@@ -16,7 +16,7 @@ Time-served electrical and mechanical engineer (18th Edition) with 11 years in f
 ### Shift Maintenance Engineer | Apr 2019 to Present
 **Penarth Bay Foods** | Cardiff
 One of 4 shift leads in a factory of 420 staff, open 24 hours a day, 360 days a year. Report to the engineering manager.
-- Lead 4 engineers on a shift that keeps 14 packing lines running: **11 repeat faults** in 2025, 19 or more on the others
+- Lead 4 engineers on 14 packing lines. Our shift had **11 repeat faults** in 2025, and the other three had 19 or more
 - Cut unplanned stops on the worst line from **9 a week to 3** by changing belts, chains and bearings before they fail
 - Traced burning sauce pouches to **one loose cable** on the seal heat sensor, which the maker had missed twice
 - Rewired 6 conveyor control panels with 2 engineers over two weekends in 2024: **all 6 passed** inspection first time
@@ -46,9 +46,9 @@ One of 9 engineers in a bakery with 150 staff that supplies shops across South W
 - Labelled about 130 cables and air hoses before the first bolt came out, and only 2 were crossed on the first test
 
 ## Certifications
+### First Aid at Work, valid to 2028 | 2025
+**St John Ambulance Cymru**
 ### 18th Edition Wiring Regulations | 2023
 **City & Guilds**
 ### Level 3 Diploma in Engineering Maintenance | 2015
 **City & Guilds**
-### First Aid at Work, valid to 2028 | 2025
-**St John Ambulance Cymru**

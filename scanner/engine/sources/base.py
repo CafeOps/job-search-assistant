@@ -6,9 +6,10 @@ import json
 import re
 import xml.etree.ElementTree as ET
 
-from linkedin_jobs import NO_CERTIFICATES, explain, paragraphs
+from linkedin_jobs import NO_CERTIFICATES, NOT_ALLOWED, TOO_BIG, explain, paragraphs
 
 SOURCES, BOARDS = {}, {}
+PROLOG = re.compile(r"(?:\s+|<!--.*?-->|<\?.*?\?>)*", re.S)      # what XML allows before a document type
 
 
 class SourceError(Exception):
@@ -103,7 +104,7 @@ def newest_first(ctx, pages, words, cap):
 
 
 def reason(status, what):
-    if status in (0, NO_CERTIFICATES):
+    if status in (0, NO_CERTIFICATES, NOT_ALLOWED, TOO_BIG):
         return explain(status)
     return {-1: "skipped, the scan ran out of time", 404: f"not found (HTTP 404), check the {what}"}.get(status, f"HTTP {status}")
 
@@ -123,10 +124,15 @@ def fetch_xml(ctx, url):
     status, body = ctx.client.get(url)
     if status != 200:
         raise SourceError(reason(status, "address"))
-    if "<!ENTITY" in body[:5000]:       # a feed has no use for these, and they can be used to do harm
+    body = body.lstrip("\ufeff")
+    start = PROLOG.match(body).end()
+    if re.match(r"(?i)<!DOCTYPE\s+html\b", body[start:start + 40]):
+        raise SourceError("a web page came back instead of a job feed, so the site may have changed")
+    # A feed has no use for a document type, and what one declares can do harm. A NUL means an encoding that would hide it.
+    if body.startswith("<!", start) or "\x00" in body:
         raise SourceError("the feed has a form that is not read, for safety")
     try:
-        root = ET.fromstring(body.lstrip("\ufeff").encode("utf-8"))
+        root = ET.fromstring(body.encode("utf-8"))
     except ET.ParseError:
         raise SourceError("the answer was not a job feed") from None
     if root.tag.lower().endswith("html"):
@@ -161,6 +167,8 @@ def read_page(job, ctx, label, address=None):
     status, page = ctx.client.get(address or job["link"])
     if status in (404, 410):
         return "closed"
+    if status == NOT_ALLOWED:       # an address that is not opened is not one to click either
+        job["no_link"] = True
     facts = job_data(page) if status == 200 else {}
     text = paragraphs(html.unescape(str(facts.get("description") or "")))
     job["desc"] = text if len(text) > 200 else page_text(page) if status == 200 else ""
@@ -173,7 +181,7 @@ def read_page(job, ctx, label, address=None):
         job["type"] = ", ".join(str(k).replace("_", "-").lower() for k in kinds)
     if len(job["desc"]) > 200:
         return "ok"
-    ctx.report.could_not_read(label, f"HTTP {status}" if status != 200 else "the page has no text without a browser")
+    ctx.report.could_not_read(label, reason(status, "link") if status != 200 else "the page has no text without a browser")
     return "failed"
 
 

@@ -1,6 +1,6 @@
 {
   "keywords": ["administrative assistant", "receptionist", "office coordinator", "customer service representative"],
-  "wanted_titles": ["administrative assistant", "receptionist", "office coordinator", "customer service representative", "administrative", "office", "customer service"],
+  "wanted_titles": ["administrative assistant", "receptionist", "office coordinator", "customer service representative", "administrative", "customer service", "office assistant", "office clerk", "office administrator", "office specialist", "office associate", "office support", "office services", "office secretary", "office aide", "office generalist", "office professional", "front office", "office admin"],
   "title_exclude_words": ["senior", "manager", "sales"],
   "linkedin": {"enabled": true, "searches": [{"location": "Phoenix, Arizona, United States", "distance": 20}]},
   "skills": ["phones", "scheduling", "microsoft office", "data entry", "front desk"],

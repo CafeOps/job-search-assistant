@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
+from build_resume import clean  # noqa: E402
 
 BULLET_MARK = re.compile(r"^\s*([-*•▪●]|\d+[.)])\s+")
 HEADING_MD = re.compile(r"^\s*#{1,6}\s+")
@@ -65,9 +66,9 @@ def read_lines(path):
         if HEADING_MD.match(text):
             out.append(("heading", HEADING_MD.sub("", text)))
         elif BULLET_MARK.match(text):
-            out.append(("bullet", BULLET_MARK.sub("", text)))
+            out.append(("bullet", clean(BULLET_MARK.sub("", text))))         # as it is printed: without the ** around bold words
         else:
-            out.append(("text", text))
+            out.append(("text", clean(text)))
     return out
 
 

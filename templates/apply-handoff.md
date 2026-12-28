@@ -3,6 +3,7 @@
 Authorization (also in <data>/AUTHORIZATIONS.md): <Name> asked on <date> ("<their words>"). Covers THIS ONE
 application only.
 - Prepare: yes / no
+- Fill in the form: yes / no
 - Submit: yes / no (this file is NOT permission to submit)
 - The user always sees the summary of the filled-in form, and says go, before the submit
 - Approved resume file: <exact path>
@@ -37,7 +38,10 @@ Delete rows autofill invents.
 -
 
 ## Screening answers
-- Work authorization / sponsorship:
+- Allowed to work there now:
+- Needs sponsorship (no / now / later):
+- Contact the present employer:
+- References: (only people who have agreed to be named)
 - How did you hear:
 - Salary (currency and period): expected ____, range ____ to ____, minimum ____
 - Hybrid / travel / overtime:

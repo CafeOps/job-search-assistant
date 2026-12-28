@@ -10,7 +10,7 @@ job, 6 for any other. Older and short unrelated jobs: mark duties and the disput
 |---|---|---|---|---|---|---|---|
 
 ## Overall
-- [ ] No unexplained month in the spine (PROFILE.md)
+- [ ] Every month in the spine has a true entry (PROFILE.md)
 - [ ] Education and certifications match a document or the issuer's site
 - [ ] Every tool planned for the resume is in SKILLS.md with level and years
 - [ ] VOICE.md has three samples and a confirmed banned list

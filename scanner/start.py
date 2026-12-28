@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -36,17 +37,28 @@ from engine.scan import Scan  # noqa: E402
 from engine.settings import AGENCIES, Settings, load_config, shown, with_short_forms, words  # noqa: E402
 from engine.sources import BOARDS, SourceError  # noqa: E402
 from engine.store import Busy, Store, load, write_json, write_text  # noqa: E402
-from linkedin_jobs import LinkedIn, PoliteClient, job_link, job_number  # noqa: E402
-from rate_jobs import LocalModel, NoAnswer  # noqa: E402
+from linkedin_jobs import LinkedIn, PoliteClient, full_place, job_link, job_number  # noqa: E402
+from rate_jobs import LocalModel, NoAnswer, on_this_computer  # noqa: E402
 
 CURRENCY = {"united states": "USD", "canada": "CAD", "united kingdom": "GBP", "australia": "AUD", "new zealand": "NZD", "singapore": "SGD",
             "switzerland": "CHF", "india": "INR", "japan": "JPY", "south korea": "KRW", "sweden": "SEK", "norway": "NOK", "denmark": "DKK", "poland": "PLN",
             "czech republic": "CZK", "hungary": "HUF", "romania": "RON", "south africa": "ZAR", "united arab emirates": "AED", "saudi arabia": "SAR",
             "israel": "ILS", "turkey": "TRY", "brazil": "BRL", "mexico": "MXN", "philippines": "PHP", "malaysia": "MYR", "thailand": "THB",
             "hong kong": "HKD", "taiwan": "TWD", "kenya": "KES", "nigeria": "NGN", "pakistan": "PKR",
+            "iceland": "ISK", "liechtenstein": "CHF", "usa": "USD", "us": "USD", "uk": "GBP",
             **dict.fromkeys(("ireland", "germany", "france", "netherlands", "belgium", "austria", "spain", "italy", "portugal", "finland", "greece",
-                             "luxembourg", "croatia", "estonia", "latvia", "lithuania"), "EUR")}
+                             "luxembourg", "croatia", "estonia", "latvia", "lithuania", "bulgaria", "cyprus", "malta", "slovakia", "slovenia"), "EUR")}
 KNOWN_AMOUNTS = {"USD", "CAD", "GBP", "EUR", "AUD", "NZD", "CHF", "SGD"}      # there a number alone says whether it is an hour, a month or a year
+
+
+def money(country, typed=""):
+    """The money of the country, or else the three letters that were typed. "" when neither tells: never dollars by itself."""
+    known = countries_in(country)
+    code = CURRENCY.get(known.pop() if len(known) == 1 else country.strip().lower())
+    typed = str(typed or "").strip().upper()
+    return code or (typed if re.fullmatch("[A-Z]{3}", typed) and typed.lower() not in NOTHING else "")
+
+
 # name, question, help, may be left empty
 QUESTIONS = (
     ("titles", "Which jobs are you looking for?", "Put a comma between them, like: registered nurse, care assistant", False),
@@ -66,7 +78,13 @@ QUESTIONS = (
 USUAL = {"miles": "25", "remote": "no", "hours": "both", "temporary": "yes"}
 
 
-NOTHING = {"yes", "y", "yep", "yeah", "ok", "okay", "fine", "good", "sure", "correct", "enter", "that is fine", "that's fine", "looks good", "no", "none", "nope", "nothing", "n/a", "na", "any", "anything", "nobody", "not really", "no thanks", "not sure", "i don't know"}
+NOTHING = {"yes", "y", "yep", "yeah", "ok", "okay", "fine", "good", "sure", "correct", "enter", "that is fine", "that's fine", "looks good", "no", "none", "nope", "nothing", "n/a", "na", "any", "anything", "nobody", "not really", "no thanks", "not sure", "i don't know", "n", "skip", "pass"}
+SKIP = ("skip", "pass")
+KM = re.compile(r"\d\s*(?:km|kilom)", re.I)
+SHORT_COUNTRY = {"us": "United States", "usa": "United States", "uk": "United Kingdom", "gb": "United Kingdom", "ca": "Canada", "au": "Australia",
+                 "aus": "Australia", "ie": "Ireland", "nz": "New Zealand"}
+# "Acme, Inc." is one employer. On its own, "Inc." would stand for thousands.
+LEGAL_ONLY = re.compile(r"(?:inc|incorporated|l\.?l\.?c|llp|ltd|limited|plc|corp|co|pty(?: ltd)?|gmbh|ulc)\.?", re.I)
 # What people type about pay, and how often it is paid in a year.
 PAID = (("two weeks|2 weeks|bi-?weekly|fortnight", 26), (r"hour|\bhr|/\s*h\b|p/?h\b", 2080), (r"\bday|daily", 260), (r"week|\bwk|p/?w\b", 52),
         (r"month|pcm", 12), (r"year|\byr|annum|annual|p/?a\b", 1))
@@ -75,6 +93,16 @@ PAID = (("two weeks|2 weeks|bi-?weekly|fortnight", 26), (r"hour|\bhr|/\s*h\b|p/?
 def several(answer):
     """'registered nurse, care assistant' -> a list. A plain yes or no is no answer to these questions, and not a word to look for."""
     return [x.strip() for x in re.split(r"[,;\n]", answer or "") if x.strip() and x.strip(" .!").lower() not in NOTHING]
+
+
+def employer_names(answer):
+    return [x for x in several(answer) if not LEGAL_ONLY.fullmatch(x)]
+
+
+def country_name(typed):
+    """'UK', 'England', 'au' -> the name that the currency and the job banks go by."""
+    known = countries_in(typed)
+    return SHORT_COUNTRY.get(typed.lower().replace(".", "").strip()) or (known.pop().title() if len(known) == 1 else typed)
 
 
 def unwanted(answer):
@@ -89,7 +117,12 @@ ANY_AGENCY = re.compile(r"(?:no |any |all )?(?:(?:staffing|temp|temporary|recrui
 
 
 def yes(answer):
-    return bool(re.match(r"\s*(?:y|sure|ok|of course|please|only remote|remote|both|1$)", str(answer or ""), re.I))
+    return bool(re.match(r"\s*(?:y|ja\b|oui\b|s[i\u00ed]\b|sure|ok|of course|please|only remote|remote|both|1$)", str(answer or ""), re.I))
+
+
+def agreed(answer):
+    """A clear yes to a yes-or-no question. "Please don't" and "yesterday" are none."""
+    return bool(re.fullmatch(r"\W*(?:y|ja|oui|s[i\u00ed]|yes|yep|yeah|yup|ok|okay|sure|of course|that's right|correct)(?:,? (?:please|thanks|thank you|do|it is))?\W*", str(answer or ""), re.I))
 
 
 def in_miles(answer):
@@ -139,7 +172,7 @@ def pay_unclear(answer, country):
     """38000, 2600 and 21.50 speak for themselves. 480 could be a day or a week, and a number in yen could be anything."""
     n = number(answer)
     return bool(n and not any(re.search(rx, answer, re.I) for rx, _ in PAID)
-                and (100 <= n < 1000 and not re.search(r"\d\s*(?:k|thousand|grand)\b", answer, re.I) or CURRENCY.get(country.lower(), "USD") not in KNOWN_AMOUNTS))
+                and (100 <= n < 1000 and not re.search(r"\d\s*(?:k|thousand|grand)\b", answer, re.I) or money(country) not in KNOWN_AMOUNTS))
 
 
 def from_answers(a):
@@ -150,6 +183,9 @@ def from_answers(a):
         searches = [*([] if only_remote(a) else searches), {"location": country, "remote": True}]
     (pay_year, pay_hour), hours = least_pay(a.get("pay")), str(a.get("hours") or "").lower()
     full, part = "full" in hours and "part" not in hours, "part" in hours and "full" not in hours       # "full-time or part-time" is both
+    currency = money(a.get("country") or a["place"], a.get("money"))
+    if not currency:
+        pay_year = pay_hour = 0         # nobody knows which money that is, so pay hides no job
     types = [t for t in ("internship", "seasonal", "volunteer") if t[:6] not in a["titles"].lower()]
     types += ["part-time"] if full else ["full-time"] if part else []
     banks = {"canada": ["canada-job-bank"], "united kingdom": ["nhs-jobs"]}.get(country.lower(), [])
@@ -162,9 +198,9 @@ def from_answers(a):
         "keywords": search_words(titles), "wanted_titles": wanted, "title_exclude_words": [*unwanted(a.get("skip_titles")), *another_job(titles)],
         "linkedin": {"enabled": True, "searches": searches}, "job_banks": banks,
         "skills": several(a.get("skills")), "min_skills": 0, "min_skills_other_titles": 2, "watch_for": several(a.get("warn")), "exclude_types": types,
-        "allow_remote": len(searches) > 1 or bool(searches[0].get("remote")), "remote_country": country, "currency": CURRENCY.get(country.lower(), "USD"),
+        "allow_remote": len(searches) > 1 or bool(searches[0].get("remote")), "remote_country": country, "currency": currency or "XXX",
         "pay_floor": pay_year, "contracts": {"allowed": yes(a.get("temporary") or "yes"), "hourly_floor": pay_hour},
-        "exclude_companies": [w for x in several(a.get("skip_employers")) for w in (ALL_AGENCIES if ANY_AGENCY.fullmatch(x) else [x])]}
+        "exclude_companies": [w for x in employer_names(a.get("skip_employers")) for w in (ALL_AGENCIES if ANY_AGENCY.fullmatch(x) else [x])]}
 
 
 def make_settings(a, old=None):
@@ -231,10 +267,14 @@ class Talk:
     def __init__(self, store, client, ask=input, say=print, find_ai=LocalModel, open_page=None, copy=lambda text: False):
         self.store, self.client, self.ask, self.say, self.find_ai, self.open_page, self.copy = store, client, ask, say, find_ai, open_page, copy
 
-    def one(self, question, help_text="", usual="", empty_ok=True):
+    def one(self, question, help_text="", usual="", empty_ok=True, skip=None):
+        """"skip" and "pass" are the same as Enter, unless skip says what they stand for."""
         self.say(f"\n{question}" + (f"\n  {help_text}" if help_text else ""))
         while True:
-            answer = self.ask(f"  [{usual}] > " if usual else "  > ").strip() or usual
+            answer = self.ask(f"  [{usual}] > " if usual else "  > ").strip()
+            if answer.lower().strip(" .!") in SKIP:
+                answer = usual if skip is None else skip
+            answer = answer or usual
             if answer or empty_ok:
                 return "" if answer == "-" else answer
             self.say("  This one is needed.")
@@ -245,23 +285,31 @@ class Talk:
                  + (" Type - to empty an answer." if old else ""))
         a = {}
         for key, question, help_text, empty_ok in QUESTIONS:
-            a[key] = self.one(question, help_text, old.get(key) or USUAL.get(key, ""), empty_ok)
+            usual = "40 km" if key == "miles" and a["country"].lower() not in ("united states", "united kingdom") else USUAL.get(key, "")
+            a[key] = self.one(question, help_text, old.get(key) or usual, empty_ok)
             while key == "titles" and not several(a[key]):
                 a[key] = self.one("Name at least one job. You can add more later.", "Like: cashier, warehouse worker", empty_ok=False)
             if key == "titles":
                 usual = old.get("title_words") if a[key] == old.get(key) else ", ".join(title_words(several(a[key])))
                 typed = self.one(f"Job titles with one of these words will count: {usual}", "Enter if that is fine, or type your own list")
-                if typed.lower() in ("no", "nope"):
+                if typed.lower().strip(" .!") in ("n", "no", "nope"):
                     typed = self.one("Which words should count?", f"With commas, like: {usual}")
                 a["title_words"] = typed if several(typed) else usual
-            if key == "miles" and re.search(r"[a-z]", a[key], re.I):
+            if key == "miles" and re.search(r"[a-z]", a[key], re.I) and not KM.search(a[key]):
                 self.say(f"  That is about {in_miles(a[key])} miles.")
             if key == "place":
                 a[key] = self.place(a[key])
                 known = countries_in(a[key])        # LinkedIn also has areas: "New York City Metropolitan Area"
-                a["country"] = known.pop().title() if len(known) == 1 else self.one("Which country is that?", usual=a[key].split(",")[-1].strip())
-            if key == "pay" and pay_unclear(a[key], a["country"]):
-                a[key] += " a " + self.one("Is that an hour, a day, a week, a month or a year?", usual="week" if number(a[key]) < 1000 else "month")
+                a["country"] = known.pop().title() if len(known) == 1 else country_name(
+                    self.one("Which country is that?", usual=country_name(full_place(a[key]).split(",")[-1].strip())))
+            if key == "pay" and a[key] != old.get(key) and pay_unclear(a[key], a["country"]):       # a kept one is read already
+                known = money(a["country"])      # for other money there is no safe guess: a year taken as a month hides every job
+                usual = ("week" if number(a[key]) < 1000 else "month") if known else ""
+                a[key] += " a " + self.one("Is that an hour, a day, a week, a month or a year?", usual=usual, empty_ok=bool(known))
+            if key == "pay" and number(a[key]) and not money(a["country"]):
+                a["money"] = self.one("Which money is that? Its three letters, like: EUR or USD", "Without them, pay hides no job", old.get("money", ""))
+                while a["money"] and not money("", a["money"]):
+                    a["money"] = self.one("Three letters, like: EUR or USD. Or press Enter to leave pay out.")
         return a
 
     def place(self, typed):
@@ -270,7 +318,7 @@ class Talk:
             hit = LinkedIn(self.client).place(typed)
             if hit is False:                # it could not be asked right now
                 return typed
-            if hit and (hit["name"].lower() == typed.lower() or yes(self.one(f"Is this the place: {hit['name']}? (yes or no)", usual="yes"))):
+            if hit and (hit["name"].lower() == typed.lower() or agreed(self.one(f"Is this the place: {hit['name']}? (yes or no)", usual="yes"))):
                 return hit["name"]
             again = self.one("Which place then?" if hit else "LinkedIn doesn't know that place. Is there a bigger town near it?",
                              "Town, region, country" + ("" if hit else ". Enter keeps what you typed"), usual="" if hit else typed, empty_ok=False)
@@ -346,19 +394,38 @@ class Talk:
         answer = self.one(f"Which {name} is it?", "   ".join(f"{n} {x}" for n, x in enumerate(names, 1)) + "   (Enter for none of these)")
         return [e for e in found if answer.isdigit() and 0 < int(answer) <= len(names) and e["company"] == names[int(answer) - 1]]
 
-    def local_ai(self, a, cfg):
-        """When Ollama, LM Studio or the like runs on this computer, it can read each pick. What it knows about the user is in about.txt."""
-        if cfg.get("local_ai"):
+    def local_ai(self, a, cfg, changed=True):
+        """When Ollama, LM Studio or the like runs on this computer, it can read each pick. What it knows about the user is in about.txt.
+        A yes is for one model at one address, and any other one needs a new yes. After changed answers it is asked again, so it can be
+        switched on and off."""
+        old = cfg["local_ai"] if isinstance(cfg.get("local_ai"), dict) else {}
+        on = Settings(cfg).local_ai_on
+        if old and not on and not changed:
             return cfg
-        try:
-            name = self.find_ai().model
-        except NoAnswer:
+        url, name = str(old.get("url") or ""), str(old.get("model") or "")
+        if on and changed and url and name and not agreed(self.one(f"Your local AI ({name}) reads each job and says whether it fits you. Shall it go on? (yes or no)", usual="yes")):
+            cfg["local_ai"] = {**old, "enabled": False}
             return cfg
-        if yes(self.one(f"There is a local AI on this computer ({name}). Shall it read each job and say whether it fits you? (yes or no)", usual="yes")):
-            cfg["local_ai"] = {"enabled": True, "about": "about.txt"}
-            self.say(f"  It knows you from {self.about(a)}. Add a few lines about your experience there: the more it knows, the better it sorts.")
+        for want in dict.fromkeys(((url, name), ("", ""))):     # the one that is written down, or else any
+            try:
+                found = self.find_ai(*want, only=True)
+                break
+            except NoAnswer:
+                pass
         else:
-            cfg["local_ai"] = {"enabled": False}
+            return cfg
+        if on and url and name and want == (url, name):
+            return cfg
+        gone = f"Your local AI {name} is not answering. " if on and url and name else ""
+        there = "a local AI on this computer" if on_this_computer(found.url) else f"an AI at {found.url}, not on this computer"
+        answer = self.one(f"{gone}There is {there} ({found.model}). Shall it read each job and say whether it fits you? (yes or no)", usual="" if on else "no")
+        if agreed(answer):
+            mine = old.get("about") or "about.txt"
+            cfg["local_ai"] = {**old, "enabled": True, "about": mine, "url": found.url, "model": found.model}
+            file = self.about(a) if mine == "about.txt" else self.store.folder.parent / mine
+            self.say(f"  It knows you from {file}. Add a few lines about your experience there: the more it knows, the better it sorts.")
+        elif not on or not gone and answer.lower().startswith("n"):       # an earlier yes stays until a no is typed
+            cfg["local_ai"] = {**old, "enabled": False}
         return cfg
 
     def about(self, a):
@@ -387,8 +454,13 @@ class Talk:
         for step, jobs in steps:
             words_ = " and ".join(STEPS[key].format(value) for key, value in step.items())
             some = "; ".join(f"{p['title']} - {p['company']}" for p in jobs[:3])
-            if yes(self.one(f"What if you {words_}? Then {len(jobs)} more would have fitted: {some}. Shall I change it? (yes or no)", usual="no")):
+            if agreed(self.one(f"What if you {words_}? Then {len(jobs)} more would have fitted: {some}. Shall I change it? (yes or no)", usual="no")):
                 cfg = {shown(k): v for k, v in insights.change(cfg, [f"{key}={value}" for key, value in step.items()]).items()}
+                year, hour = step.get("pay_floor"), step.get("contracts.hourly_floor")
+                if (year or hour) and cfg.get("_answers"):      # the question about pay then shows the new figure, and the old one can be typed again
+                    before = dict(cfg["_answers"])
+                    cfg["_answers"]["pay"] = f"{year} a year" if year else f"{hour} an hour"
+                    self.keep_about_true(before, cfg["_answers"])
                 write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
                 self.say("\n".join(["  Changed, from the next search on. These are the ones it kept out:",
                                     *(f"  - {p['title']} - {p['company']} ({p['location']}): {p['link']}" for p in jobs[:15])]))
@@ -426,7 +498,8 @@ class Talk:
     # ---------- the menu ----------
 
     def setup(self, file, old=None):
-        before = (old or {}).get("_answers") or (answers_from(old) if old else {})
+        # The money that the file counts in now is the usual answer. A file without one counts in dollars.
+        before = {**(old.get("_answers") or answers_from(old)), "money": str(old.get("currency") or "USD").replace("XXX", "")} if old else {}
         a = self.answers(before)
         cfg = make_settings(a, {**old, "_answers": before} if old else None)
         self.say("")
@@ -438,14 +511,33 @@ class Talk:
         write_text(file, json.dumps({**cfg, "_unfinished": True}, indent=1, ensure_ascii=False))
         self.keep_about_true(before, a)
         if look_up:
-            cfg = self.employers(several(a["employers"]), cfg)
+            cfg = self.employers(employer_names(a["employers"]), cfg)
             a["employers"] = ", ".join(self.named)       # not the town that was typed, but the employers that were picked from it
         cfg = {k: v for k, v in self.local_ai(a, cfg).items() if k != "_unfinished"}
         write_text(file, json.dumps(cfg, indent=1, ensure_ascii=False))
-        self.say(f"\nSaved in {file}\nIt looks for titles with: {', '.join(cfg['wanted_titles'])}")
+        self.say(f"\nSaved in {file}\n\n" + self.what_it_looks_for(cfg))
         return cfg
 
+    @staticmethod
+    def what_it_looks_for(cfg):
+        """The settings in plain words, so that a slip is seen before the search and not after it."""
+        a, s = cfg["_answers"], Settings(cfg)
+        where = ["remote jobs in " + x["location"] if x.get("remote") else x["location"] + (f", up to {a['miles'] if KM.search(str(a.get('miles'))) else str(x['distance']) + ' miles'}" if x.get("distance") else "") for x in s.searches() if x.get("location")]
+        coin, year, hour = cfg.get("currency"), s.pay_floor, s.hourly_floor
+        pay = [f"{year:,.0f} {coin} a year"] * bool(year) + [f"{hour:,.2f} {coin} an hour"] * bool(hour)
+        out = [*several(a.get("skip_employers")), *([f"titles with {' or '.join(unwanted(a.get('skip_titles')))}"] if unwanted(a.get("skip_titles")) else []), *(f"{t} jobs" for t in s._list("exclude_types")),
+               *([] if s.contracts_allowed else ["temporary jobs"])]
+        return "\n".join([f"It looks for titles with: {', '.join(cfg['wanted_titles'])}", f"Where: {', and '.join(where)}",
+                          "Pay: " + (f"at least {' or '.join(pay)}. Jobs that don't say their pay are shown too" if pay else "any"), *([f"Left out: {', '.join(out)}"] if out else [])])
+
+    def fresh_start(self):
+        """A new thing that the user asks for: a site that turned us away a while ago is asked again."""
+        for memory in (self.client.given_up, self.client.rested, self.client.in_a_row):
+            memory.clear()
+        self.client.requests = self.client.refusals = 0
+
     def search(self, cfg, first=False):
+        self.fresh_start()
         s = Settings({**cfg, "max_detail_fetches": 24} if first else cfg)
         self.say(f"\nLooking. This takes {'3 to 8' if first else '3 to 12'} minutes, because LinkedIn turns fast readers away.\n")
         connections = network.find_file(s, self.store.folder.parent)
@@ -477,7 +569,7 @@ class Talk:
         picks = insights.numbered_picks(log.lines(60))
         while picks and "Link: " in body:
             text = self.one("What do you think? It makes the next lists better.", "Like: 1 yes, 2 no too far, 3 applied. Enter to skip")
-            if not text:
+            if not text or text.lower().strip(" .!") in ("n", "no", "none", "nope"):
                 break
             try:
                 lines, said = insights.answer_lines(insights.parse_answers([text]), picks)
@@ -494,7 +586,11 @@ class Talk:
             break
         shown_batch = re.search(r"^Batch: (\S+)", body, re.M)
         if shown_batch:                 # exactly the list on the screen: a scheduled scan may have made a newer one meanwhile
-            self.store.mark_sent(shown_batch.group(1))
+            try:
+                with self.store.lock():
+                    self.store.mark_sent(shown_batch.group(1))
+            except Busy:
+                self.say("  Another search is running, or a program holds its files, so this list is not ticked off. Its jobs come once more.")
 
     def applications(self, applied=()):
         """PIPELINE.md, the same list that an AI assistant keeps. -> what is due and how it goes, as text."""
@@ -526,7 +622,7 @@ class Talk:
             return
         if there and newer.is_newer(job["folder"].parent):
             return self.say(f"This is an older copy of the kit. Your daily search starts the newer one in {job['folder'].parent}.")
-        if yes(self.one(f"Your daily search: {what}. Shall it start this one? (yes or no)", usual="yes")):
+        if agreed(self.one(f"Your daily search: {what}. Shall it start this one? (yes or no)", usual="yes", skip="no")):
             self.say("  Done." if self.switch_on(cfg, job["at"], job["mail"], job["data"]) else "  That did not work. The lines above say why.")
         elif there:
             self.store.update_status(keep_copy=both)                       # asked once is enough
@@ -536,11 +632,15 @@ class Talk:
         """Every day by itself. Without email the list opens on the screen, and only when there is something new."""
         at = ""
         while not at:
-            answer = self.one("At what time every day?", "Like 07:00 or 7:30 pm. Type stop to switch it off", "07:00")
-            if answer.lower() in ("stop", "off", "no", "never"):
+            answer = self.one("At what time every day?", "Like 07:00 or 7:30 pm. Type stop to switch it off", "07:00", skip="skip").lower().strip(" .!")
+            if answer == "skip":
+                return self.say("  Nothing changed.")
+            if answer in ("stop", "off", "no", "n", "never"):
                 return self.no_daily()
-            m = re.fullmatch(r"\s*(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm)?\s*", answer, re.I)
-            hour = int(m.group(1)) % 12 + 12 * (m.group(3).lower() == "pm") if m and m.group(3) else int(m.group(1)) if m else 99
+            m = re.fullmatch(r"(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm)?", re.sub(r"([ap])\.\s?m\b", r"\1m", answer))
+            hour = int(m.group(1)) if m else 99
+            if m and m.group(3):
+                hour = hour % 12 + 12 * (m.group(3) == "pm") if 1 <= hour <= 12 else 99
             if hour < 24 and int(m.group(2) or 0) < 60:
                 at = f"{hour:02d}:{m.group(2) or '00'}"
             else:
@@ -551,9 +651,12 @@ class Talk:
             mail.update(mode="none", open_list=True, skip_empty=True)
             write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
         if sys.platform not in ("win32", "darwin"):
-            self.say(f"  Type crontab -e and add this line:\n  {int(at[3:])} {int(at[:2])} * * * bash '{HERE / 'run.sh'}'")
+            run = shlex.quote(str(HERE / "run.sh")).replace("%", "\\%")       # to cron a bare % is the end of the command
+            self.say(f"  Type crontab -e and add this line:\n  {int(at[3:])} {int(at[:2])} * * * bash {run}")
             return
         what = "come by email" if by_mail else "open on your screen. To get them by email: docs/09-tool-setup.md"
+        if mail.get("mode") == "codex":
+            what = "do not come by email: codex no longer sends it. Set up the app password: tools/email_setup.py"
         self.say(f"  Done. Every day at {at}, while this computer is on, new jobs {what}" if self.switch_on(cfg, at) else "  That did not work. The lines above say why.")
 
     def switch_on(self, cfg, at, mail="", data=""):
@@ -563,10 +666,24 @@ class Talk:
             command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "install-task.ps1"), "-Time", at, *(["-Mail", mail] if mail else []), *(["-DataDir", data] if data else [])]
         else:
             email = cfg.get("email") or {}
-            by_smtp = (mail or email.get("mode") or "smtp") == "smtp"
+            by_smtp = (mail or email.get("mode") or "smtp") == "smtp" or bool(email.get("smtp_host"))        # its --turn-on may still come
             python = [] if by_smtp and not importlib.util.find_spec("keyring") else [f"PYTHON={sys.executable}"]       # emails need the Python that has the password package
             command = ["/usr/bin/env", *python, f"DATA_DIR={data or self.store.folder.parent}", "/bin/bash", str(HERE / "install-launchagent.sh"), at, *([mail] if mail else [])]
         return subprocess.run(command, check=False).returncode == 0
+
+    def is_right(self):
+        return agreed(self.one("Is that right? (yes or no)", "Enter to start looking. After no, you go through your answers again", "yes"))
+
+    def what_it_keeps(self, cfg):
+        """Where everything is, what is switched on, and how to get rid of it."""
+        s, job, data, mail = Settings(cfg), jobscan.daily_job(), self.store.folder.parent, cfg.get("email") or {}
+        daily = f"every day at {job['at']}" if job else "off" if sys.platform in ("win32", "darwin") else "off, unless you added the line to your crontab"
+        steps = ["Choose 5 here and type stop."] * bool(job or daily != "off") + [f"Take the email password out: {sys.executable} {paths.kit_root() / 'tools' / 'email_setup.py'} --remove"] * bool(mail.get("smtp_host"))
+        steps += [f"Delete this program: {paths.kit_root()}", f"Look through {data}, move out what you want to keep, and delete the rest.", f"Delete this small file, which only knows that folder: {paths.config_path()}"]
+        self.say("\n".join(["", f"Your answers and lists: {data}", "  They stay on this computer. There is no account, and nobody else gets them.", f"Daily search: {daily}",
+                            "Daily email: " + (f"to {mail.get('to')}" if mail.get("mode", "none") != "none" else "off"), "Your mailbox: " + ("only LinkedIn's alert emails are read" if s.alerts_on else "not read"),
+                            "Local AI: " + ("on, on this computer" if s.local_ai_on else "off"), "LinkedIn: gets your search words and the place, like from any visitor. It never uses your account",
+                            "", "To remove everything:", *(f"  {n}. {step}" for n, step in enumerate(steps, 1))]))
 
     def menu(self, file):
         self.file = file
@@ -574,13 +691,23 @@ class Talk:
         if cfg is None or cfg.get("_unfinished"):
             self.say("Your answers are still here. The last step was not finished, so that comes first." if cfg else "Hello! Let's find you some jobs.")
             cfg = self.finish(file, cfg, cfg["_answers"]) if cfg else self.setup(file)
+            while not self.is_right():
+                cfg = self.setup(file, cfg)
             self.search(cfg, first=True)
             if self.widen(cfg):
                 self.search(cfg, first=True)
         self.other_copy(cfg)
+        ai = cfg.get("local_ai")
+        if isinstance(ai, dict) and ai.get("enabled"):      # it may be gone, or the yes may be from before its address was kept
+            self.say("\nLooking for your local AI...")         # on Windows this can take seconds
+            cfg = self.local_ai(cfg.get("_answers") or answers_from(cfg), cfg, changed=False)
+            if cfg["local_ai"] != ai:
+                write_text(file, json.dumps(cfg, indent=1, ensure_ascii=False))
         while True:
             choice = self.one("What now?", "1 look for new jobs   2 show the last list   3 change my answers   4 how is my search doing?   "
-                                           "5 look every day by itself   6 my applications   7 ask any AI about a job   8 stop", usual="8")
+                                           "5 look every day by itself   6 my applications   7 ask any AI about a job   8 stop   9 what it keeps, and how to remove it", usual="8")
+            choice = re.sub(r"^\W*(\d)\W*$", r"\1", choice).lower().rstrip(" .!")       # "1." and "(1)" too
+            self.fresh_start()
             if choice == "1":
                 self.search(cfg)
                 if self.widen(cfg):
@@ -599,8 +726,12 @@ class Talk:
                 self.say("\n" + self.applications() + f"\n\nChange them here when you hear back: {self.store.folder.parent / 'PIPELINE.md'}")
             elif choice == "7":
                 self.ask_an_ai(cfg)
-            else:
+            elif choice == "9":
+                self.what_it_keeps(cfg)
+            elif choice in ("8", "", "stop", "quit", "q", "exit", "bye", "n", "no"):
                 return 0
+            else:
+                self.say("  Type a number from 1 to 9.")
 
 
 def data_folder(talk_once=input, say=print):
@@ -610,8 +741,15 @@ def data_folder(talk_once=input, say=print):
     usual = Path.home() / "Job Hunt"
     say(f"Your answers and lists get their own folder. Press Enter for {usual}, or type another one.")
     while True:
-        folder = Path(talk_once("  > ").strip().strip('"') or usual).expanduser().resolve()
+        typed = talk_once("  > ").strip().strip('"')
+        named = Path(usual if typed.lower().strip(" .!") in NOTHING else typed or usual).expanduser().resolve()
+        folder = paths.own_folder(named)
+        if folder.is_file():
+            say(f"  {folder} is a file, not a folder. Another folder?")
+            continue
         if not paths.inside(folder, paths.kit_root()):
+            if folder != named:
+                say(f"  {named} holds other things, so your files get their own folder: {folder}")
             if paths.in_cloud_sync(folder):
                 say("  That folder syncs to a cloud service like OneDrive. It works, and your job files go there too.")
             return paths.set_data_dir(folder)

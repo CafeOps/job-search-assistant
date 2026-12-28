@@ -1,5 +1,6 @@
 """Everything the scan remembers between runs, in <data folder>/scan/. Every write goes to a temporary file first,
 so a crash never leaves half a file.
+A broken file is set aside as <name>.broken-<time>, and starts empty.
 
   out/YYYY-MM-DD.txt     the digest that gets emailed (contains "Batch: <id>"). After a second scan that day the first one is in
                          out/YYYY-MM-DD-HHMMSS.txt
@@ -26,6 +27,7 @@ import gzip
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -39,22 +41,51 @@ READ_DAYS = 30
 
 
 class Busy(Exception):
-    """Another scan is running."""
+    """Another scan is running, or another program holds one of its files."""
+
+
+def patiently(action):
+    """Try again: on Windows, OneDrive and virus scanners hold a file for a moment."""
+    for wait in (0.1, 0.3, 0.6, 1.0):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(wait)
+    return action()
 
 
 def load(path, default):
+    """-> the file's content, or default when there is no file. One that can't be read is never taken for an empty one:
+    the next write would wipe what it remembers."""
+    path = Path(path)
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8")) if Path(path).exists() else default
-    except (ValueError, OSError):
+        value = json.loads(patiently(lambda: path.read_text(encoding="utf-8-sig")))
+        if isinstance(value, type(default)):
+            return value
+    except FileNotFoundError:
         return default
+    except OSError as e:
+        raise Busy(f"{path} can't be read ({e.strerror}). Try again in a minute.") from None
+    except ValueError:
+        pass
+    kept = path.with_name(f"{path.name}.broken-{dt.datetime.now():%Y%m%d-%H%M%S}")
+    try:
+        patiently(lambda: os.replace(path, kept))
+    except OSError as e:
+        raise Busy(f"{path} is broken and can't be set aside ({e.strerror}). Try again in a minute.") from None
+    print(f"{path.name} is broken, so it starts empty. The broken one is kept as {kept}", file=sys.stderr)
+    return default
 
 
 def write_text(path, body):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(body, encoding="utf-8")
-    os.replace(tmp, path)
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(body)
+        f.flush()
+        os.fsync(f.fileno())        # or a power cut can leave the new file empty
+    patiently(lambda: os.replace(tmp, path))
 
 
 def write_json(path, obj):
@@ -152,6 +183,7 @@ class Store:
             seen["keys"][job_key(j)] = sent_note(j, today)
         cutoff = (today - dt.timedelta(days=KEY_DAYS)).isoformat()
         seen["keys"] = {k: v for k, v in seen["keys"].items() if v >= cutoff}
+        self.status()       # a held status.json has to stop it before anything is written
         write_json(self.seen_file, seen)        # seen first: a crash here only leaves a harmless copy in the outbox
         left = [j for j in ob["jobs"] if j["id"] not in ids]
         waiting = {j["id"] for j in left}

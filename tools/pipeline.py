@@ -5,7 +5,8 @@
   <python> tools/pipeline.py --file other.md
 
 It follows the rules in docs/08-outreach.md: a date in "Next step" is the day to act, an application without one is
-looked at after 10 working days, and 15 applications with fewer than 2 calls means stop and look first."""
+looked at after 10 working days, and 15 applications with fewer than 2 calls means stop and look first.
+A day with two readings, or a deadline without a date such as "by Friday", is asked about and never guessed."""
 import argparse
 import datetime as dt
 import re
@@ -16,21 +17,69 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 
-DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+MONTH = r"(?P<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?"
+NTH = r"(?P<d>\d\d?)(?:st|nd|rd|th)?(?![\d:])"
+YEAR = r"[ ,-]{1,2}(?P<y>20\d\d)(?!\d)"
+FORMS = [re.compile(x, re.I) for x in (         # in this order: what one of them has read is gone for the next
+    r"(?<!\d)(?P<y>20\d\d)([-/.])(?P<m>\d\d?)\2(?P<d>\d\d?)(?!\d)",                                     # 2027-01-08, also with a time after it
+    r"(?<![\d/.-])(?P<a>\d\d?)([/.-])(?P<b>\d\d?)\2(?P<y>(?:20)?\d\d)(?![/.-]?\d)",                     # 27/12/2026 or 12/27/2026
+    rf"\b{MONTH}[ -]?{NTH}{YEAR}",                                                                      # Dec 27, 2026
+    rf"(?<![\d:.]){NTH}(?:\.| of)?[ -]?{MONTH}(?:{YEAR})?",                                             # 27 Dec 2026, or without the year
+    rf"\b{MONTH}[ -]?{NTH}",                                                                            # Dec 27
+    r"\b\d\d?(?:\.|er)? (?:de )?[^\W\d_]{3,}\.? (?:de )?20\d\d(?![-\w])")]                                 # a month in another language
+BY = (r"\b(?:by|before|until|within|due|deadline(?: is)?|expires|closes):? "
+      r"(?:(?:next|this|on|at|noon|midnight|cob|eod|end of day|close of business|\d\d?(?::\d\d)? ?(?:[ap]m)?),? ){0,3}?")
+WEEKDAY = r"(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b"
+GAP = (r"(?:[-:,( ]|the |at |on |noon|midnight|cob|eod|end of day|close of business|['\u2019]s \w+|[ECMP][SD]?T|GMT|BST|CES?T|UTC"
+       r"|\d\d?(?::\d\d)?(?!\d)(?: ?[ap]\.?m\.?)?)")           # what may stand between a deadline word and its date
+SOON = re.compile(      # "by Friday", "due 5/6": a deadline with no date right after it (\0 is a date already read)
+    BY + rf"({WEEKDAY}|today\b|tomorrow\b|tonight\b|(?:next |this )?(?:week|month)\b|(?:the )?end of (?:the |next |this )?(?:week|month)\b"
+    r"|the \d\d?(?:st|nd|rd|th)(?=[.,;)]| at\b|$)|\d+ (?:working |business )?(?:days?|weeks?)\b|\d\d?/\d\d?(?![/\d]))"
+    rf"(?!{GAP}*\0)", re.I)
+DEADLINE = re.compile(BY + rf"(?:{WEEKDAY}|{GAP})*$", re.I)
+PRESSING = re.compile(r"\b(?:assessment|deadline|(?:expires in|within) \d+ (?:hours?|days?)"
+                      r"|(?:interview|phone screen|call)\b(?:\.m\.|[^.;!?])*\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri)day)"
+                      r"|(?:reply|respond|answer|accept|apply|submit|finish|complete|due) (?:by|before))\b", re.I)
+PARTS = re.compile(rf"[.;!?](?=\s|$)|,(?!{GAP}*\0)|\b(?:and|then)\b", re.I)            # \0 is a date already read
 SENT = ("APPLIED", "INTERVIEW", "OFFER", "REJECTED", "NO REPLY", "CALL")
 ANSWERED = ("INTERVIEW", "OFFER", "CALL")
 CLOSED = ("REJECTED", "NO REPLY", "WITHDRAWN", "CLOSED", "DECLINED", "SKIP")
 WAIT_DAYS, CHECK_AT, CALLS_WANTED = 10, 15, 2
 
 
+def a_day(year, month, day):
+    try:
+        return dt.date(int(year), int(month), int(day))
+    except ValueError:
+        return None
+
+
 def dates_in(text):
-    out = []
-    for y, m, d in DATE.findall(text or ""):
-        try:
-            out.append(dt.date(int(y), int(m), int(d)))
-        except ValueError:
-            continue
-    return out
+    """-> (the days with one reading, what to ask about, the days that are a deadline, the text with each day cut out as \\0)."""
+    text = re.sub(r"https?://\S+", " ", text or "")
+    found, ask, firm = [], [], set()
+
+    def take(m):
+        g = m.groupdict()
+        month, year = g.get("m") or "", g.get("y") or ""
+        if month == "may" and not year:         # "round 2 may follow"
+            return m[0]
+        if month.isalpha():
+            month = MONTHS.index(month[:3].lower()) + 1
+        pairs = [(g["b"], g["a"]), (g["a"], g["b"])] if g.get("a") else [(month, g.get("d"))]
+        days = {a_day(year, mm, dd) for mm, dd in pairs} - {None} if len(year) == 4 else set()
+        if len(days) == 1:
+            found.append(days.pop())
+            if DEADLINE.search(m.string[:m.start()]):
+                firm.add(found[-1])
+        else:
+            ask.append(m[0])
+        return " \0 "
+
+    for form in FORMS:
+        text = form.sub(take, text)
+    return found, ask + [m[1] for m in SOON.finditer(text)], firm, text
 
 
 def working_days(start, end):
@@ -65,6 +114,13 @@ def answered(row):
                                            and not re.search(r"\b(?:no|without|before(?: the| an| a)?) (?:interview|call|phone|offer)", row.get("status", ""), re.I))
 
 
+def pressing(row):
+    """An offer, a test or an interview that still waits for something."""
+    if re.search(r"^(?:offer|interview|call|assessment|test)?\W*(?:(?:verbally|formally) )?(?:accepted|declined)\b", row.get("status", ""), re.I):
+        return False
+    return status(row).startswith(("OFFER", "INTERVIEW", "CALL", "ASSESSMENT", "TEST")) or bool(PRESSING.search(row.get("next step", "")))
+
+
 def source(row):
     m = re.search(r"source:\s*([^.|;]+)", row.get("sent", ""), re.I)
     return m.group(1).strip().lower() if m else "not recorded"
@@ -77,23 +133,37 @@ def look(rows, today):
         if status(r) in CLOSED:
             continue
         name = f"{r.get('company', '?')}, {r.get('role / req', '?')} ({status(r).lower()})"
-        step, when = r.get("next step", ""), dates_in(r.get("next step", ""))
-        began = (dates_in(r.get("date", "")) or [None])[0]
-        if when:
-            day = min((d for d in when if d >= today), default=max(when))
-            if day < today:
-                due.append((day, f"{name}: was due {day}. {step}"))
-            elif day == today:
-                due.append((day, f"{name}: today. {step}"))
-            elif (day - today).days <= 7:
-                coming.append((day, f"{day} {name}: {step}"))
+        step = r.get("next step", "")
+        when, ask, firm, rest = dates_in(step)
+        began = (dates_in(r.get("date", ""))[0] or [None])[0]
+        if ask:
+            asked = '" and "'.join(ask)
+            due.append((dt.date.min, f'{name}: which day is "{asked}"? Write it as YYYY-MM-DD in "Next step". {step}'))
+        past, later = [d for d in when if d <= today], [d for d in when if d > today]
+        if later:       # an older day is then only a note ("applied 2027-01-04"), unless it was a deadline
+            past = [d for d in past if d == today or d in firm]
+        if past:
+            day = max(past)
+            due.append((day, f"{name}: {'today' if day == today else f'was due {day}'}. {step}"))
+        if later and (min(later) - today).days <= 7:
+            coming.append((min(later), f"{min(later)} {name}: {step}"))
+        if when:        # a day for something else doesn't cover an urgent part that has none
+            parts = PARTS.split(re.sub(r"\.m\.(?=\s*(?:on\s+)?\0)", "m", rest))      # "10 a.m. on <day>" is one part
+            bare = next((x.strip() for x in parts if "\0" not in x and PRESSING.search(x)), None)
+            if bare and pressing(r) and not ask:
+                due.append((dt.date.min, f'{name}: no day to act for "{bare}". Put one in "Next step" as YYYY-MM-DD. {step}'))
+            continue
+        if status(r).startswith("SUBMITTED"):
+            due.append((began or today, f"{name}: find out whether it really went out (docs/07). {step}".strip()))
+        elif ask and status(r) != "APPLIED":
+            continue
+        elif status(r) in ("READY", "PAY CHECK", "RATE-FIRST", "OUTREACH"):
+            due.append((began or today, f"{name}: {step or 'decide the next step'}"))
+        elif pressing(r) and not ask:
+            due.append((dt.date.min, f'{name}: no day to act. Put one in "Next step" as YYYY-MM-DD. {step}'.strip()))
         elif status(r) == "APPLIED" and began and working_days(began, today) >= WAIT_DAYS:
             quiet.append((began, f"{name}: {working_days(began, today)} working days without news. Follow up once if there is a named "
                                  "contact, else mark it NO REPLY."))
-        elif status(r).startswith("SUBMITTED"):
-            due.append((began or today, f"{name}: find out whether it really went out (docs/07). {step}".strip()))
-        elif status(r) in ("READY", "PAY CHECK", "RATE-FIRST", "OUTREACH"):
-            due.append((began or today, f"{name}: {step or 'decide the next step'}"))
     return tuple([line for _, line in sorted(x)] for x in (due, coming, quiet))
 
 

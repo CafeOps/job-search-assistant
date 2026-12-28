@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import os
 import plistlib
@@ -181,7 +182,7 @@ class ReadyMade(unittest.TestCase):
 
 class Conversation(Case):
     @staticmethod
-    def ai():
+    def ai(*args, **kwargs):
         raise start.NoAnswer("none here")
 
     def setUp(self):
@@ -202,11 +203,12 @@ class Conversation(Case):
         self.store.update_status(near_titles=[])
         self.assertFalse(start.Talk(self.store, client(), ask=lambda prompt: self.fail("nothing to ask")).widen({"wanted_titles": ["nurse"]}))
 
-    def talk(self, web, *typed):
+    def talk(self, web, *typed, right=lambda talk: True):
         typed, said = list(typed), []
         store_folder = self.folder / "scan"
         t = start.Talk(start.Store(store_folder), client(web), ask=lambda prompt: typed.pop(0), say=lambda line="": said.append(str(line)), find_ai=self.ai)
-        t.menu(self.folder / "scanner-config.json")
+        with mock.patch.object(start.Talk, "is_right", right):              # one test asks it for real
+            t.menu(self.folder / "scanner-config.json")
         self.assertEqual(typed, [])
         return "\n".join(said), t.store
 
@@ -229,7 +231,10 @@ class Conversation(Case):
 
     def test_a_local_ai_is_found_and_told_who_the_user_is(self):
         class Model:
-            model = "qwen"
+            url, model = "http://localhost:11434", "qwen"
+
+            def __init__(self, *args, **kwargs):
+                pass
 
             def answer(self, question):
                 return "FIT: yes\nWHY: It is ward work.\nQUOTE: We care for patients"
@@ -283,6 +288,49 @@ class Conversation(Case):
         report = said[said.index("HOW YOUR JOB SEARCH"):said.index("What if you")]
         for name in ("min_skills", "jobscan.py", "exclude_types", "hourly_floor", "linkedin.pages"):
             self.assertNotIn(name, report)
+
+    def test_a_slip_is_seen_before_the_search(self):
+        first = ("registered nurse", "", "Leeds", "yes", "", "", "", "", "240", "a day", "", "Acme Agency", "manager", "", "")
+        again = ("", "", "", "", "", "", "", "24000", "", "", "", "", "")
+        said, _ = self.talk(self.web(), *first, "no", *again, "yes", "", "8", right=start.Talk.is_right)
+        before, after = said[:said.index("Looking. This takes")].split("Is that right?")[:2]
+        self.assertIn("Pay: at least 62,400 GBP a year or 30.00 GBP an hour. Jobs that don't say their pay are shown too", before)
+        for line in ("Where: Leeds, England, United Kingdom, up to 25 miles", "Pay: at least 24,000 GBP a year or 11.54 GBP an hour", "Left out: Acme Agency, titles with manager, internship jobs"):
+            self.assertIn(line, after)
+
+    def test_only_a_clear_yes_is_a_yes(self):
+        for typed in ("yes", "Y", "yes please", "ok", "Sure!", "of course", "ja", "Oui", "s\u00ed"):
+            self.assertTrue(start.agreed(typed), typed)
+        for typed in ("please don't", "yesterday", "remote only", "both", "1", "", "no", "not sure", "yes but not that one"):
+            self.assertFalse(start.agreed(typed), typed)
+
+    def test_kilometres_stay_kilometres(self):
+        cfg = start.make_settings({**NURSE, "place": "Munich, Germany", "country": "Germany", "miles": "40 km", "remote": "ja"})
+        self.assertEqual((cfg["linkedin"]["searches"][0]["distance"], cfg["allow_remote"]), (25, True))
+        self.assertIn("Munich, Germany, up to 40 km, and remote jobs in Germany", start.Talk.what_it_looks_for(cfg))
+        web = self.web().add("typeaheadType=GEO", [{"id": "1", "displayName": "Munich, Bavaria, Germany"}])
+        self.talk(web, "accountant", "", "Munich", "yes", "", "", "", "", "", "", "", "", "", "", "8")
+        self.assertEqual(json.loads((self.folder / "scanner-config.json").read_text(encoding="utf-8"))["_answers"]["miles"], "40 km")
+
+    def test_the_plain_words_can_read_older_settings(self):
+        cfg = {**start.make_settings(NURSE), "pay_floor": "40,000", "linkedin": {"searches": {"location": "Leeds", "distance": 5}}}
+        said = start.Talk.what_it_looks_for(cfg)
+        self.assertIn("Where: Leeds, up to 5 miles", said)
+        self.assertIn("at least 40,000 GBP a year", said)
+
+    def test_what_it_keeps_and_how_to_remove_it(self):
+        file = self.folder / "scanner-config.json"
+        file.write_text(json.dumps(start.make_settings(NURSE)), encoding="utf-8")
+        said, _ = self.talk(self.web(), "9", "8")
+        for part in (f"Your answers and lists: {self.folder}", "Daily search: off", "Daily email: off", "Your mailbox: not read", f"Delete this program: {start.paths.kit_root()}", str(start.paths.config_path())):
+            self.assertIn(part, said)
+        self.assertNotIn("--remove", said)
+        cfg = {**start.make_settings(NURSE), "email": {"mode": "smtp", "smtp_host": "smtp.example.com", "to": "sam@example.com", "from": "sam@example.com"}}
+        file.write_text(json.dumps(cfg), encoding="utf-8")
+        with mock.patch.object(start.jobscan, "daily_job", lambda: {"at": "07:00", "folder": start.HERE, "mail": "", "data": ""}):
+            said, _ = self.talk(self.web(), "9", "8")
+        for part in ("Daily search: every day at 07:00", "Daily email: to sam@example.com", "1. Choose 5 here and type stop.", "2. Take the email password out: "):
+            self.assertIn(part, said)
 
     def test_a_place_that_linkedin_does_not_know(self):
         web = self.web().add("typeaheadType=GEO", [])
@@ -383,6 +431,155 @@ class Conversation(Case):
         t = start.Talk(self.store, client(web), say=lambda line: None)
         self.assertEqual(t.employers(["Acme"], start.make_settings(NURSE))["watchlist"], [{"company": "Acme", "ats": "lever", "slug": "acme"}])
 
+    def answered(self, *typed, place=None):
+        """The questions alone, with the place taken as typed. -> the answers"""
+        typed = list(typed)
+        t = start.Talk(self.store, client(), ask=lambda prompt: typed.pop(0), say=lambda line="": None)
+        t.place = place or (lambda x: x)
+        a = t.answers()
+        self.assertEqual(typed, [])
+        return a
+
+    def test_skip_pass_and_n_are_no_answer(self):
+        a = self.answered("skip", "cook", "n", "pass", "Leeds, England", "skip", "n", "pass", "Skip.", "skip", "pass", "skip", "n", "pass", "skip")
+        cfg = start.make_settings(a)
+        self.assertEqual(a["country"], "United Kingdom")
+        self.assertEqual(cfg["keywords"], ["cook"])
+        self.assertEqual((cfg["contracts"]["allowed"], cfg["linkedin"]["searches"][0]["distance"], cfg["allow_remote"]), (True, 25, False))
+        self.assertEqual([cfg[k] for k in ("exclude_companies", "title_exclude_words", "skills", "watch_for")], [[], [], [], []])
+        self.assertEqual(start.several("n, skip, pass"), [])
+
+    def test_a_short_country_name(self):
+        for place, typed, country, currency in (("Sydney, AU", "", "Australia", "AUD"), ("Cork, IE", "", "Ireland", "EUR"), ("Smallville", "UK", "United Kingdom", "GBP"),
+                                                ("Smallville", "England", "United Kingdom", "GBP"), ("Smallville", "usa", "United States", "USD"),
+                                                ("Smallville", "CA", "Canada", "CAD"), ("Smallville", "France", "France", "EUR"),
+                                                ("san diego, ca", "", "United States", "USD"), ("toronto, on", "", "Canada", "CAD")):
+            a = self.answered("nurse", "", place, typed, *[""] * 10)
+            self.assertEqual((a["country"], start.make_settings(a)["currency"]), (country, currency), f"{place} {typed}")
+        old = start.make_settings({**NURSE, "place": "Leeds, UK", "country": "UK"})          # saved by the version before
+        self.assertEqual(start.make_settings({**NURSE, "place": "Leeds, UK", "country": "United Kingdom"}, old)["currency"], "GBP")
+
+    def test_a_name_of_signs_finds_no_employer(self):
+        rows = [{"ats": "lever", "name": name, "slug": "x", "url": "https://jobs.lever.co/x"} for name in ("???", "Acme")]
+        self.assertEqual(start.find_employer.by_name("&", rows), [])
+
+    def test_a_lone_inc_is_not_an_employer(self):
+        cfg = start.make_settings({**NURSE, "skip_employers": "Acme, Inc., Initech Pty Ltd, L.L.C."})
+        self.assertEqual(cfg["exclude_companies"], ["Acme", "Initech Pty Ltd"])
+        self.assertFalse(Settings(cfg).exclude_companies.search("Globex Inc."))
+        t = start.Talk(self.store, client(self.web()), ask=lambda prompt: self.fail("nothing to ask"), say=lambda line: None, find_ai=self.ai)
+        cfg = {**start.make_settings({**NURSE, "employers": "Leeds Trust, Inc."}), "_answers": {**NURSE, "employers": "Leeds Trust, Inc."}}
+        self.assertEqual(t.finish(self.folder / "c.json", cfg, {})["linkedin"]["employers"], ["Leeds Trust"])
+
+    def saved(self, **more):
+        (self.folder / "scanner-config.json").write_text(json.dumps({**start.make_settings({**NURSE, "hours": "both"}), **more}), encoding="utf-8")
+
+    def test_a_typo_in_the_menu_asks_again(self):
+        self.saved()
+        said, _ = self.talk(self.web(), "lok", "11", "1 yes", "6.", "(8)")
+        self.assertEqual(said.count("Type a number from 1 to 9."), 3)
+        self.assertIn("No applications yet", said)
+        for stop in ("", "q", "Stop", "exit", "no"):
+            self.talk(self.web(), stop)
+
+    def test_a_refusal_does_not_last_until_the_window_is_closed(self):
+        self.saved()
+        web = self.web().add("jobPosting/", "", 429)        # LinkedIn gives up on us while the postings are read
+        typed, asked = ["1", "1", "", "8"], []
+
+        def ask(prompt):
+            if len(typed) == 3:                             # by the second look it answers again
+                web.add("jobPosting/", posting("<p>We care for patients.</p>"))
+                asked.extend(web.asked)
+            return typed.pop(0)
+
+        web.add("/jobs/search?", card(1, "Staff Nurse", "Leeds Trust", "Leeds, England") + card(2, "Night Nurse", "Leeds Trust", "Leeds, England"))
+        t = start.Talk(start.Store(self.folder / "scan"), client(web, give_up_after=1, long_break=0, waits=()), ask=ask, say=lambda line="": None, find_ai=self.ai)
+        t.menu(self.folder / "scanner-config.json")
+        self.assertEqual(typed, [])
+        self.assertIn("/jobs/search?", " ".join(web.asked[len(asked):]))        # the second look searched LinkedIn again
+
+    def test_the_local_ai_can_be_switched_off_and_on(self):
+        class Model:
+            model, url = "qwen", "http://localhost:1234"
+
+        def turn(block, typed, find=lambda *_, **__: Model):
+            asked = []
+            t = start.Talk(start.Store(self.folder / "scan"), client(), ask=lambda prompt: typed, say=asked.append, find_ai=find)
+            out = t.local_ai({**NURSE, "experience": ""}, {"local_ai": block} if block else {})
+            return out.get("local_ai"), "\n".join(asked)
+
+        on = {"enabled": True, "about": "me.txt", "url": "http://localhost:1234", "model": "qwen"}
+        self.assertEqual(turn(on, "no", self.ai)[0], {**on, "enabled": False})         # also when the app is closed
+        self.assertEqual(turn(on, "")[0], on)
+        self.assertEqual(turn(on, "skip")[0], on)
+        self.assertEqual(turn({}, "skip")[0]["enabled"], False)                        # a skip never switches it on
+        self.assertEqual(turn({"enabled": False}, "")[0]["enabled"], False)             # Enter keeps the no
+        self.assertEqual(turn({"enabled": "false"}, "")[0]["enabled"], False)
+        self.assertEqual(turn({"enabled": False}, "yes")[0], {**on, "about": "about.txt"})
+        self.assertEqual(turn({"enabled": False}, "yes", self.ai), ({"enabled": False}, ""))       # no app, nothing to ask
+
+    def test_a_loosened_pay_is_also_the_new_answer(self):
+        for pay, lower, changed in (("38000", "34200 a year", 34200), ("17.50", "15.75 an hour", 0)):
+            a = {**NURSE, "hours": "both", "pay": pay, "country": "United Kingdom", "skills": ""}
+            cfg = {**start.make_settings(a), "_answers": dict(a)}
+            text = "Salary: \u00a336,000 a year." if pay == "38000" else "\u00a316 per hour."
+            t = start.Talk(start.Store(self.folder / "scan"), client(), ask=lambda prompt: "yes", say=lambda line="": None)
+            t.file = self.folder / "c.json"
+            start.write_text(self.folder / "about.txt", start.about_text(a))
+            t.store.save_postings([job(title="Nurse", desc=text, location="Leeds, England")], dt.date.today())
+            new = t.how_is_it_going(cfg)
+            self.assertEqual((new["_answers"]["pay"], new["pay_floor"]), (lower, changed))
+            self.assertIn(f"Least pay: {lower}", (self.folder / "about.txt").read_text(encoding="utf-8"))
+            back = start.make_settings({**new["_answers"], "pay": pay}, new)        # typing the old figure brings it back
+            self.assertEqual((back["pay_floor"], back["contracts"]["hourly_floor"]), (cfg["pay_floor"], cfg["contracts"]["hourly_floor"]))
+
+    def test_how_is_it_going_names_no_settings(self):
+        from engine.runlog import RunLog
+        store = start.Store(self.folder / "scan")
+        kept = lambda n, why: {"kind": "job", "id": str(n), "title": "Nurse", "company": "Acme", "result": "rejected", "why": why}
+        RunLog(store.log).add([{"kind": "run"}] * 3 + [{"kind": "settings", "changed": {"pay_floor": [2, 1], "contracts": [1, 2]}}] + [{"kind": "run"}] * 3
+                              + [kept(n, "under hourly floor") for n in range(4)] + [kept(5, "employer not on include list"), kept(6, "level too senior")])
+        said = []
+        start.Talk(store, client(), say=said.append).how_is_it_going(start.make_settings(NURSE))
+        report = "\n".join(said)
+        for name in ("hourly_floor", "pay_floor", "contracts", "include_companies", "exclude_levels", "lane_title"):
+            self.assertNotIn(name, report)
+        self.assertIn("The least you would work for alone kept out 4", report)
+        self.assertIn("Since you changed your settings on", report)
+
+    def test_a_time_that_does_not_exist(self):
+        typed, ran = ["13 pm", "0 am", "skip"], []
+        t = start.Talk(self.store, client(), ask=lambda prompt: typed.pop(0), say=lambda line: None)
+        t.file = self.folder / "c.json"
+        with mock.patch.object(start.subprocess, "run", lambda command, check: ran.append(command) or mock.Mock(returncode=0)), \
+                mock.patch.object(start.sys, "platform", "win32"):
+            t.daily(start.make_settings(NURSE))
+            self.assertEqual((typed, ran), ([], []))             # skip leaves it as it is
+            for said, at in (("12 am", "00:00"), ("12 pm", "12:00"), ("7.30 p.m.", "19:30"), ("23:15", "23:15")):
+                typed.append(said)
+                t.daily(start.make_settings(NURSE))
+                self.assertEqual(ran[-1][-1], at, said)
+
+    def test_n_after_a_list_means_nothing_to_say(self):
+        self.saved()
+        said, _ = self.talk(self.web(), "1", "n", "skip")
+        self.assertNotIn("I can't read", said)
+
+    def test_skip_keeps_an_old_answer(self):
+        old = {**NURSE, "employers": "Acme"}
+        t = start.Talk(self.store, client(), ask=lambda prompt: "skip", say=lambda line="": None)
+        t.place = lambda x: x
+        self.assertEqual({k: v for k, v in t.answers(old).items() if k in ("titles", "employers", "pay", "miles")},
+                         {"titles": old["titles"], "employers": "Acme", "pay": "17.50", "miles": "15"})
+
+    def test_a_yes_or_a_skip_is_not_a_folder_name(self):
+        with mock.patch.object(start.paths, "is_chosen", lambda: False), mock.patch.object(start.paths, "data_dir", lambda: self.folder), \
+                mock.patch.object(start.paths, "set_data_dir", lambda p: p):
+            for typed in ("ok", "skip", "Yes."):
+                answers = [typed, str(self.folder / "other")]      # a second question would take this one
+                self.assertEqual(start.data_folder(lambda prompt: answers.pop(0), lambda line: None), (start.Path.home() / "Job Hunt").resolve(), typed)
+
     def test_times_and_folders(self):
         typed, ran = ["25:00", "soon", "7:30 pm"], []
         t = start.Talk(self.store, client(), ask=lambda prompt: typed.pop(0), say=lambda line: None)
@@ -438,6 +635,10 @@ class Conversation(Case):
         (old / "jobscan.py").unlink()
         self.assertEqual(len(self.daily(job, "yes")[0]), 1)
 
+    def test_skip_does_not_move_the_daily_search(self):
+        job = {"at": "06:45", "folder": self.folder / "gone" / "scanner", "mail": "", "data": ""}
+        self.assertEqual(self.daily(job, "skip")[0], [])
+
     def test_an_older_copy_never_takes_over(self):
         there = self.folder / "newer kit" / "scanner"
         there.mkdir(parents=True)
@@ -449,7 +650,7 @@ class Conversation(Case):
 
     def test_the_mac_gets_the_python_that_can_do_the_job(self):
         job = {"at": "07:00", "folder": self.folder / "gone" / "scanner", "mail": "", "data": str(self.folder / "gone too")}
-        for has_keyring, email, mine in ((False, {"mode": "none"}, True), (False, {"mode": "smtp"}, False), (True, {"mode": "smtp"}, True)):
+        for has_keyring, email, mine in ((False, {"mode": "none"}, True), (False, {"mode": "smtp"}, False), (True, {"mode": "smtp"}, True), (False, {"mode": "none", "smtp_host": "smtp.example.com"}, False)):
             with mock.patch.object(start.importlib.util, "find_spec", lambda name: has_keyring or None):
                 ran, _ = self.daily(job, "", platform="darwin", email=email)
             self.assertEqual((ran[0][0], f"PYTHON={sys.executable}" in ran[0], ran[0][-1]), ("/usr/bin/env", mine, "07:00"), (has_keyring, email))

@@ -39,6 +39,22 @@ READS = {
     "Salary packaging of up to $15,900 per annum": None, "$120/day per diem": None, "Pay: \u00a3120 per shift": None,
     "Training allowance $500-$900 per year. Salary $90k-$110k per year.": (None, "year", 90000, 110000),
     "$500 to $1,000 annual learning budget. Base salary: $95,000 to $115,000": (None, "year", 95000, 115000),
+    # the slash forms
+    "\u00a3300 p/d": ("GBP", "day", 78000, 78000), "\u00a315.50p/h": ("GBP", "hour", 32240, 32240), "\u00a3600 p/w": ("GBP", "week", 31200, 31200),
+    "\u00a332,000 P/A": ("GBP", "year", 32000, 32000), "Salary: 32,000 p/a - 38,000 p/a": (None, "year", 32000, 38000),
+    # the period after both ends of a range
+    "\u00a312 p.h. - \u00a314 p.h.": ("GBP", "hour", 24960, 29120),
+    "\u00a330,000pa - \u00a335,000pa": ("GBP", "year", 30000, 35000), "\u00a330,000 p.a. - \u00a335,000 p.a.": ("GBP", "year", 30000, 35000),
+    "\u00a312 p/h - \u00a314 p/h": ("GBP", "hour", 24960, 29120), "$25 hourly to $30 hourly": (None, "hour", 52000, 62400),
+    "\u20ac3.000 monthly - \u20ac3.500 monthly": ("EUR", "month", 36000, 42000),
+    "\u00a3600pw - \u00a32,600pcm": ("GBP", "week", 31200, 31200),     # two ways to pay the same, not a range
+    # one figure after a decimal comma
+    "\u20ac15,5/hr": ("EUR", "hour", 32240, 32240), "Salary: \u20ac45,5k - \u20ac50,5k": ("EUR", "year", 45500, 50500),
+    # as German, French and Dutch ads say it
+    "Bis zu 83.000 \u20ac Jahresverg\u00fctung": ("EUR", "year", 83000, 83000), "Gehalt: um die 80.000 Euro pro Jahr": ("EUR", "year", 80000, 80000),
+    "zwischen 55.000 \u20ac und 65.000 \u20ac brutto j\u00e4hrlich": ("EUR", "year", 55000, 65000), "18,50 \u20ac pro Stunde": ("EUR", "hour", 38480, 38480),
+    "Salaire : 45 000 \u20ac brut par an": ("EUR", "year", 45000, 45000), "\u20ac3.500 per maand": ("EUR", "month", 42000, 42000),
+    "Weiterbildungsbudget von 2.000 \u20ac pro Jahr": None, "Pr\u00e4mie von 1.000 \u20ac pro Jahr": None,
     "Supporting 50k to 100k users": None,
     "between 100 and 200 employees": None,
     "We raised $50 million": None,
@@ -63,6 +79,29 @@ class Reading(unittest.TestCase):
         p = find_pay({"desc": "starting at $55,000 per year"})
         self.assertTrue(p["open_top"])
         self.assertEqual(pay_label(p), "from $55,000 a year")
+
+    def test_extras_on_top_are_not_a_starting_figure(self):
+        for text in ("$90,000 + super", "$90,000 + 12% super", "$90,000+ superannuation", "$90,000 + great benefits", "$90,000 + pension"):
+            self.assertFalse(find_pay({"desc": "Salary: " + text})["open_top"], text)
+        for text in ("$90,000+", "$90k+ DOE", "$90,000 + commission", "from $90,000 + super"):
+            self.assertTrue(find_pay({"desc": "Salary: " + text})["open_top"], text)
+
+    def test_full_time_figure_is_marked(self):
+        for want, texts in (("fte", ("\u00a330,000 FTE", "\u00a330,000 per annum, full-time equivalent", "\u00a330,000 p.a. pro rata (FTE)",
+                                     "FTE salary: \u00a330,000", "\u00a330,000 - \u00a334,000 WTE", "\u00a330,000 FTE + benefits", "\u00a330,000 FTE equivalent.",
+                                     "\u00a330,000 per annum based on full time equivalent", "\u00a330,000 (based on FTE)", "\u00a32,500 pcm FTE.",
+                                     "\u00a330,000 FTE (18.5 hours per week)", "\u00a330,000 FTE\n25 days holiday", "\u00a330,000 FTE (\u00a316,216 pro rata)")),
+                            ("pro rata", ("\u00a330,000 pro rata", "\u00a330,000pa pro-rata", "\u00a316,216 per annum pro rata, FTE \u00a330,000")),
+                            (None, ("\u00a316,216 per annum (\u00a330,000 FTE)", "\u00a316,216 per annum, FTE \u00a330,000", "0.6 FTE: \u00a318,000 a year",
+                                    "\u00a330,000 a year. Pro rata holiday.", "\u00a315 an hour pro rata",
+                                    "\u00a316,216 per annum (FTE equivalent \u00a330,000)", "\u00a316,216 per annum (FTE annual salary \u00a330,000)",
+                                    "\u00a316,216 per annum (FTE - \u00a330,000)", "\u00a316,216 per annum (FTE circa \u00a330,000)",
+                                    "\u00a316,216 per annum (FTE rate \u00a330,000)", "\u00a316,216 per annum\nFTE\n\u00a330,000",
+                                    "\u00a318,000 per annum, FTE 22.5 hours per week", "\u00a318,000 per annum, WTE 3 days per week",
+                                    "\u00a318,000 per annum, FTE status: part-time", "(60% FTE): \u00a318,000 per annum",
+                                    "60% FTE salary: \u00a318,000 per annum", "(60% of FTE): \u00a318,000 per annum"))):
+            for text in texts:
+                self.assertEqual(find_pay({"desc": "Salary: " + text}, "GBP").get("full_time"), want, text)
 
     def test_separate_fields(self):
         p = find_pay({"salary_struct": {"min": 100000, "max": 120000, "currency": "USD", "interval": "per-year-salary"}})
@@ -103,6 +142,58 @@ class Floor(unittest.TestCase):
 
     def test_starting_figure_under_the_floor_is_kept(self):
         self.assertIsNone(self.judge("starting at $80,000 per year")[0])
+
+    def part_time(self, text, hourly, yearly=0):
+        return self.judge(text, currency="GBP", pay_floor=yearly, contracts={"allowed": True, "hourly_floor": hourly})
+
+    def test_full_time_equivalent_is_not_divided_by_part_time_hours(self):
+        why, j = self.part_time("Salary: \u00a330,000 FTE. 20 hours per week.", 20)     # 15.38 an hour, not 28.85
+        self.assertEqual(why, "under hourly floor")
+        why, j = self.part_time("Salary: \u00a330,000 FTE. 20 hours per week.", 15)
+        self.assertIsNone(why)
+        self.assertIn("full-time figure", " ".join(j["flags"]))
+        self.assertIsNone(self.part_time("Salary: \u00a316,216 per annum (\u00a330,000 FTE). 20 hours per week.", 15, 25000)[0])
+
+    def test_monthly_full_time_figure(self):
+        self.assertEqual(self.part_time("Salary: \u00a32,500 pcm FTE. 20 hours per week.", 20)[0], "under hourly floor")     # 15.38 an hour
+
+    def test_pro_rata_can_mean_either_so_the_job_stays_with_a_note(self):
+        for text in ("Salary: \u00a330,000 pro rata, 20 hours per week.", "Salary: \u00a316,216 per annum, pro rata. 20 hours per week."):
+            why, j = self.part_time(text, 15)
+            self.assertIsNone(why, text)
+            self.assertIn("full-time figure", " ".join(j["flags"]), text)
+        self.assertEqual(self.part_time("\u00a330,000 pro rata. 37.5 hours per week.", 15)[1]["flags"], [])
+
+    def test_part_time_day_rate(self):
+        self.assertEqual(self.part_time("Pay: \u00a3100 per day. 7.5 hours a day, 15 hours per week.", 17)[0], "under hourly floor")     # 13.33 an hour
+        why, j = self.part_time("Pay: \u00a3150 per day. 15 hours per week.", 17)
+        self.assertEqual((why, j["pay"]), (None, "\u00a3150.00 a day"))
+        j = job(type="Part-time", desc="Grill Pastry Sauces. Day rate: \u00a3150, 2 days a week.")
+        rules.judge(j, settings(currency="GBP", pay_floor=25000))
+        self.assertEqual(j["pay"], "\u00a3150.00 a day")
+
+    def test_a_day_of_unknown_length_stays_with_a_flag(self):
+        for text, yearly in (("Monday to Friday, 9am to 1pm. 20 hours a week. \u00a380 per day.", 0),
+                             ("This is a part-time position. \u00a380 per day. We are open 24 hours a day.", 0),
+                             ("20 hours a week. \u00a380 per day.", 25000)):
+            why, j = self.part_time(text, 18, yearly)
+            self.assertEqual((why, j["pay"]), (None, "\u00a380.00 a day"), text)
+            self.assertIn("how long a paid day is", " ".join(j["flags"]).lower(), text)
+            self.assertIsNone(rules.recheck_queued(j, settings(currency="GBP", pay_floor=yearly, contracts={"hourly_floor": 18})), text)
+
+    def test_other_ways_to_say_how_long_a_day_is(self):
+        for text in ("\u00a3100 per day (7.5 hour day).", "2 x 7.5-hour days a week at \u00a3100 per day.", "7.5hr day. \u00a3100 per day.",
+                     "Two 8 hour shifts a week, \u00a3100 per day.", "Hours per day: 7.5. \u00a3100 per day."):
+            self.assertEqual(self.part_time("This is a part-time position. " + text, 18)[0], "under hourly floor", text)
+        why, j = self.part_time("This is a part-time position. 4 hour shifts. \u00a380 per day.", 18)     # 20 an hour
+        self.assertEqual((why, j["flags"]), (None, []))
+
+    def test_a_year_that_is_enough_needs_no_word_about_the_day(self):
+        why, j = self.part_time("20 hours a week. \u00a3100 per day.", 18, 25000)
+        self.assertEqual((why, j["flags"]), (None, []))
+
+    def test_day_rate_for_a_short_day(self):
+        self.assertIsNone(self.part_time("Pay: \u00a360 per day. 3 hours a day, 15 hours per week.", 15)[0])     # 20 an hour
 
     def test_no_pay_posted(self):
         self.assertIsNone(self.judge("")[0])

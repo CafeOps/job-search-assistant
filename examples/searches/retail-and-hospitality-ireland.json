@@ -1,6 +1,6 @@
 {
   "keywords": ["shop assistant", "barista", "hotel receptionist", "waiter"],
-  "wanted_titles": ["shop assistant", "barista", "hotel receptionist", "waiter", "shop", "receptionist"],
+  "wanted_titles": ["shop assistant", "barista", "hotel receptionist", "waiter", "shop", "receptionist", "sales assistant", "retail assistant", "store assistant", "customer assistant", "sales associate", "waitress", "waiting staff"],
   "title_exclude_words": ["manager", "area", "head of"],
   "linkedin": {"enabled": true, "searches": [{"location": "Cork, Ireland", "distance": 15}]},
   "skills": ["customer service", "cash handling", "barista", "reception", "stock"],

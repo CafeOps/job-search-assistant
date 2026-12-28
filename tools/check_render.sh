@@ -10,7 +10,7 @@
 # Needs: LibreOffice (soffice). Optional: poppler (pdftotext, pdfinfo, pdftoppm).
 #   Mac:   brew install --cask libreoffice && brew install poppler
 #   Linux: sudo apt install libreoffice poppler-utils
-# Output: the PDF next to the resume, and <data folder>/resume/preview.png (page 1) when possible.
+# Output: Resume-check.pdf next to the resume, and <data folder>/resume/preview.png (page 1) when possible.
 # The data folder comes from JOBHUNT_DATA_DIR or the saved choice (tools/paths.py); without one, the
 # picture goes next to the resume file.
 # Note: LibreOffice can lay out text a little differently from Word. If the user's employers will
@@ -46,9 +46,9 @@ if [ ! -f "$WORK/$BASE.pdf" ]; then
   echo "LibreOffice could not convert the file. Close any open LibreOffice windows and try again."
   exit 1
 fi
-cp "$WORK/$BASE.pdf" "$DIR/$BASE.pdf"
+cp "$WORK/$BASE.pdf" "$DIR/$BASE-check.pdf"     # never over the PDF the user approved
 echo "Resume: $BASE.docx"
-echo "PDF saved: $DIR/$BASE.pdf"
+echo "PDF saved: $DIR/$BASE-check.pdf"
 
 if command -v pdfinfo >/dev/null 2>&1; then
   PAGES="$(pdfinfo "$WORK/$BASE.pdf" | awk '/^Pages:/ {print $2}')"
@@ -71,7 +71,7 @@ if command -v pdftoppm >/dev/null 2>&1; then
   DATA="${JOBHUNT_DATA_DIR:-}"
   if [ -z "$DATA" ]; then
     SAVED="${XDG_CONFIG_HOME:-$HOME/.config}/job-search-assistant/config.json"
-    [ -f "$SAVED" ] && DATA="$( (command -v python3 >/dev/null 2>&1 && python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("data_dir", ""))' "$SAVED" 2>/dev/null) || sed -n 's/.*"data_dir"[[:space:]]*:[[:space:]]*"\(.*\)".*/\1/p' "$SAVED" | head -n 1 )"
+    [ -f "$SAVED" ] && DATA="$( (command -v python3 >/dev/null 2>&1 && python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("data_dir", ""))' "$SAVED" 2>/dev/null) || sed -n 's/.*"data_dir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$SAVED" | head -n 1 )"
   fi
   if [ -n "$DATA" ]; then PREVIEW_DIR="$DATA/resume"; else PREVIEW_DIR="$DIR"; fi
   mkdir -p "$PREVIEW_DIR"

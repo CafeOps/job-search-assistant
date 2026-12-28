@@ -167,11 +167,17 @@ class Settings:
         self.include_companies = words(self._list("include_companies"))
         self.flag_companies = words(self._list("flag_companies"))
         self.agencies = words(self._list("agency_words") if "agency_words" in cfg else AGENCIES)
-        self.applied = []
+        self.applied = []       # (employer, title, link or number). None: neither was given, so the title is hidden
         for line in self._list("exclude_postings"):
             parts = [p.strip() for p in str(line).split("|")]
             if len(parts) >= 2 and parts[0] and parts[1]:
-                self.applied.append((norm_company(parts[0]), norm_title(parts[1]), parts[2] if len(parts) > 2 else ""))
+                # A title can hold a bar itself, so the link or number is looked for behind it.
+                at = next((i for i in range(2, len(parts)) if re.search(r"://|^www\.|^[\w-]+(\.[\w-]+)+/", parts[i])), None)
+                if at is None and len(parts) > 2 and re.fullmatch(r"(\S*\d\S*)?", parts[-1]):
+                    at = len(parts) - 1
+                # Without either, the words behind the title may belong to it or be a note ("applied in May"), so each reading is hidden.
+                for end in [at] if at else range(2, len(parts) + 1):
+                    self.applied.append((norm_company(parts[0]), norm_title(" | ".join(parts[1:end])), None if at is None else parts[at]))
 
         self.max_age_hours = max(1, self._number("max_age_hours", 48))
         self.catch_up_days = self._number("catch_up_days", 7)
@@ -213,7 +219,7 @@ class Settings:
             return default
         if isinstance(v, str):
             m = re.fullmatch(r"\s*[$\u00a3\u20ac]?\s*(\d[\d.,' ]*?)\s*(k?)\s*", v, re.I)        # "90,000", "$90k" and "17,5", but not "1e2"
-            v = number(re.sub(r"^(\d+),(\d)$", r"\1.\2", m.group(1))) * (1000 if m.group(2) else 1) if m else v
+            v = number(m.group(1)) * (1000 if m.group(2) else 1) if m else v
         try:
             if isinstance(v, bool):
                 raise ValueError
@@ -316,6 +322,8 @@ def check(cfg, boards, services=(), example=None):
     unknown = [str(b) for b in s.job_banks if services and str(b).lower() not in services]
     if unknown:
         out.append(f"'job_banks' has {', '.join(unknown)}. Known: {', '.join(sorted(services))}.")
+    if s.email.get("mode") == "codex":
+        out.append("'email.mode' is codex, which no longer sends the email. Set up the app password: tools/email_setup.py")
     for w in s.watchlist:
         name, ats = w.get("company") or w.get("slug") or "?", str(w.get("ats", "")).lower()
         if ats not in boards:

@@ -12,6 +12,7 @@ Show it at the start as "where we're headed". After each intake phase, compare t
 | VOICE.md | Banned list, the user's own dislikes, allowed words |
 | NUMBERS.md | Each figure with meaning, status (measured / estimated / identified), source, lock date |
 | STORIES.md | Each story's part, result, proof, helpers, resume decision |
+| PERSONA.md | One page on who they are for the jobs they want: what postings ask, lane, pitch, proof, LinkedIn text |
 | DECISIONS.md | Dated one-liners with a revisit condition |
 | PIPELINE.md | Every application and contact, with next step and status |
 | PROGRESS.md | Each stage with its date, open questions, known gaps |
@@ -24,4 +25,6 @@ Show it at the start as "where we're headed". After each intake phase, compare t
 | scanner-config.json | Keywords, places, floors, excludes tuned to the person |
 | sample-digest.txt | One morning's email |
 | sample-screen.md | A pasted posting and its verdict |
+| sample-interview-prep.md | A practice sheet for one job: the employer, fit map, pitch, story map, three spoken stories, a short mock round |
+| messages.md | Five short messages: a referral, a LinkedIn note, a thank-you, a follow-up and an answer to an offer |
 | applications/ | A filled application handoff |

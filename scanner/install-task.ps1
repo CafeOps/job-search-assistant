@@ -1,8 +1,8 @@
 # Registers a Windows scheduled task that runs the scan every day. Works in Windows PowerShell 5.1.
 # Usage (from the kit folder):  powershell -ExecutionPolicy Bypass -File scanner\install-task.ps1 -Time 07:00
-#   -Mail smtp|claude|codex|none   mail method; omit it to use config email.mode, else smtp. claude and codex
-#                             need a mail connector already set up in that app. none = digest file only.
-#                             See the run.ps1 header for details.
+#   -Mail smtp|claude|codex|none   mail method; omit it to use config email.mode, else smtp. claude needs a
+#                             mail connector already set up in that app. codex no longer sends. none = digest
+#                             file only. See the run.ps1 header for details.
 #   -Python <path>            use this python.exe instead of detecting one
 #   -DataDir <path>           the user's data folder (default: JOBHUNT_DATA_DIR, then the saved choice from
 #                             tools\setup_check.py --data-dir). Its absolute path is baked into the task.
@@ -33,7 +33,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $run = Join-Path $PSScriptRoot 'run.ps1'
 
 # Only the kit's own scripts are unblocked (files from a zip carry a "downloaded from the internet" mark).
-Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' | Unblock-File
+Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' | Unblock-File -ErrorAction SilentlyContinue
 
 # Find a Python that will still be there tomorrow: version 3.9 or newer, and not one that lives inside another app
 # (WindowsApps paths change when that app updates). The Microsoft Store stub prints nothing, so it fails the test too.
@@ -74,6 +74,10 @@ $trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]$Time)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable `
   -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
+
+$mode = $Mail
+if (-not $mode) { try { $mode = (Get-Content -LiteralPath (Join-Path $DataDir 'scanner-config.json') -Raw -Encoding utf8 | ConvertFrom-Json).email.mode } catch { $mode = '' } }
+if ($mode -eq 'codex') { Write-Warning 'codex no longer sends the email. Set up the app password with tools/email_setup.py, then run this again with -Mail smtp.' }
 
 if (-not $RunNow) {
   Write-Host "Registered '$taskName' daily at $Time. To test now (this sends a real email): re-run this script with -RunNow"

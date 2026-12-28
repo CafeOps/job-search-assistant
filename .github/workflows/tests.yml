@@ -34,7 +34,7 @@ jobs:
           python-version: "3.x"
       - name: Tool tests with the optional resume packages
         run: |
-          python -m pip install python-docx pypdf
+          python -m pip install python-docx pypdf pillow pypdfium2
           python -m unittest discover -s tools/tests
   scripts:
     runs-on: windows-latest

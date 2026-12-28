@@ -22,26 +22,33 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import paths  # noqa: E402
+from engine.mailbox import other_server  # noqa: E402
 
 SERVICE = "job-search-assistant-smtp"
 
 
-def load_email_config():
+def load_email_config(test=False):
     cfg_path = paths.data_dir() / "scanner-config.json"
     if not cfg_path.exists():
         sys.exit(f"No scanner-config.json in {cfg_path.parent} yet. Run the intake first.")
     email = json.loads(cfg_path.read_text(encoding="utf-8-sig")).get("email", {})
+    if test:
+        email = {**email, **email.get("new", {})}       # what tools/email_setup.py --configure wrote down, not turned on yet
     for key in ("to", "from", "smtp_host", "smtp_port"):
         if not email.get(key):
             sys.exit(f"Email is not set up (missing email.{key}). Run: python tools/email_setup.py")
     return email
 
 
-def get_password(sender):
+def get_password(sender, host):
     try:
         import keyring
     except ImportError:
         sys.exit("The 'keyring' package is missing. Run: python tools/email_setup.py")
+    saved_for = other_server(sender, host)
+    if saved_for:
+        sys.exit(f"The settings name the mail server {host}, but the password was saved for {saved_for}. Nothing was sent. "
+                 "Did the user change it? Then run: python tools/email_setup.py --password")
     pw = keyring.get_password(SERVICE, sender)
     if not pw:
         sys.exit("No saved mail password for this sender. Run: python tools/email_setup.py --password")
@@ -56,12 +63,12 @@ def send(email, subject, body):
     ctx = ssl.create_default_context()
     if port == 465:
         with smtplib.SMTP_SSL(host, port, context=ctx, timeout=60) as s:
-            s.login(email["from"], get_password(email["from"]))
+            s.login(email["from"], get_password(email["from"], host))
             s.send_message(msg)
     else:
         with smtplib.SMTP(host, port, timeout=60) as s:
             s.starttls(context=ctx)
-            s.login(email["from"], get_password(email["from"]))
+            s.login(email["from"], get_password(email["from"], host))
             s.send_message(msg)
 
 
@@ -71,7 +78,7 @@ def main():
     ap.add_argument("--batch", default="")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
-    email = load_email_config()
+    email = load_email_config(a.test)
     prefix = email.get("subject_prefix", "Job picks")
     if a.test:
         send(email, f"{prefix}: test message",

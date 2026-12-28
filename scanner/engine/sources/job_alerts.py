@@ -51,8 +51,11 @@ class JobAlerts(Source):
             messages = mailbox.open_box(ctx.settings, ctx.alerts_folder).messages(tuple(cfg.get("senders") or SENDERS), days)
         except mailbox.MailError as e:
             raise SourceError(str(e)) from None
-        jobs, unread = {}, 0
+        jobs, unread, fake = {}, 0, 0
         for sent, body in messages:
+            if body is None:
+                fake += 1
+                continue
             found = parse_linkedin(body)
             unread += not found
             for job_id, title, company, place in found:
@@ -62,10 +65,14 @@ class JobAlerts(Source):
                 jobs.setdefault(j["id"], j)
         ctx.report.received(self.label, len(jobs))
         ctx.report.searches.append({"search": "job alert email", "found": len(jobs), "new": len(jobs), "status": 200})
+        if fake:
+            ctx.report.problem(f"Job alert emails: {fake} skipped. Your mail service says they are not from who they claim to be. "
+                               "If you forward them, have LinkedIn send them straight to this mailbox.",
+                               "alert emails: sender check failed")
         if not messages:
             ctx.report.problem(f"Job alert emails: none arrived in the last {days} days. Check that your alerts are on: "
                                "linkedin.com/jobs/jam", "alert emails: none arrived")
-        elif unread == len(messages):
+        elif unread and unread == len(messages) - fake:
             ctx.report.problem("Job alert emails: they arrived, but no jobs could be read from them. The layout may have changed.",
                                "alert emails: layout not understood")
         return list(jobs.values())

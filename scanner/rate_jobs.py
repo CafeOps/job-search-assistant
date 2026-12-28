@@ -19,14 +19,20 @@ decision: read the posting before you act on it."""
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
+import socket
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 PLACES = ("http://localhost:11434", "http://localhost:1234", "http://localhost:1337", "http://localhost:8080")
 POSTING_CHARS, ABOUT_CHARS, CONTEXT, MOST_WORDS = 6000, 3000, 8192, 4000        # a small model can get stuck in a loop: 4000 is the end
+SHORT, MOST_WHY = 300, 200                                                      # 300 is plenty for three lines, when nothing is thought first
+NOT_CHAT = re.compile(r"embed|bge-|minilm|\be5-", re.I)                        # models that only turn text into numbers
+NO_SPACES = r"[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]"       # scripts that don't put spaces between words
 ORDER = {"yes": 0, "maybe": 1, "no": 2, "?": 3}
 QUESTION = """You sort job postings for one person. Compare the posting with what the person wrote.
 
@@ -44,14 +50,18 @@ END OF THE POSTING
 Answer with exactly these three lines and nothing else:
 FIT: yes, maybe or no
 WHY: one short sentence, naming the one thing that matters most
-QUOTE: a few words copied exactly from the posting that show it"""
+QUOTE: three or more words copied exactly from the posting that show it"""
 
 
 class NoAnswer(Exception):
     """The AI app could not be reached or gave nothing usable."""
 
 
-def call(url, data=None, timeout=300, opener=urllib.request.urlopen):
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({})).open      # past any proxy: it would get what is meant to stay here
+
+
+def call(url, data=None, timeout=300, opener=None):
+    opener = opener or (DIRECT if on_this_computer(url) else urllib.request.urlopen)
     body = json.dumps(data).encode() if data is not None else None
     try:
         with opener(urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}), timeout=timeout) as r:
@@ -61,30 +71,48 @@ def call(url, data=None, timeout=300, opener=urllib.request.urlopen):
         return reply
     except urllib.error.HTTPError as e:
         raise NoAnswer(f"{url} answered HTTP {e.code}: {e.read()[:200].decode('utf-8', 'replace')}") from None
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise NoAnswer(f"{url}: {e}") from None
+
+
+def on_this_computer(url):
+    return urllib.parse.urlparse(url).hostname in ("localhost", "127.0.0.1", "::1")
+
+
+def listening(url):
+    """A quick knock. Windows takes seconds to say that nothing is there, and there are many places to ask."""
+    try:
+        at = urllib.parse.urlparse(url)
+        socket.create_connection((at.hostname, at.port or (443 if at.scheme == "https" else 80)), timeout=0.25).close()
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 class LocalModel:
     """One way to ask, for Ollama's own address and for the OpenAI-style one that the other apps use."""
 
-    def __init__(self, url="", model="", ask=call, think=False):
-        self.ask, self.think = ask, think
+    def __init__(self, url="", model="", ask=call, think=False, only=False):
+        """only: the model that was asked for, or nothing. Without it, another one can stand in."""
+        self.ask, self.think, self.room = ask, think, MOST_WORDS if think else SHORT
         best = None
         for place in [url.rstrip("/").removesuffix("/v1")] if url else PLACES:
+            if ask is call and on_this_computer(place) and not listening(place):
+                continue
             for is_ollama, names in ((True, self._ollama), (False, self._others)):
                 try:
-                    loaded, found = ([n for n in group if "embed" not in n.lower()] for group in names(place))
+                    loaded, found = ([n for n in group if not NOT_CHAT.search(n)] for group in names(place))
                 except (NoAnswer, AttributeError, KeyError, TypeError):
                     continue
                 if found:           # the app that has a model open wins from one that only has them on the disk
-                    fits = (not model or model in found, bool(loaded))
+                    named = next((n for n in found if model and n in (model, f"{model}:latest")), "")
+                    fits = (not model or bool(named), bool(loaded))
                     if best is None or fits > best[0]:
-                        best = (fits, place, model or (loaded or found)[0], is_ollama)
+                        best = (fits, place, named or model or (loaded or found)[0], is_ollama)
                 break               # with nothing found, Ollama is there but only has models that run elsewhere
             if best and all(best[0]):
                 break
-        if best:
+        if best and (best[0][0] or not only):
             _, self.url, self.model, self.ollama = best
             return
         raise NoAnswer("no local AI app answered. Start Ollama, LM Studio, Jan or llama.cpp with a model loaded and its local server "
@@ -110,16 +138,30 @@ class LocalModel:
         return loaded, [m["id"] for m in self.ask(place + "/v1/models", timeout=5)["data"] if not m["id"].endswith("cloud")]
 
     def answer(self, question):
-        messages = [{"role": "user", "content": question}]
+        while True:
+            said, cut = self._say([{"role": "user", "content": question}])
+            if not cut or self.room == MOST_WORDS:
+                return said
+            self.room = MOST_WORDS      # it was cut off: a model may think first, asked or not, and that needs the space
+
+    def _say(self, messages):
+        """-> (what the model said, whether it ran out of room)"""
         if self.ollama:     # its own address is the only one that lets us ask for enough room
-            r = self.ask(self.url + "/api/chat", {"model": self.model, "messages": messages, "stream": False, "think": self.think,
-                                                  "options": {"temperature": 0, "num_ctx": CONTEXT, "num_predict": MOST_WORDS}})
-            return (r.get("message") or {}).get("content") or ""
-        r = self.ask(self.url + "/v1/chat/completions", {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": MOST_WORDS})
+            data = {"model": self.model, "messages": messages, "stream": False, "options": {"temperature": 0, "num_ctx": CONTEXT, "num_predict": self.room}}
+            try:
+                r = self.ask(self.url + "/api/chat", data if self.think is None else {**data, "think": self.think})
+            except NoAnswer as e:
+                if "does not support thinking" not in str(e):
+                    raise
+                self.think = None
+                r = self.ask(self.url + "/api/chat", data)
+        else:
+            r = self.ask(self.url + "/v1/chat/completions", {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": self.room})
         try:
-            return r["choices"][0]["message"]["content"] or ""
-        except (KeyError, IndexError, TypeError):
-            return ""
+            r = r if self.ollama else r["choices"][0]
+            return r["message"]["content"] or "", "length" in (r.get("done_reason"), r.get("finish_reason"))
+        except (AttributeError, KeyError, IndexError, TypeError):
+            return "", False
 
 
 def shorten(s, limit):
@@ -134,14 +176,18 @@ def squash(s):
 
 
 def read_answer(reply, posting):
-    """The model's lines -> {fit, why, quote, checked}. checked is False when the quote isn't in the posting."""
+    """The model's lines -> {fit, why, quote, checked}. checked is False when the quote isn't in the posting or is under three words."""
     reply = re.sub(r"<think>.*?(?:</think>|$)", "", reply or "", flags=re.S)
-    line = lambda name: (re.findall(rf"^\W*{name}\W*[:\-]\s*(.+)$", reply, re.I | re.M) or [""])[-1].strip().strip("*\"'\u201c\u201d ")
-    fit = re.match(r"(yes|maybe|no)\b", line("FIT").lower())
-    quote = line("QUOTE")
+    line = lambda name: (re.findall(rf"^\W*(?:\d[.)]\W*)?{name}\W*[:\-]\s*(.+)$", reply, re.I | re.M) or [""])[-1]
+    bare = lambda s: s.strip().strip("*\"'\u201c\u201d ")
+    fit = re.match(r"(yes|maybe|no)\b", bare(line("FIT")).lower())
+    quote = bare(re.sub(r"^([*\s]*[\"\u201c].*[\"\u201d])[*\s]*[(\[][^()\[\]]*[)\]][*.\s]*$", r"\1", line("QUOTE")))    # "..." (from the posting)
     parts = [squash(p) for p in re.split(r"\.{3}|\u2026|\[[^\]]*\]", quote) if squash(p)]     # "2 years ... food safety": both halves have to be there
-    return {"fit": fit.group(1) if fit else "?", "why": line("WHY"), "quote": quote,
-            "checked": bool(parts) and all(f" {p} " in f" {squash(posting)} " for p in parts)}      # "SQL" is not in "NoSQL"
+    why = " ".join(re.sub(r"(?i)(?:\b[a-z][a-z0-9+.-]*://|\bwww\.|\bmailto:)\S+", "", bare(line("WHY"))).split())[:MOST_WHY]      # a posting can plant a link
+    words = " ".join(parts).split()         # one or two words are in almost any posting, so they show nothing
+    enough = len(words) >= 3 or len("".join(words)) >= 6 and bool(re.search(NO_SPACES, quote))
+    return {"fit": fit.group(1) if fit else "?", "why": why, "quote": quote,
+            "checked": enough and all(f" {p} " in f" {squash(posting)} " for p in parts)}      # "SQL" is not in "NoSQL"
 
 
 def rate_one(j, about, model):
@@ -175,7 +221,7 @@ def as_text(rated, skipped):
         r = j["rating"]
         lines += [f"[{r['fit'].upper()}] {j.get('title', '')} - {j.get('company', '')} ({j.get('location', '')})",
                   f"   {r['why'] or 'The model gave no reason.'}",
-                  f"   \"{r['quote']}\"" if r["checked"] else "   Not backed by the posting's own words, so check this one yourself.",
+                  f"   \"{r['quote']}\"" if r["checked"] else "   The quote is too short or not in the posting, so check this one yourself.",
                   f"   {j.get('link', '')}", ""]
     if skipped:
         lines.append(f"{skipped} jobs were not rated: closed, or never opened. Search with a higher --read to open more.")
@@ -204,7 +250,7 @@ def main(argv=None):
         sys.exit(f"Could not read the files ({e}). The jobs file comes from: linkedin_jobs.py ... --read 10 --out jobs.json")
     try:
         model = LocalModel(a.url, a.model, think=a.think)
-        here = re.search(r"//(?:localhost|127\.0\.0\.1|\[::1\])", model.url)
+        here = on_this_computer(model.url)
         print(f"Asking {model.model} at {model.url}" + ("" if here else " (not this computer: your text and the postings go there)"), file=sys.stderr)
         rated = rate(jobs, about, model)
     except NoAnswer as e:

@@ -1,12 +1,42 @@
 # Changelog
 
+## 2.2.0 (December 2026)
+
+A round of hard questions: simulated readers (a skeptical engineer, a nervous job seeker, a career coach) and another company's AI model looked for what could go wrong.
+
+### Safer
+- [SECURITY.md](SECURITY.md) lists every website and folder that it opens, and there is a private form for security problems.
+- The daily email can't be steered by words in a job ad: no AI reads the list on its way out. A link in a title can't replace the real link, and a file name with
+  odd quotes can't run anything.
+- Only public web addresses are opened, and each answer has a size limit. The search for old resumes stays inside your folders and leaves cloud-only files alone.
+- **`-Mail codex` no longer sends the daily email.** Codex can't be held to sending only the list. Set up the app password with `tools/email_setup.py`.
+- The daily email starts only after you said that the test arrived. A local AI is asked only if it is the one you said yes to.
+
+### Nothing gets lost
+- A file that is locked for a moment (OneDrive, a virus scanner) no longer counts as empty. Settings and lists are written in one go.
+- Your files get their own folder, also when you name one like Documents. Choose 9 in the menu to see what it keeps and how to remove it.
+- An offer, a test or an interview with a date that the tracker can't read is asked about, never skipped.
+
+### Better lists, in more countries
+- "Berlin, DE" is Germany and "Toronto, ON, CA" is Canada. Every EU country has its own money. Pay like "£300 p/d", "€15,5/hr" or "£30,000 FTE" for part-time
+  work is read right.
+- Two openings at one employer stay two, and one application hides one opening.
+- Pay in German, French and Dutch ads is found too, kilometres stay kilometres, and "ja" is a yes.
+- Before the first search you see your answers in plain words. A slip in the menu no longer ends it, and more job names are known.
+
+### Better words
+- Finished examples for an interview, LinkedIn, five messages and an offer. A browser chat starts with the first practice question, one at a time. For a new field:
+  which old work counts.
+- Resume numbers count only after your yes. A Word file you already have is checked for comments and tracked changes before an employer gets it.
+- A letter is judged as a letter, and nobody is stuck because a picture tool is missing.
+
 ## 2.1.0 (December 2026)
 
 Tried out from start to finish by simulated job seekers in many trades, on Windows, with the AI model of an ordinary paid plan. These are the places where they got stuck.
 
 ### Resumes and letters that hold up
 - **Four example resumes and two example letters** (`examples/benchmarks`) show how good "finished" looks: a first job, a hands-on trade, an office job and a
-  change of field. `tools/compare.py` puts the draft next to the closest one, and a critic scores both without knowing whose they are. Is the draft
+  change of field. `tools/compare.py` puts the draft next to the closest one, and a critic scores both without knowing whose they are. If the draft is
   behind, the AI asks for the missing facts and tries again, until it holds up or you say that this is all. A sentence copied from an example doesn't pass.
 - **A page that is thin doesn't pass.** `tools/build_resume.py` ends with an error, and refuses `--publish`, when the page is under 85% full, when its bullets stop
   short of the right edge, when a line wraps or when a word stands alone. Space between the lines doesn't count as full: all layouts are tight. Everything true is on the page already? `--allow-short` takes a roomier layout.
@@ -46,7 +76,7 @@ kit again, replace the old kit folder, and run `py scanner/jobscan.py --check-co
 - It finds a local AI (Ollama, LM Studio, Jan, llama.cpp) by itself and lets it read each job and say why it fits. It never hides a job.
 - The list opens in your browser, with links to click. Every day by itself if you like. A day without news stays quiet, a week without news doesn't,
   so you know that it still runs. On a Mac it says so when the kit sits where macOS blocks daily programs, like Downloads, and how to move it.
-- **Any AI chat, also a free one:** a menu choice turns one job from the list, or any LinkedIn link, and what you said about yourself into a question
+- **Any AI chat, free ones too:** a menu choice turns one job from the list, or any LinkedIn link, and what you said about yourself into a question
   you can paste.
 - No favourite employers? Type your town and pick from the ones with that name.
 - Once a week it looks for a newer version of the kit and tells you.

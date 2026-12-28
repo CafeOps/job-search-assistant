@@ -3,17 +3,17 @@ Chicago, IL | 312-555-0146 | john.smith.jobs@example.com | linkedin.com/in/john-
 
 Dear Hiring Manager,
 
-You need an Office Administrator (req 4471) for scheduling, insurance claims and supplies. I do that today for six dental clinics in Chicago: I plan the week for 38 staff, and every evening I check the claims before they go out.
+In October Northwind moved the scheduling and claims of 18 clinics into one office, and your posting for an Office Administrator (req 4471) asks for written procedures. I'm an office administrator for six dental clinics in Chicago. I plan the shifts, check the claims and order the supplies, and I wrote the 11 procedures that the front desks use. I like an office that still runs when somebody is out sick.
 
-When I started at Lakeshore Dental Group, the schedule was drawn on paper each week, and one change meant starting over. I collected everybody's fixed days and built an Excel workbook around them. Planning now takes an hour and a half a week instead of eight.
+My first procedure was for a card terminal that kept freezing, because somebody called me about it almost every week. I gave my page to a new colleague and said nothing while they tried it. They got stuck at the third step, so I rewrote that step, and the calls stopped.
 
-Claims were the problem in my job before that, at Westbrook Physical Therapy. About one in five came back, usually because a code or a signature was missing. I made a checklist and went through every claim before it was sent, and in the next yearly review 94% were accepted the first time. At Lakeshore I do the same for all six clinics. When something is missing I call that evening, while the person who knows the answer is still there. In two years the share that insurers sent back fell from 11% to 4%.
+Our insurance claims used to come back because a code or signature was missing. I look for those before closing time, while the person who knows the answer is still there. Our billing company gave me its list of usual reasons, and in two years the share sent back fell from 11% to 4%.
 
-Your posting also asks for written procedures. I have written 11, from setting the alarm to a card terminal that stops working. A new colleague tried each one while I said nothing, and where they got stuck I rewrote the step.
+The schedule was on paper, and one change meant starting over. I moved it to Excel, and planning went from eight hours a week to an hour and a half.
 
-What draws me to Northwind is the larger office. I have looked after schedules, claims and supplies side by side, and with you I could do part of that work for more people, and do it really well.
+Two of our clinics ordered the same gloves twice, each from its own list, so I made one list for all six. Our budget is $21,000 a month, and in 2025 we spent 9% less than the year before.
 
-I live in Chicago, four office days a week work for me, and I can start two weeks after a written offer. Thank you for reading this.
+I live in Logan Square, four office days suit me, and I can start two weeks after a written offer. If we meet, hand me one of your procedures. I'd like to be the new colleague who tries it.
 
 Kind regards,
 

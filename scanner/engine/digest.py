@@ -1,10 +1,26 @@
 """The daily email, as plain text."""
 from __future__ import annotations
 
+import unicodedata
+from urllib.parse import unquote, urlsplit
+
+from linkedin_jobs import private
+
 from .occupations import roles
 from .rules import related, type_said
 
 SHOWN_UNREAD, SHOWN_WAITING, SHOWN_NAMED = 10, 20, 15
+
+
+def _address(j):
+    """The link for the list, or "". An address that the program would not open itself is not handed to the user either."""
+    try:
+        url = urlsplit(j["link"])
+        host = unicodedata.normalize("NFKC", unquote(url.hostname or "")).replace("\u3002", ".")     # as a browser reads it
+    except ValueError:
+        return ""
+    web = url.scheme in ("http", "https") and host and "\\" not in j["link"]
+    return j["link"] if web and not private(host) and not j.get("no_link") else ""
 
 
 def _pick(n, j, s, today):
@@ -13,21 +29,25 @@ def _pick(n, j, s, today):
         flags.append("Check first: on your flag list.")
     if s.agencies and s.agencies.search(j["company"]):
         flags.append("A staffing agency: ask who the employer is and what it pays before you send a resume.")
+    link = _address(j)
+    if not link:
+        flags.append("No link: the ad's address is not a public web page.")
     known = [f"Good news: {j['knows']}"] if j.get("knows") else []
     if j.get("fit"):
         f = j["fit"]
-        known.append(f"Your local AI: {f['fit']}. {f['why']}" + (f' ("{f["quote"]}")' if f["checked"] else " (not backed by the posting's own words)"))
+        known.append(f"Your local AI: {f['fit']}. {f['why']}" + (f' ("{f["quote"]}")' if f["checked"] else " (its quote is too short or not in the posting)"))
     fresh = ", ".join(x for x in (j.get("ago"), j.get("applicants")) if x)
     fresh = f" ({fresh})" if fresh else ""
     carried = f"  [carried over from {j['queued_at'][:10]}]" if j.get("queued_at", today)[:10] < today else ""
-    return [f"{n}. {j['title']} - {j['company']}{carried}",
-            f"Where: {j['location']}" + (" (remote)" if j.get("remote_search") and "remote" not in j["location"].lower() else ""),
-            f"Posted: {j['posted']}{fresh}  (source: {j['source']})",
-            "Pay: " + (j.get("pay") or (f"the ad says {j['salary_box'][:80]}" if j.get("salary_box") else "none found in the ad, so ask first")),
-            "Type: " + "; ".join([type_said(j) or "unknown"] + ([f"level: {j['seniority']}"] if j.get("seniority") not in (None, "", "Not Applicable") else [])),
-            *([f"Matches: {', '.join(j['stack_hits'][:8])}"] if j.get("stack_hits") else []),
-            *([f"Asks for: {' | '.join(j['asks'])}"] if j.get("asks") else []),
-            f"Link: {j['link']}", *known, *(f"Flag: {f}" for f in flags), ""]
+    lines = [f"{n}. {j['title']} - {j['company']}{carried}",
+             f"Where: {j['location']}" + (" (remote)" if j.get("remote_search") and "remote" not in j["location"].lower() else ""),
+             f"Posted: {j['posted']}{fresh}  (source: {j['source']})",
+             "Pay: " + (j.get("pay") or (f"the ad says {j['salary_box'][:80]}" if j.get("salary_box") else "none found in the ad, so ask first")),
+             "Type: " + "; ".join([type_said(j) or "unknown"] + ([f"level: {j['seniority']}"] if j.get("seniority") not in (None, "", "Not Applicable") else [])),
+             *([f"Matches: {', '.join(j['stack_hits'][:8])}"] if j.get("stack_hits") else []),
+             *([f"Asks for: {' | '.join(j['asks'])}"] if j.get("asks") else []),
+             f"Link: {link or 'none'}", *known, *(f"Flag: {f}" for f in flags), ""]
+    return [" ".join(x.splitlines()) for x in lines]        # a site's words can't start a line of their own
 
 
 def _more_at_named(near, s):
@@ -45,12 +65,14 @@ def _close(near, picks, limit):
         return []
     lines = ["JUST MISSED (one of your settings kept these out. Want jobs like one of them? Say so, and the setting can change):"]
     for j in near:
-        lines += [f"- {j['title']} - {j['company']} ({j['location'] or 'location unknown'}): {j['near_miss']}", f"  {j['link']}"]
+        link = _address(j)
+        lines += [f"- {j['title']} - {j['company']} ({j['location'] or 'location unknown'}): {j['near_miss']}", *([f"  {link}"] if link else [])]
     return [*lines, ""]
 
 
 def _line(j):
-    return f"- {j['title']} - {j['company']} ({j['location'] or 'location unknown'}): {j['link']}"
+    link = _address(j)
+    return f"- {j['title']} - {j['company']} ({j['location'] or 'location unknown'})" + (f": {link}" if link else "")
 
 
 def _some(jobs, most):

@@ -44,9 +44,11 @@ import argparse
 import contextlib
 import datetime as dt
 import html
+import ipaddress
 import json
 import os
 import re
+import socket
 import ssl
 import sys
 import time
@@ -69,11 +71,82 @@ PACE = 5.0
 
 STOPPED = -1                  # no request was sent: the site was given up on, or the time ran out
 NO_CERTIFICATES = -2          # this Python can't check any site's certificate. New Mac installs need one more click
+NOT_ALLOWED = -3              # not a public web address: a file, this computer, or something on its own network
+TOO_BIG = -4
+MOST_BYTES = 100_000_000      # room for a big employer's whole feed. It keeps a bad site from filling the memory
+PRIVATE = tuple(map(ipaddress.ip_network, ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+                                           "192.168.0.0/16", "::/128", "::1/128", "fc00::/7", "fe80::/10")))
 REFUSED = {403, 429, 999}     # "too many requests", or blocked
 RETRY = {429, 999, 500, 502, 503, 504}
 
 
 # ---------- fetching ----------
+
+def private(host):
+    """Is this the computer itself, or something on its own network? A job posting has no business there."""
+    host = host.split("%")[0].rstrip(".")
+    with contextlib.suppress(OSError, ValueError):
+        host = socket.inet_ntoa(socket.inet_aton(host))     # 127.1 and 2130706433 are this computer too
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host == "localhost" or host.endswith(".localhost")
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return any(ip in net for net in PRIVATE)
+
+
+class _NotAllowed(Exception):
+    pass
+
+
+def _looked_at(connection):
+    """The same connection, but it checks where it really got to before anything is sent. A name or a forward can't hide that."""
+    class LookedAt(connection):
+        def connect(self):
+            super().connect()
+            if private(self.sock.getpeername()[0]):
+                self.close()
+                raise _NotAllowed
+    return LookedAt
+
+
+class _WebHandler(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
+    def do_open(self, connection, req, **kw):
+        if not (req.has_proxy() or req._tunnel_host):
+            connection = _looked_at(connection)
+        else:       # a proxy looks the name up itself, and is often on the own network, so only the name can be checked
+            name = urllib.parse.unquote(req._tunnel_host or urllib.parse.urlsplit(req.full_url).netloc)
+            if private(urllib.parse.urlsplit("//" + name).hostname or ""):
+                raise _NotAllowed
+        return super().do_open(connection, req, **kw)
+
+
+class _Forward(urllib.request.HTTPRedirectHandler):
+    def http_error_302(self, req, fp, code, msg, headers):
+        fp.close()      # or a forwarding answer is read into memory whole, however big it is
+        return super().http_error_302(req, fp, code, msg, headers)
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+
+def read_most(answer, most):
+    """The answer, or one byte more than most. In pieces: Python 3.9 reserves all the room that it is asked for, for every page."""
+    got = bytearray()
+    while len(got) <= most:
+        piece = answer.read(min(most + 1 - len(got), 1 << 20))
+        if not piece:
+            break
+        got += piece
+    return bytes(got)
+
+
+def open_web(request, timeout=30):
+    """Like urllib.request.urlopen, but only for web pages: no files, no FTP, nothing on the user's own network."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (urllib.request.ProxyHandler, urllib.request.UnknownHandler, _WebHandler, _Forward,
+                    urllib.request.HTTPDefaultErrorHandler, urllib.request.HTTPErrorProcessor):
+        opener.add_handler(handler())
+    return opener.open(request, timeout=timeout)
+
 
 class PoliteClient:
     """Fetches pages one at a time. Keeps a minimum gap between requests to one site, and waits and asks again
@@ -81,7 +154,7 @@ class PoliteClient:
     stops asking that site. It also stops when its time is up."""
 
     def __init__(self, pace=PACE, waits=(10, 30), give_up_after=3, long_break=90, max_seconds=None,
-                 language="en-US,en;q=0.9", opener=urllib.request.urlopen, sleep=time.sleep, clock=time.monotonic):
+                 language="en-US,en;q=0.9", opener=open_web, sleep=time.sleep, clock=time.monotonic):
         self.pace, self.waits = float(pace), tuple(waits)
         self.give_up_after, self.long_break, self.rested = give_up_after, long_break, set()
         self.host_pace = {}           # host -> its own gap in seconds
@@ -117,8 +190,10 @@ class PoliteClient:
         finally:
             self.deadline = before
 
-    def _send(self, url, data):
+    def _send(self, url, data, most):
         """-> (status, body, seconds the site asked us to wait or None). Status 0 is a network error."""
+        if urllib.parse.urlsplit(url).scheme not in ("http", "https"):      # a file: link can reach a network share
+            return NOT_ALLOWED, "", None
         headers = {"User-Agent": UA, "Accept-Language": self.language}
         body = None
         if data is not None:
@@ -129,14 +204,21 @@ class PoliteClient:
         try:
             with self.opener(urllib.request.Request(url, data=body, headers=headers), timeout=30) as r:
                 self.last_url = getattr(r, "url", None) or url
-                return r.status, r.read().decode("utf-8", "replace"), None
+                raw = read_most(r, most)
+                if len(raw) > most:
+                    return TOO_BIG, "", None
+                if getattr(r, "length", None):      # the line dropped before the end
+                    return 0, "", None
+                return r.status, raw.decode("utf-8", "replace"), None
+        except _NotAllowed:
+            return NOT_ALLOWED, "", None
         except urllib.error.HTTPError as e:
             wait = (e.headers.get("Retry-After") or "") if e.headers else ""
             return e.code, "", int(wait) if wait.strip().isdigit() else None
         except Exception as e:  # timeout, DNS, dropped connection
             return NO_CERTIFICATES if "CERTIFICATE_VERIFY_FAILED" in str(e) else 0, "", None
 
-    def get(self, url, data=None):
+    def get(self, url, data=None, most=MOST_BYTES):
         """-> (status, body). STOPPED means no request was sent."""
         host = self.host(url)
         if self.stopped(url):
@@ -146,7 +228,7 @@ class PoliteClient:
             if self.out_of_time(gap):
                 return STOPPED, ""
             self.sleep(gap)
-        status, body, asked = self._send(url, data)
+        status, body, asked = self._send(url, data, most)
         for wait in self.waits:
             if status not in RETRY and status != 0:
                 break
@@ -154,7 +236,7 @@ class PoliteClient:
             if wait > 120 or self.out_of_time(wait):
                 break
             self.sleep(wait)
-            status, body, asked = self._send(url, data)
+            status, body, asked = self._send(url, data, most)
         self.last[host] = self.clock()
         if status in REFUSED:
             self.refusals += 1
@@ -290,12 +372,48 @@ REGIONS = dict(x.split(" ", 1) for x in (
     "IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|"
     "NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|"
     "TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming|AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|"
-    "NS Nova Scotia|ON Ontario|PE Prince Edward Island|QC Quebec|SK Saskatchewan|UK United Kingdom|USA United States|US United States").split("|"))
+    "NS Nova Scotia|ON Ontario|PE Prince Edward Island|QC Quebec|SK Saskatchewan|UK United Kingdom|USA United States|US United States|"
+    "NSW New South Wales|QLD Queensland|VIC Victoria|TAS Tasmania|ACT Australian Capital Territory").split("|"))
+# Two letters can also mean a country or an Australian state: "Berlin, DE" is not in Delaware. The town tells. A short list, extend it.
+BY_TOWN = {
+    "DE": ("Germany", "berlin|hamburg|munich|m\u00fcnchen|cologne|k\u00f6ln|frankfurt(?: am main)?|stuttgart|d\u00fcsseldorf|dusseldorf|leipzig|dresden|hannover|hanover|nuremberg|walldorf"),
+    "NL": ("Netherlands", "amsterdam|rotterdam|the hague|den haag|utrecht|eindhoven|groningen|tilburg|breda|nijmegen|haarlem|arnhem|amersfoort"),
+    "CA": ("Canada", "toronto|vancouver|montreal|montr\u00e9al|ottawa|calgary|edmonton|winnipeg|mississauga|brampton|halifax|markham|kitchener|saskatoon|regina"),
+    "IN": ("India", "mumbai|bangalore|bengaluru|delhi|hyderabad|pune|chennai|gurgaon|gurugram|noida|kolkata|ahmedabad|jaipur"),
+    "IL": ("Israel", "tel aviv(?:-yafo)?|jerusalem|haifa|herzliya|petah tikva|netanya|ra'anana|rehovot"),
+    "ID": ("Indonesia", "jakarta|surabaya|bandung|medan|denpasar"),
+    "AR": ("Argentina", "buenos aires|c\u00f3rdoba|cordoba|rosario|mendoza"),
+    "CO": ("Colombia", "bogot\u00e1|bogota|medell\u00edn|medellin|cali|barranquilla|cartagena"),
+    "PE": ("Peru", "lima|arequipa|trujillo|cusco"),
+    "MA": ("Morocco", "casablanca|rabat|marrakech|marrakesh|tangier|agadir"),
+    "WA": ("Western Australia", "perth|fremantle|joondalup|mandurah|bunbury|geraldton|kalgoorlie|karratha"),
+    "SA": ("South Australia", "adelaide|mount gambier|whyalla|port augusta"),
+    "NT": ("Northern Territory", "darwin|alice springs|palmerston"),
+    "MT": ("Malta", "valletta|birkirkara|sliema|mosta|qormi"),
+    "SK": ("Slovakia", "bratislava|ko\u0161ice|kosice|\u017eilina|zilina|nitra|pre\u0161ov|presov|trnava|bansk\u00e1 bystrica|banska bystrica")}
+_PROVINCE = "|".join(f"{c}|{REGIONS[c]}" for c in "AB BC MB NB NL NS ON PE QC SK".split()) + "|Qu\u00e9bec"
+_INDIA = "maharashtra|karnataka|telangana|tamil nadu|haryana|uttar pradesh|west bengal|gujarat|rajasthan"
+
+
+def by_town(before, code):
+    """'Berlin' and 'DE' -> 'Germany'. '' when the town doesn't tell: it stands right before the code, or with only its state between."""
+    name, towns = BY_TOWN.get(code, ("", ""))
+    return name if name and re.search(rf"(?<!\w)(?:{towns})(?: area)?(?:\s*,\s*(?:\w{{2,3}}|{_INDIA}))?\s*$", before, re.I) else ""
 
 
 def full_place(name):
-    """'Houston, TX' and 'houston tx' -> 'Houston, Texas'."""
-    return re.sub(rf"(?:\s*,\s*|(?<=\w)\s+)({'|'.join(REGIONS)})(?=\s*(?:,|$))", lambda m: ", " + REGIONS[m.group(1).upper()], name.strip(), flags=re.I)
+    """'Houston, TX' and 'houston tx' -> 'Houston, Texas'. 'Berlin, DE' -> 'Berlin, Germany'."""
+    name = name.strip()
+
+    def long(m):
+        code, before = m.group(1).upper(), name[:m.start()]
+        if code == "CA" and re.search(rf"\w[\s,]+(?:{_PROVINCE})$", before, re.I):      # "Toronto, ON, CA"
+            return ", Canada"
+        if code == "VIC" and re.search(r"\bport$", before, re.I):      # "Port Vic" is a town
+            return m.group(0)
+        full = by_town(before, code) or REGIONS.get(code)
+        return ", " + full if full else m.group(0)
+    return re.sub(rf"(?:\s*,\s*|(?<=\w)\s+)({'|'.join({**REGIONS, **BY_TOWN})})(?=\s*(?:,|$))", long, name, flags=re.I)
 
 
 def place_parts(name):
@@ -341,17 +459,17 @@ class LinkedIn:
 
     def _look_up(self, kind, name):
         """-> {"id", "name"}, None when LinkedIn doesn't know the name, or False when it could not be asked."""
-        key = f"{kind}:{' '.join(name.lower().split())}"
+        full = full_place(name) if kind == "GEO" else name
+        key = f"{kind}:{' '.join(full.lower().split())}"      # written out, so an old answer about "Berlin, DE" is not used
         if key in self.lookups:
             return self.lookups[key]
         hits = self._offers(kind, name)
         if hits is None:
             return False
-        full = full_place(name) if kind == "GEO" else name
         if full != name:
-            town = place_parts(full)[0]
+            town, last = place_parts(full)[0], place_parts(full)[-1]
             first = lambda h: place_parts(h["displayName"])[0]
-            if town not in map(first, hits):
+            if not any(first(h) == town and last in place_parts(h["displayName"]) for h in hits):     # "Berlin, DE" can answer Delaware
                 more = self._offers(kind, full)
                 if more is None:
                     return False
@@ -468,6 +586,10 @@ def explain(status):
                 "'Install Certificates.command', and run this again")
     if status == 0:
         return "no connection"
+    if status == NOT_ALLOWED:
+        return "this is not a public web address"
+    if status == TOO_BIG:
+        return "the answer was too big to read"
     if status in REFUSED:
         return f"LinkedIn refused it (HTTP {status})"
     return f"HTTP {status}"

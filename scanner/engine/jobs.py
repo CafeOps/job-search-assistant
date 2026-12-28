@@ -27,9 +27,11 @@ def make_job(source, board, job_id, title, company, location, published="", link
     if extra.get("extra_loc"):      # some sites send {"name": "Boston"} where others send "Boston"
         name = lambda x: x if isinstance(x, str) else name(x.get("name") or x.get("location") or "") if isinstance(x, dict) else ""
         extra["extra_loc"] = [text(name(x)) for x in extra["extra_loc"] if name(x)]
+    # Each of these is one line in the digest. A headline is not: it can stand in for the text of the ad.
+    extra = {k: " ".join(v.splitlines()).strip() if isinstance(v, str) and k != "headline" else v for k, v in extra.items()}
     return {"source": source, "id": full, "title": text(title), "company": text(company),
             "location": text(location), "published_at": str(published or ""), "updated_at": str(updated or ""),
-            "link": str(link or ""), "desc": paragraphs(desc), "flags": [], **extra}
+            "link": "".join(str(link or "").splitlines()).strip(), "desc": paragraphs(desc), "flags": [], **extra}
 
 
 def absorb(j, twin):
@@ -167,9 +169,25 @@ def text_mark(desc):
     return hashlib.sha1(letters[:2000].encode()).hexdigest()[:10] if len(letters) > 100 else ""
 
 
+def same_text(a, b):
+    """Is one ad a copy of the other? A copy may be cut short, laid out differently or have lines added around it. One other
+    word inside can mean another opening: days for nights."""
+    short, long = sorted((re.sub(r"[\W_]+", "", (x or "").lower()) for x in (a, b)), key=len)
+    return bool(short) and (short == long or len(short) >= 150 and short in long)    # a few words prove nothing, unless they are all there is
+
+
+def look_alike(a, b):
+    """One employer and title, on two sites, in what could be one place."""
+    # A long title is a name of its own when one site is vague about the place ("Hybrid", "Head office"). But Boston is not Chicago.
+    named = len(norm_title(a["title"]).split()) >= 5
+    return (a["source"] != b["source"] and title_key(a) == title_key(b) and not other_state(a, b)
+            and (same_place(a, b) or (named and (vague(a) or vague(b)))))
+
+
 def merge_duplicates(cands, rank):
     """The same job found on two sites is kept once: the copy from the best source, with its gaps filled from
-    the other. Postings in different cities, or two postings on one site, are separate jobs.
+    the other. Postings in different cities, two postings on one site, or two texts that differ, are separate jobs.
+    A copy whose text isn't there yet can't be told apart, so it stays until it was opened.
     rank(source) -> lower is better. -> (kept, dropped)."""
     groups = {}
     for j in cands:
@@ -179,9 +197,7 @@ def merge_duplicates(cands, rank):
         group.sort(key=lambda j: (rank(j["source"]), not j.get("desc")))
         mine = []
         for j in group:
-            # A long title is a name of its own when one site is vague about the place ("Hybrid", "Head office"). But Boston is not Chicago.
-            named = len(norm_title(j["title"]).split()) >= 5
-            twin = next((k for k in mine if k["source"] != j["source"] and not other_state(k, j) and (same_place(k, j) or (named and (vague(k) or vague(j))))), None)
+            twin = next((k for k in mine if look_alike(k, j) and same_text(k.get("desc"), j.get("desc"))), None)
             if twin is None:
                 mine.append(j)
                 continue

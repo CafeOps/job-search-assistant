@@ -1,6 +1,6 @@
 {
   "keywords": ["care assistant", "support worker", "healthcare assistant"],
-  "wanted_titles": ["care assistant", "support worker", "healthcare assistant", "care", "support", "healthcare"],
+  "wanted_titles": ["care assistant", "support worker", "healthcare assistant", "carer", "care worker", "care support assistant", "healthcare support", "care staff", "care practitioner", "care companion", "care professional", "hca", "care and support", "care & support", "care aide", "care associate"],
   "title_exclude_words": ["manager", "nurse", "senior"],
   "linkedin": {"enabled": true, "searches": [{"location": "Sheffield, England, United Kingdom", "distance": 15}]},
   "skills": ["personal care", "dementia", "medication", "driving licence", "NVQ"],

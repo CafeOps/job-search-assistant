@@ -1,6 +1,7 @@
 import argparse
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,12 +11,25 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import email_setup  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scanner"))
+import send_email  # noqa: E402
+from engine import mailbox  # noqa: E402
+
+WORKS = {"mode": "smtp", "from": "old@example.com", "to": "old@example.com", "smtp_host": "smtp.mail.yahoo.com", "smtp_port": 465,
+         "subject_prefix": "Mine"}
 
 
 def args(**kw):
     base = dict(provider="gmail", sender="me@gmail.com", to=None, smtp_host=None, smtp_port=None)
     base.update(kw)
     return argparse.Namespace(**base)
+
+
+def failed(cmd, check):
+    """What subprocess.run does when pip says no."""
+    if check:
+        raise subprocess.CalledProcessError(1, cmd)
+    return mock.Mock(returncode=1)
 
 
 class EmailSetupTests(unittest.TestCase):
@@ -48,7 +62,171 @@ class EmailSetupTests(unittest.TestCase):
         data = json.loads(self.cfg.read_text(encoding="utf-8"))
         self.assertEqual(data["keywords"], ["x"])
         self.assertEqual(data["email"]["subject_prefix"], "Mine")
-        self.assertEqual(data["email"]["from"], "me@gmail.com")
+        self.assertEqual(data["email"]["new"]["from"], "me@gmail.com")
+
+    def on_file(self):
+        return json.loads(self.cfg.read_text(encoding="utf-8"))["email"]
+
+    def run_main(self, flag, code=0):
+        """-> (what it printed, how it ended). The test email and the password store are pretended."""
+        out, ended = io.StringIO(), None
+        with mock.patch.object(sys, "argv", ["x", flag]), redirect_stdout(out), \
+                mock.patch.object(email_setup.subprocess, "run", return_value=mock.Mock(returncode=code)), \
+                mock.patch.object(email_setup, "ensure_keyring", mock.Mock), \
+                mock.patch.object(email_setup, "gui_available", lambda: True), \
+                mock.patch.object(email_setup, "password_box", lambda sender: "abcd"):
+            try:
+                email_setup.main()
+            except SystemExit as e:
+                ended = e.code
+        return out.getvalue(), ended
+
+    def test_the_daily_email_stays_off_until_it_is_turned_on(self):
+        for before in ({}, {"email": {"mode": "none", "open_list": True}}):
+            self.cfg.write_text(json.dumps(before), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                email_setup.configure(args())
+            self.assertEqual(self.on_file()["mode"], "none", before)
+            self.run_main("--password")
+            self.run_main("--test")
+            self.assertEqual(self.on_file()["mode"], "none", before)
+            waiting = self.on_file()
+            new = waiting.pop("new")
+            self.run_main("--turn-on")
+            self.assertEqual(self.on_file(), {**waiting, **new, "mode": "smtp"})
+
+    def test_an_email_through_a_mail_connector_goes_on(self):
+        for mode in ("claude", "codex"):
+            self.cfg.write_text(json.dumps({"email": {"mode": mode}}), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                email_setup.configure(args())           # for example to read the job alert emails
+            self.assertEqual(self.on_file()["mode"], mode)
+            said = out.getvalue() + self.run_main("--test")[0] + self.run_main("--test", code=1)[0]
+            self.assertEqual(said.count("still goes through the mail connector"), 3, said)
+            self.assertNotIn("stays off", said)
+            self.assertIn("--turn-on", said)
+            self.assertEqual(self.on_file()["mode"], mode)
+            self.run_main("--turn-on")
+            self.assertEqual(self.on_file()["mode"], "smtp")
+
+    def configure(self, **kw):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            email_setup.configure(args(**kw))
+        return out.getvalue()
+
+    def test_a_new_setup_stays_apart_until_it_is_turned_on(self):
+        private = {"mode": "claude", "to": "private@example.org"}
+        first_version = {k: v for k, v in WORKS.items() if k != "mode"}
+        for before, goes in ((WORKS, "still goes to old@example.com"), (first_version, "still goes to old@example.com"),
+                             (private, "still goes through the mail connector")):
+            self.cfg.write_text(json.dumps({"email": before}), encoding="utf-8")
+            said = self.configure(to="alerts@example.org")
+            self.assertIn(goes, said)
+            used = self.on_file()
+            self.assertEqual(used.pop("new"), {"from": "me@gmail.com", "to": "alerts@example.org", "smtp_host": "smtp.gmail.com",
+                                               "smtp_port": 465})
+            seen = {"from": "me@gmail.com", "smtp_host": "smtp.gmail.com"} if before is private else {}
+            self.assertEqual(used, {"subject_prefix": "Job picks", **before, **seen})
+            self.assertIn(goes, self.run_main("--test")[0])
+            self.assertIn("--turn-on", self.run_main("--test")[0])
+
+    def test_while_the_password_sends_nothing_the_kit_still_knows_the_new_address(self):
+        for before in ({"mode": "none", "to": "sam@example.net"}, {"mode": "claude", "to": "private@example.org"}):
+            self.cfg.write_text(json.dumps({"email": before}), encoding="utf-8")
+            self.configure(sender="typo@gmail.com")
+            self.configure()
+            used = self.on_file()
+            self.assertEqual((used["mode"], used["to"], used["smtp_host"]), (before["mode"], before["to"], "smtp.gmail.com"))
+            with mock.patch.object(mailbox, "saved_password", lambda address: "abcd"):
+                box = mailbox.open_box(argparse.Namespace(job_alerts={}, email=used), None)
+            self.assertEqual(box.address, "me@gmail.com")
+            with mock.patch.object(send_email.paths, "data_dir", lambda: self.cfg.parent), self.assertRaises(SystemExit):
+                send_email.load_email_config()          # there is no port, so nothing can be sent with these
+
+    def test_the_saved_password_names_its_address(self):
+        for before, waits in (({"mode": "none"}, False), (WORKS, True)):
+            self.cfg.write_text(json.dumps({"email": before}), encoding="utf-8")
+            self.configure()
+            said = self.run_main("--password")[0]
+            self.assertIn("Password for me@gmail.com saved", said)
+            self.assertEqual("run --configure with it first" in said, waits, said)
+
+    def test_the_password_goes_to_no_other_server(self):
+        store = {(email_setup.SERVICE, "me@gmail.com"): "abcdefgh", (email_setup.SERVICE + "-server", "me@gmail.com"): "smtp.gmail.com"}
+        fake = mock.Mock(get_password=lambda service, name: store.get((service, name)))
+        box = lambda host: mailbox.open_box(argparse.Namespace(job_alerts={"imap_host": host}, email={"from": "me@gmail.com"}), None)
+        with mock.patch.dict(sys.modules, keyring=fake):
+            self.assertEqual(send_email.get_password("me@gmail.com", "smtp.gmail.com"), "abcdefgh")
+            self.assertEqual(box("imap.gmail.com").password, "abcdefgh")
+            with self.assertRaises(SystemExit) as stop:
+                send_email.get_password("me@gmail.com", "smtp.example.net")
+            self.assertIn("Nothing was sent", str(stop.exception))
+            with self.assertRaises(mailbox.MailError):
+                box("imap.example.net")
+            del store[email_setup.SERVICE + "-server", "me@gmail.com"]          # saved with an earlier version
+            self.assertEqual(send_email.get_password("me@gmail.com", "smtp.example.net"), "abcdefgh")
+
+    def test_the_password_and_the_test_email_use_the_new_settings(self):
+        self.cfg.write_text(json.dumps({"email": WORKS}), encoding="utf-8")
+        self.configure()
+        keyring, sent = mock.Mock(), []
+        with mock.patch.object(sys, "argv", ["x", "--password"]), redirect_stdout(io.StringIO()), \
+                mock.patch.object(email_setup, "ensure_keyring", lambda: keyring), \
+                mock.patch.object(email_setup, "gui_available", lambda: True), \
+                mock.patch.object(email_setup, "password_box", lambda sender: "abcd efgh"):
+            email_setup.main()
+        self.assertEqual([c.args for c in keyring.set_password.call_args_list], [(email_setup.SERVICE, "me@gmail.com", "abcdefgh"),
+                                                                                 (email_setup.SERVICE + "-server", "me@gmail.com", "smtp.gmail.com")])
+        digest = self.cfg.parent / "digest.txt"
+        digest.write_text("Batch: 1\n", encoding="utf-8")
+        with mock.patch.object(send_email.paths, "data_dir", lambda: self.cfg.parent), redirect_stdout(io.StringIO()), \
+                mock.patch.object(send_email, "send", lambda email, subject, body: sent.append((email["from"], email["to"], subject))):
+            for words in (["--test"], ["--digest", str(digest), "--batch", "1"]):
+                with mock.patch.object(sys, "argv", ["x", *words]):
+                    send_email.main()
+        self.assertEqual([x[:2] for x in sent], [("me@gmail.com", "me@gmail.com"), ("old@example.com", "old@example.com")])
+        self.assertTrue(all(x[2].startswith("Mine") for x in sent), sent)
+
+    def test_the_stand_ins_of_the_example_do_not_stay(self):
+        example = json.loads((Path(__file__).resolve().parents[2] / "scanner" / "config.example.json").read_text(encoding="utf-8"))
+        self.cfg.write_text(json.dumps(example), encoding="utf-8")
+        self.configure()
+        self.assertNotIn("you@example.com", json.dumps(self.on_file()))
+        self.assertEqual(self.on_file()["mode"], "none")
+
+    def test_remove_takes_out_the_old_and_the_new_password(self):
+        self.cfg.write_text(json.dumps({"email": WORKS}), encoding="utf-8")
+        self.configure()
+        keyring = mock.Mock()
+        with mock.patch.object(email_setup, "ensure_keyring", lambda: keyring), redirect_stdout(io.StringIO()):
+            email_setup.remove()
+        self.assertEqual({c.args[1] for c in keyring.delete_password.call_args_list}, {"me@gmail.com", "old@example.com"})
+
+    def test_each_step_says_what_comes_next(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            email_setup.configure(args())
+        self.assertIn("stays off", out.getvalue())
+        self.assertIn("--password", out.getvalue())
+        self.assertIn("--test", self.run_main("--password")[0])
+        said, code = self.run_main("--test")
+        self.assertIn("--turn-on", said)
+        self.assertEqual(code, 0)
+        said, code = self.run_main("--test", code=1)
+        self.assertNotIn("--turn-on", said)
+        self.assertIn("stays off", said)
+        self.assertEqual(code, 1)
+        self.assertIn("docs/06", self.run_main("--turn-on")[0])
+        self.assertEqual(self.run_main("--test"), ("", 0))          # it is on already, so there is nothing to add
+
+    def test_nothing_to_turn_on_before_the_setup(self):
+        for before in (None, {"email": {"mode": "none"}}):
+            if before:
+                self.cfg.write_text(json.dumps(before), encoding="utf-8")
+            self.assertIn("--configure", str(self.run_main("--turn-on")[1]), before)
+            self.assertEqual(self.cfg.exists() and json.loads(self.cfg.read_text(encoding="utf-8")), before or False)
 
     def test_spaces_stripped_only_for_gmail(self):
         gmail = {"email": {"smtp_host": "smtp.gmail.com"}}
@@ -73,6 +251,12 @@ class DepsAndRefusalTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     email_setup.configure(args())
             self.assertFalse(cfg.exists())
+
+    def test_a_failed_install_ends_in_plain_words(self):
+        with mock.patch.object(email_setup.subprocess, "run", side_effect=lambda cmd, check=False: failed(cmd, check)), \
+                redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm:
+            email_setup.install_deps()
+        self.assertIn("lines above say why", str(cm.exception))
 
     def test_password_refused_when_not_interactive(self):
         class WinVaultKeyring:

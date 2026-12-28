@@ -1,10 +1,10 @@
 # Handoff: submit John Smith's application to Northwind Clinics, Office Administrator, req 4471
 
-Authorization (also in AUTHORIZATIONS.md): John asked on 2027-02-07 ("Submit my application to Northwind Clinics for Office Administrator, req 4471, after your own final check. Use the approved resume and these answers. This permission is for this application only.").
+Authorization (also in AUTHORIZATIONS.md): John asked on 2026-12-11 ("Submit my application to Northwind Clinics for Office Administrator, req 4471, after your own final check. Use the approved resume and these answers. This permission is for this application only.").
 - Prepare: yes
 - Submit: yes, once John has seen the summary of the filled-in form and said go
 Questions go to: the session that prepared this.
-Facts come from the req 4471 posting (2027-02-06) and John's answers (2027-01-13 to 2027-02-07).
+Facts come from the req 4471 posting (2026-12-10) and John's answers (2026-11-16 to 2026-12-11).
 
 ## The job
 - Title, company, req number: Office Administrator, Northwind Clinics, 4471.
@@ -14,6 +14,7 @@ Facts come from the req 4471 posting (2027-02-06) and John's answers (2027-01-13
 
 ## Files
 - Resume to upload: examples/john-smith/John_Smith_Resume.pdf (real setup: <data>/resume/live/John_Smith_Resume.pdf). Never upload from history folders. Check that it opens and matches the approved resume.md.
+- Cover letter, only if the form has a place for one: the PDF built from examples/john-smith/cover-letter.md (real setup: <data>/cover-letters/John_Smith_Cover_Letter_northwind_clinics_4471.pdf).
 
 ## Sign-in
 The user signs in or creates the account. Never type, invent or store a password. Stop at any
@@ -50,7 +51,7 @@ Remove extra rows autofill invents.
 "Prefer not to answer" unless the user says otherwise.
 
 ## Submit
-- Before submitting: show John one screen with what the form now says, and wait for their go. Check company, req, location, live PDF, salary answer, work history and consent boxes. Decline optional talent communities and alerts. Stop for a missing file, a changed material requirement, an unsupported answer or a verification code.
+- Before submitting: show John one screen with what the form now says, and wait for their go. Check company, req, location, live PDF, cover letter, salary answer, work history and consent boxes. Decline optional talent communities and alerts. Stop for a missing file, a changed material requirement, an unsupported answer or a verification code.
 - After: Screenshot the confirmation, look for the confirmation email, and update the existing req 4471 row in PIPELINE.md with the actual submission time and confirmation reference. Do not add a duplicate row.
 
 ## Don't

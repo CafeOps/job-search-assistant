@@ -24,7 +24,7 @@ connected in their app. Browser control needs the readiness test below.
 | Network | the job scan | the user runs the scan on their computer |
 | Scheduler | the daily run | the user runs the scan when they want it |
 | Password store plus a window or terminal | daily email by app password, reading job alert emails | mail connector, or digest-only |
-| Mail connector (Gmail connected in ChatGPT or Claude settings) | daily email without a stored password, "check my replies" | app password, or digest-only |
+| Mail connector (Gmail connected in ChatGPT or Claude settings) | "check my replies", and with Claude the daily email without a stored password | app password, or digest-only |
 | Browser control | filling in applications | application packet the user fills in |
 
 ## The daily email: pick one
@@ -34,23 +34,29 @@ connected in their app. Browser control needs the readiness test below.
    `--configure --provider gmail --from <sender> --to <recipient>`. The user makes an app password (Gmail: turn
    on 2-Step Verification, then https://myaccount.google.com/apppasswords. Work, school and security-key-only
    accounts often can't, and Outlook.com accounts are often refused), runs `--password` themselves and pastes it into the box
-   that opens. The password never goes through the chat. Then an approved `--test`.
-2. **Mail connector** (nothing to set up beyond connecting Gmail in the app). The scheduled run asks
-   the app's command line to send the digest file:
-   - Claude: `scanner/run.ps1 -Mail claude` or `MAIL=claude bash scanner/run.sh` (runs `claude -p`). Check the
-     Gmail tool's name with `/mcp` in Claude Code and set `email.claude_tool` if it differs.
-   - ChatGPT: `scanner/run.ps1 -Mail codex` or `MAIL=codex bash scanner/run.sh` (runs `codex exec` with the
-     ChatGPT Gmail connector).
+   that opens. The password never goes through the chat. Then an approved `--test`. `--configure` writes the new
+   settings aside: `--password` and `--test` use them, and the daily email goes on as before (a first setup: no email)
+   until the user says the test arrived. Then run `--turn-on`.
+2. **Claude's mail connector** (nothing to set up beyond connecting Gmail in the Claude app): `scanner/run.ps1 -Mail claude`
+   or `MAIL=claude bash scanner/run.sh`. It runs `claude -p`, so it needs a current Claude Code (`claude update`). Check
+   the Gmail tool's name with `/mcp` in Claude Code and set `email.claude_tool` if it differs. The tool has to take `to`,
+   `subject` and `body`. A mail server of your own has to be added with `claude mcp add --scope user`: without that,
+   it belongs to one folder and the daily run doesn't find it.
 
-   Both use the default model unless `email.ai_model` is set. Know the trade-off: this route passes text
-   read from job sites through an AI that can send mail. SMTP sends with plain Python and no AI in the loop. Picks count as sent only when the command exits
-   cleanly and prints exactly `SENT`.
+   Job ads are written by strangers, so the AI never reads the list. It starts without tools for files or commands and
+   only makes the send call. A hook (a fixed step that Claude Code runs before the call) puts the address from the
+   settings, the subject and the list into it. The kit approves no other tool call. It uses the default model unless
+   `email.ai_model` is set. Picks count as sent only when the command exits cleanly and prints exactly `SENT`.
 
    Prove it once before you rely on it. Gmail working in the chat doesn't prove the command-line run has it.
-   First, in a fresh PowerShell or Terminal, check that the command exists (`Get-Command codex` or
-   `Get-Command claude`, Mac `which codex`): the scheduled task can only run what is on the PATH. Then do
-   one approved real run (`scanner\run.ps1 -Mail codex`). It fails safe: with no `SENT` line it stops with
-   a failure that `--status` and the next digest show, and the picks stay queued. If it fails, use the app password.
+   First, in a fresh PowerShell or Terminal, check that the command exists (`Get-Command claude`, Mac
+   `which claude`): the scheduled task can only run what is on the PATH. Then do one approved real run
+   (`scanner\run.ps1 -Mail claude`) and look at the email. It fails safe: with no `SENT` line it stops with a
+   failure that `--status` and the next digest show, and the picks stay queued. If it fails, use the app password.
+
+   **ChatGPT (Codex) can't send the daily email.** `codex exec` can't be held to sending only this list, so words in
+   a job ad could make it read files or write to somebody else. `-Mail codex` stops and says so, and the picks stay
+   queued. Use the app password. A daily schedule that was set up with `-Mail codex` has to be set up again without it.
 3. **Digest-only.** No email. The scan writes the digest file and the picks stay queued until the user has read
    it (`docs/06-daily-scan.md`).
 
@@ -88,6 +94,6 @@ Ask whether they want to pause (keep everything for next time) or remove it all.
 - [ ] **Resume:** from the example profile, `tools/build_resume.py` shows no FAIL, the AI looks at every page
       image, and the bullets map to STORIES and NUMBERS and pass the banned list.
 - [ ] **Screening:** a pasted posting gets the verdict format from `docs/05-jd-screen.md`.
-- [ ] **Daily email:** the connector sends the digest and acknowledges the batch. SMTP and digest-only also work.
+- [ ] **Daily email:** Claude's connector sends the digest and acknowledges the batch. SMTP and digest-only also work.
 - [ ] **Applying:** the readiness test passes, or an application packet is produced.
 - [ ] **No secrets in chat:** no password is ever asked for in the conversation.

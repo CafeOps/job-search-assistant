@@ -1,6 +1,6 @@
 {
   "keywords": ["school secretary", "office administrator", "educational assistant", "custodian"],
-  "wanted_titles": ["school secretary", "office administrator", "educational assistant", "custodian", "secretary", "office", "educational"],
+  "wanted_titles": ["school secretary", "office administrator", "educational assistant", "custodian", "secretary", "education assistant", "office assistant", "office clerk", "office coordinator", "office support", "school office", "school administrator", "school administrative assistant", "office admin", "educational support", "educational aide"],
   "title_exclude_words": ["senior", "director", "principal"],
   "linkedin": {"enabled": true, "searches": [{"location": "Winnipeg, Manitoba, Canada", "distance": 20}]},
   "skills": ["student records", "front office", "first aid", "scheduling"],

@@ -34,8 +34,12 @@ When the log grows, read it for entries with numbers and outcomes and turn the b
 
 - Ask for the messy version first, then: "What did you do, as opposed to the team?"
 - Ask for the number last. Never invent one. Scope works ("every workstation", "all 40 sites").
-- Ask: "Could someone at that company dispute this?" If yes, reword it or mark it interview-only.
-- Stories that make the employer look bad (an outage, a security gap) stay interview-only unless the user says otherwise.
+- Ask: "Could someone at that company dispute this?" If yes, check the proof and reword it to what they can stand
+  behind. Still in doubt: never.
+- An interview is not private. There as on the resume, leave out names, figures and details that aren't theirs to
+  tell. A story that can't be told that way: never.
+- A story that makes the employer look bad (an outage, a security gap) stays off the resume and public pages
+  unless the user, told what it gives away, says otherwise. In an interview they decide whether to tell it.
 - Credit follows the work, not the email cc. Ask before splitting credit with a coworker.
 
 ## Story to bullet

@@ -1,12 +1,13 @@
 # Story bank
 
-Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and resume use settled 2027-01-20.
+Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and resume use settled 2026-11-23. What John added on 2026-12-11, for the letter and the interview practice, has that date.
 
 ## Weekly schedule
 - When / where: Lakeshore Dental Group, Feb 2024.
 - Situation: The staff schedule was drawn on paper each week, and every change meant starting over.
 - Their part: "I built an Excel workbook with everybody's fixed days and filled in the rest from there. I wrote down my planning time before and after."
 - Result: Planning went from 8 hours to 1.5 a week (N01, measured) for 38 front-desk staff and dental assistants at 6 clinics (N02, measured scope).
+- Added 2026-12-11: The hours it freed went into the evening claims check, from June 2024 on.
 - Proof: Planning log, staff list, the workbook itself.
 - Who else was involved: Office manager (approved the new schedule), clinic leads (sent in the fixed days).
 - Lanes: scheduling / Excel / office organization
@@ -20,17 +21,18 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - Proof: Appointment book of both months, old and new texts.
 - Who else was involved: Office manager (approved the wording), front-desk staff (told John what patients asked).
 - Lanes: patient contact / writing / scheduling
-- Use on resume: yes. Approved wording: "Cut missed appointments from 212 to 141 a month, out of about 3,000, with reminder texts that patients can answer"
+- Use on resume: yes. Approved wording: "Rewrote the reminder texts so patients can answer: 212 missed visits in September 2024 became 141 in November"
 
 ## Front-desk procedures
 - When / where: Lakeshore Dental Group, May 2025.
 - Situation: Temporary staff had to ask how everything worked, from the alarm to a broken card terminal.
 - Their part: "I wrote each step down while I did it, and a new colleague tried it without my help. Where they got stuck, I rewrote the step."
+- Added 2026-12-11: "The first one was for the card terminal. It kept freezing, and somebody called me about it almost every week. The new colleague got stuck at the third step, so I rewrote that step." By John's account those calls have stopped. Nobody counted them.
 - Result: 11 procedures written and in use (N04, measured scope). No claim about time saved.
 - Proof: Procedure binder, manager's approval.
 - Who else was involved: Clinic leads (checked the steps for their clinic), a new colleague (tried them out).
 - Lanes: written procedures / training / front desk
-- Use on resume: yes. Approved wording: "Wrote 11 front-desk procedures and trained 9 new staff on them: they run a desk alone after 2 weeks instead of 5", together with the training
+- Use on resume: yes. Approved wording: "Trained 9 new people with the 11 front-desk procedures I wrote, and they run a desk alone after 2 weeks instead of 5", together with the training
 
 ## Claims before sending
 - When / where: Westbrook Physical Therapy, Nov 2022.
@@ -40,7 +42,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - Proof: Insurer's summary, the checklist.
 - Who else was involved: Therapists (added missing notes), the billing company (explained the codes).
 - Lanes: insurance claims / accuracy / billing
-- Use on resume: yes. Approved wording: "Checked every insurance claim against my own checklist: first-time acceptance rose from about 80% to 94% in a year"
+- Use on resume: yes. Approved wording: "Raised first-time acceptance of insurance claims from about 80% to 94% in a year, with a checklist for every claim"
 
 ## Recall letters
 - When / where: Westbrook Physical Therapy, Jan 2023.
@@ -70,7 +72,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - Proof: Training sheets with names, dates and signatures.
 - Who else was involved: Office manager (freed the hours).
 - Lanes: training / front desk
-- Use on resume: yes. Approved wording: "Wrote 11 front-desk procedures and trained 9 new staff on them: they run a desk alone after 2 weeks instead of 5", together with the procedures
+- Use on resume: yes. Approved wording: "Trained 9 new people with the 11 front-desk procedures I wrote, and they run a desk alone after 2 weeks instead of 5", together with the procedures
 
 ## One supply list
 - When / where: Lakeshore Dental Group, Mar 2025.
@@ -97,10 +99,11 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - Situation: People traded shifts by text message, and now and then nobody showed up.
 - Their part: "I made a one-page form that both people sign, and I change the schedule from that."
 - Result: Every swap is on paper. No count of missed shifts was kept, before or after.
+- Added 2026-12-11: "I should have counted the missed shifts first. Now I count before I change something." The first time is under Questions about bills.
 - Proof: The form and a folder with filled-in ones.
 - Who else was involved: Office manager (made the form the rule).
 - Lanes: scheduling / organization
-- Use on resume: no, on the bench since 2027-01-22. A good habit, but nobody counted what it changed. Good for an interview question about people
+- Use on resume: no, on the bench since 2026-11-25. A good habit, but nobody counted what it changed. Good for an interview question about people
 
 ## Unpaid claims
 - When / where: Lakeshore Dental Group, since Jan 2025.
@@ -110,7 +113,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - Proof: Aging reports of both months.
 - Who else was involved: The billing company (sends corrected claims), clinic leads (get missing notes from the dentists).
 - Lanes: insurance claims / billing / follow-up
-- Use on resume: yes. Approved wording: "Follow up on unpaid claims with the billing company every Friday: those over 60 days fell from $52,000 to $17,000"
+- Use on resume: yes. Approved wording: "Cut claims unpaid for over 60 days from $52,000 to $17,000 in 2025, by going through the whole list every Friday"
 
 ## The sixth clinic
 - When / where: Lakeshore Dental Group, Nov 2023 to Jan 2024.
@@ -126,21 +129,23 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - When / where: Lakeshore Dental Group, since Sep 2024.
 - Situation: When somebody at a front desk called in sick, the clinic lead phoned around until the first patients stood there.
 - Their part: "I trained three people from other desks as stand-ins, keep their numbers and hours on one list, and call them in turn."
-- Result: About 6 front-desk sick days a month. In 2026 4 shifts stayed open, because nobody on the list was free (N26, measured).
+- Result: About 6 front-desk sick days a month. In the last 12 months 4 shifts stayed open, because nobody on the list was free (N26, measured).
 - Proof: The schedule workbook with the changes marked.
 - Who else was involved: The stand-ins, and the office manager, who pays them extra hours.
 - Lanes: scheduling / people / work across clinics
-- Use on resume: yes. Approved wording: "Find cover for about 6 front-desk sick days a month from 3 trained stand-ins: only 4 shifts stayed open in all of 2026"
+- Use on resume: yes. Approved wording: "Find cover for about 6 front-desk sick days a month from 3 stand-ins I trained, with only 4 shifts left open in 12 months"
 
 ## Questions about bills
 - When / where: Lakeshore Dental Group, since Mar 2023.
 - Situation: Patients call because they don't understand what the insurance paid and what is left for them.
 - Their part: "I open the claim while they are on the phone and read them line by line what happened. If it is our mistake, I say so and fix it."
+- When the caller is not the patient (added 2026-12-11): "I only talk about a bill with the patient, or with somebody the patient has named on our form. I don't even say whether the person is a patient. They can call themselves, or sign the form. If the caller gets angry or I'm not sure, I ask the office manager." That is the group's rule, from the yearly HIPAA training.
 - Result: About 15 patients a week (N25, estimated). Most questions end in that call, by John's account.
+- Added 2026-12-11: John wants to give patients one page that explains a bill. Since 2026-12-01 every such call gets a tick on a list, and the page waits until there is a number. No count yet.
 - Proof: Notes in Dentrix.
 - Who else was involved: The billing company, when a claim has to be sent again.
 - Lanes: patient contact / billing / phone
-- Use on resume: no, on the bench since 2027-01-22: claims are on the page three times already. Good for an interview question about upset patients
+- Use on resume: no, on the bench since 2026-11-25: claims are on the page three times already. Good for an interview question about upset patients
 
 ## One page for the owners
 - When / where: Lakeshore Dental Group, every month since Jan 2025.
@@ -150,7 +155,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - Proof: The pages of 2025 and 2026.
 - Who else was involved: Office manager (reads it first).
 - Lanes: Excel / reports / work across clinics
-- Use on resume: yes. Approved wording: "Put the numbers of all clinics on one page a month: 2 were full every Friday, and they now open on Saturdays too"
+- Use on resume: yes. Approved wording: "Built a monthly one-page report on 6 clinics. It showed 2 full every Friday, and the owners opened both on Saturdays"
 
 ## Co-pays
 - When / where: Westbrook Physical Therapy, Jun 2021 to Feb 2023.
@@ -160,27 +165,28 @@ Format and prompts: docs/04-story-bank.md. Told by John 2027-01-17. Figures and 
 - Proof: Daily sheets, kept by the clinic.
 - Who else was involved: The colleague at the desk.
 - Lanes: billing / accuracy / front desk
-- Use on resume: yes. Approved wording: "Took in about $1,100 of co-pays a day and balanced the drawer every evening: over $5 off on only 3 days in 20 months"
+- Use on resume: yes. Approved wording: "Took in about $1,100 of co-pays a day, and the cash drawer was off by more than $5 on only 3 evenings in 20 months"
 
 ## From paper to the booking system
 - When / where: Westbrook Physical Therapy, Mar to Jun 2022.
 - Situation: The clinic bought a booking system, and 1,900 patients were still in paper folders.
 - Their part: "I typed them in between two patients, a drawer at a time, and marked every folder that was done."
 - Result: 1,900 files in 4 months (N28, measured). The colleague checked every tenth file, 190 in all, and found 6 mistakes (N33, measured).
-- Proof: The system's import list.
+- Added 2026-12-11: "Four were phone numbers and two were birth dates. A wrong birth date can send a claim back, so I went through the birth dates of all 1,900 again." It took two weeks and brought up 14 more (N35, measured). All were corrected. "Since then I ask somebody to check a sample while I'm still working, not at the end."
+- Proof: The system's import list, the colleague's list and John's own.
 - Who else was involved: Colleague at the desk (checked every tenth file).
 - Lanes: records / accuracy / software
-- Use on resume: yes. Approved wording: "Entered 1,900 paper files into the new booking system in 4 months: a colleague checked 190 and found 6 mistakes"
+- Use on resume: yes. Approved wording: "Entered 1,900 paper files into the new booking system in 4 months, in the gaps between patients at the front desk". The mistakes are for an interview
 
 ## Invoices
 - When / where: Lakeshore Dental Group, since Apr 2025.
 - Situation: Invoices reached the bookkeeper in a pile, and nobody knew which order they belonged to.
 - Their part: "I enter every invoice in QuickBooks Online and compare it with the order: price, amount, clinic. What doesn't fit goes back to the sender."
-- Result: About 60 invoices a month, from supplies to repairs. 31 were wrong in 2026 and got corrected (N31, measured). The possible double charges below are not among them.
+- Result: About 60 invoices a month, from supplies to repairs. 31 were wrong in the last 12 months and got corrected (N31, measured). The possible double charges below are not among them.
 - Proof: The entries under John's user name.
 - Who else was involved: The bookkeeper (signs off and pays).
 - Lanes: QuickBooks / supplies / accuracy
-- Use on resume: yes. Approved wording: "Check about 60 invoices a month against the orders in QuickBooks Online: 31 were wrong in 2026 and got corrected"
+- Use on resume: yes. Approved wording: "Check about 60 invoices a month against the orders in QuickBooks Online, and had 31 wrong ones fixed in 12 months"
 
 ## Double supplier charges
 - When / where: Lakeshore Dental Group, Aug 2026.

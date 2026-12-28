@@ -1,31 +1,58 @@
 # Security and privacy
 
-## What the kit does
+**In short:**
+- It runs on your own computer. There is no account with us, no server of ours, no tracking and no ads.
+- It never asks for money, bank details or your LinkedIn password, and never uses your LinkedIn account.
+- Option 1 only looks for jobs. It can't apply or write to anybody. All it can send is the daily list to yourself, if you set that up.
+- Your answers, lists and letters stay in one folder on your computer. Type 9 in the menu to see where, and how to remove everything.
+- With an AI assistant, the company behind it reads what you tell it, like in any chat.
 
-- Runs on your own computer, from source you can read. No account with us, no server of ours, no tracking.
-- Reads public job pages: LinkedIn, the job services and the employers you choose. LinkedIn sees your search words and the place.
-- Reads your mailbox only if you turn on `job_alerts`: read only, only mail from LinkedIn's alert addresses, and only from a mail server whose
-  certificate is right.
-- Keeps your email app password in your computer's own password store (Windows Credential Manager, macOS Keychain).
-- Keeps your files in a folder you choose, outside the kit. The scan's log stays there too.
-- Asks GitHub once a week for the number of the newest version, nothing else. `"check_updates": false` in the settings turns that off.
-- Downloads a public list of employers once a month, to look employers up on your computer. LinkedIn also sees the names you look for there.
+The rest of this page is the exact list, for anyone who wants to check it against the code.
 
-## What the scan does not do
+## What it opens on the internet
 
-- It never logs in to LinkedIn, and never uses your account or cookies.
-- When a site says "too many requests", it waits, and then stops.
-- It sends nothing by itself, apart from the daily email to you, and only after you set that up. A question for an AI chat is only copied: you paste it.
+| Address | When | What the other side sees |
+|---|---|---|
+| `www.linkedin.com`, the job pages that everybody can open without logging in | each job search | your search words, the place, and your internet address, like any visitor |
+| Job Bank (Canada), NHS Jobs, Teaching Vacancies (England) | each job search, if your place is there | the same |
+| The job pages of employers that you name, on 17 hiring systems like Greenhouse, Workday and Lever | each job search | a normal visit |
+| `storage.stapply.ai`, a public list of employers (21 MB) | when you name an employer, at most once a month | a download, not the name. LinkedIn is asked for the name too, to find its jobs there |
+| `raw.githubusercontent.com` | once a week | a visit: it reads the number of the newest version. `"check_updates": false` in the settings turns it off |
+| `pypi.org`, where Python gets its add-ons | only for the resume builder or the daily email, after your yes | a download of python-docx, pypdf, pypdfium2, Pillow or keyring |
+| Your own mailbox | only if you turn on `job_alerts` | read only, and only mail from LinkedIn's alert addresses |
+| Your own mail server | only if you set up the daily email | the job list, sent to yourself |
+
+A local AI model is asked only after you said yes, and only the one you said yes to. It is on your own computer, unless you wrote another address in the settings.
+
+## What it reads and writes on your computer
+
+| What | When |
+|---|---|
+| One folder that you choose, outside the kit: your answers, lists, letters, resumes and the scan's log | always |
+| A small settings file with the name of that folder | always |
+| Documents, Downloads, Desktop and your own cloud folders | only when an AI looks for old resumes with you (`tools/harvest.py`). It shows a list first and copies what you pick. It never opens a file whose name says pay, tax, bank, contract, medical or the like, and stays out of a company's OneDrive, Dropbox or shared Google drive |
+| Your computer's password store (Windows Credential Manager, macOS Keychain) | only for the app password of the daily email |
+| One daily task | only if you switch the daily search on |
+
+## LinkedIn
+
+LinkedIn offers no official way in for a small program, and its rules don't allow automatic reading. The kit opens only pages that need no login, one at a
+time and slowly, and it stops when LinkedIn says "too many requests". It sends the name of a normal browser along, like most programs that read web pages.
+What can happen: LinkedIn shows nothing for some hours. Your LinkedIn account is not involved, because the kit never uses it. You can leave LinkedIn out:
+`"linkedin": {"enabled": false}` in the settings.
 
 ## When you use an AI assistant
 
-- When you ask, and with your yes each time, it can also search your mail for replies, fill in an application on a page where you are signed in, or
-  send an email whose exact text you approved. You approve every submit. On LinkedIn it only drafts: you paste.
-- The assistant's company processes what it reads, like any chat. With a local model (`local_ai`, `rate_jobs.py`), what you write about yourself stays
-  on your computer. Models that Ollama runs on its own servers are never picked by themselves.
-- Job postings are written by strangers. The kit tells the assistant to treat them as information and never as orders. The `claude` and `codex` email
-  modes pass the list through an AI that can send mail, and with `codex` it can also open files. The `smtp` mode has no AI in it.
+- The company behind it reads what you tell it and what it opens, like in any chat. With a local model, what you write about yourself stays on your computer.
+  Models that Ollama runs on its own servers are never picked by themselves.
+- It can search your mail for replies, fill in an application where you are signed in, or send an email, each time only with your yes. You approve every
+  submit. On LinkedIn it only drafts: you paste.
+- These are instructions that the assistant follows, not a lock. The lock is its own question "Allow?": leave it switched on, and read what it wants to do.
+- Job ads are written by strangers. The kit tells the assistant to treat them as information and never as orders, and to show you when an ad tries that.
+- The daily email has no AI in it when it goes through your mail server. With Claude's mail connector the AI only starts the send call and never reads the
+  list: a fixed step puts the list and your address in. ChatGPT (Codex) can't be held to that, so it doesn't send the daily email.
 
 ## Report a problem
 
-Open an issue that only says "I found a security problem", without details, and you'll get a private way to send them.
+Use the [private form](https://github.com/CafeOps/job-search-assistant/security/advisories/new). Only the maintainer sees it. Please don't open a public issue
+for a security problem.

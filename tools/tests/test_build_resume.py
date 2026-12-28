@@ -1,4 +1,5 @@
 import datetime as dt
+import io
 import json
 import subprocess
 import sys
@@ -68,7 +69,7 @@ class BuildResume(unittest.TestCase):
                             ("Helped 15 patients a week with their bill.", "is an estimate"), ("Led 22 teams.", "22 in")):
             with self.subTest(line):
                 self.assertIn(words, "; ".join(build_resume.check_numbers([line], numbers)))
-        unconfirmed = numbers.replace("| 2027-01-17 | 2027-01-20 |", "| no | |", 1)
+        unconfirmed = numbers.replace("| 2026-11-20 | 2026-11-23 |", "| no | |", 1)
         for state in ("no", "pending"):
             self.assertIn("not confirmed", build_resume.check_numbers(["Planning takes 1.5 hours a week."], unconfirmed.replace("| no | |", f"| {state} | |"))[0])
 
@@ -268,7 +269,7 @@ class BuildResume(unittest.TestCase):
             resume.write_text(SAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
             text.write_text("Dear Hiring Manager,\n\nI plan the week for 14 people.\nI am passionate about [company].\n\nKind regards,\n\nJohn Smith\n", encoding="utf-8")
             with mock.patch.object(build_resume, "make_pdf", lambda docx, pdf: {"ok": True, "pages": 1}), mock.patch.object(build_resume, "render_pages", lambda *a: []), \
-                    mock.patch("builtins.print") as said:
+                    mock.patch("builtins.print") as said, self.assertRaises(SystemExit):
                 build_resume.letter(text)
             page = [p.text for p in docx.Document(str(text.parent / "John_Smith_Cover_Letter_northwind.docx")).paragraphs]
             self.assertEqual((page[0], page[2], page[-1]), ("John Smith", "Dear Hiring Manager,", "John Smith"))
@@ -312,6 +313,124 @@ class BuildResume(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
         self.assertIn("build_resume.py", r.stdout)
+
+    def test_a_folder_name_never_runs(self):
+        """PowerShell ends a text at a curly quote too, so the name of a folder like Ana\u2019s could run as a command."""
+        with tempfile.TemporaryDirectory() as t:
+            word, pdf = Path(t) / "Ana\u2019;Remove-Item x;\u2019s" / "a.docx", Path(t) / "a.pdf"
+            pdf.write_bytes(b"new")
+            answer = subprocess.CompletedProcess([], 0, stdout="WRAP=M\u00fcller\nPAGES=1\n")
+            with mock.patch.object(sys, "platform", "win32"), mock.patch.object(subprocess, "run", return_value=answer) as ran:
+                res = build_resume.make_pdf(word, pdf)
+        self.assertEqual((res["ok"], res["pages"], res["wraps"]), (True, 1, ["M\u00fcller"]))
+        self.assertNotIn("Remove-Item", " ".join(ran.call_args[0][0]))
+        self.assertEqual((ran.call_args[1]["env"]["JHA_DOCX"], ran.call_args[1]["env"]["JHA_PDF"], ran.call_args[1]["encoding"]), (str(word), str(pdf), "utf-8"))
+
+    def test_a_full_disk_does_not_cost_the_live_resume(self):
+        with tempfile.TemporaryDirectory() as t:
+            live, history = Path(t) / "live", Path(t) / "history"
+            live.mkdir()
+            (live / "Sam_Resume.docx").write_bytes(b"approved")
+            new = Path(t) / "Sam_Resume.docx"
+            new.write_bytes(b"new")
+            with mock.patch.object(build_resume.shutil, "copy", side_effect=OSError(28, "disk full")), self.assertRaises(OSError):
+                build_resume.publish([new], live, "Sam_Resume")
+            self.assertEqual((live / "Sam_Resume.docx").read_bytes(), b"approved")
+            for old in ("07_2027-01-01", "100_2027-01-02", "notes"):
+                (history / old).mkdir(parents=True)
+            self.assertTrue(build_resume.publish([new], live, "Sam_Resume").name.startswith("101_"))
+            self.assertEqual([(f.name, f.read_bytes()) for f in live.iterdir()], [("Sam_Resume.docx", b"new")])
+
+    def test_numbers_in_the_name_of_a_form_or_a_norm(self):
+        numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
+        for line in ("Checked the I-9 of each new hire.", "W-4 and W-2s filed on time.", "Sorted the H-1B and H-2A papers.", "Taught K-12 staff the COVID-19 rules.", "Coded in ICD-10.", "Kept to ISO-9001.", "Audited to ISO 9001:2015 and ISO/IEC 27001:2022."):
+            self.assertEqual(build_resume.check_numbers([line], numbers), [], line)
+        for line in ("Cut costs by USD-5,000.", "Saved GBP-250k.", "Grew sales by USD-27M.", "Led a team-27.", "Reached the TOP-27%."):
+            self.assertEqual(len(build_resume.check_numbers([line], numbers)), 1, line)
+
+    def test_only_the_whole_word_is_allowed_again(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "VOICE.md").write_text('## Added by the user\n- AI, flag\n\n## Allowed (don\'t re-flag)\n- Trained, dynamic, "team player"\n', encoding="utf-8")
+            banned = build_resume.read_profile(Path(t))["banned"]
+        self.assertLessEqual({"ai", "flag"}, set(banned))
+        self.assertFalse({"dynamic", "team player"} & set(banned))
+
+    def test_served_with_a_number_is_not_a_weak_verb(self):
+        lazy = lambda line: bool(build_resume.LAZY.match(line))
+        self.assertEqual([lazy(x) for x in ("Served about 300 customers a shift", "Serve up to 80 lunches a day", "Served customers at the till", "Helped 3 customers")], [False, False, True, True])
+
+    def test_bold_results_count_in_every_kind_of_line(self):
+        job = "# Ana Lopez\nBristol\n\n## Experience\n### Clerk | 2019 to Present\n"
+        spots = lambda *lines: dict(build_resume.weak_spots(build_resume.parse(job + "\n".join(f"- {x}" for x in lines))))
+        plain = ["Packed the orders of the day"] * 3
+        self.assertNotIn("Nothing stands out", spots("**Orders:** packed **90 a day**", "**Denials fell to 4%** in a year", "Cut waste by **5%**", *plain))
+        self.assertIn("Nothing stands out", spots("**Orders:** packed all day", "**Stock**: counted it", "**Till:** closed it", *plain))        # a label is not a result
+
+    def test_what_is_refused_and_what_is_only_weak(self):
+        doc = build_resume.parse("# Ana Lopez\nBristol\n\n## Experience\n### Clerk | 2019 to Present\n" + "- Packed the orders of the day\n" * 6)
+        prof = {**build_resume.read_profile(None), "band": (107, 119)}
+        check = lambda fill=0.9, allowed=1, **more: {name: status for name, status, _ in build_resume.gate(doc, prof, {"pages": allowed, "wraps": []}, None, fill, allowed, **more)}
+        for run, status in ((0.84, "FAIL"), (0.86, "WEAK"), (0.91, "PASS")):
+            with mock.patch.object(build_resume, "held_back", lambda *a: (run, [])):
+                self.assertEqual(check()["Right edge"], status)
+        self.assertEqual(check()["Width band 107-119"], "LOOK")
+        self.assertEqual([check(fill, 2)["Page fill"] for fill in (0.45, 0.55, 0.9)], ["FAIL", "PASS", "PASS"])
+        self.assertEqual(check(0.55)["Page fill"], "FAIL")
+        with mock.patch.multiple(build_resume, held_back=lambda d, tier, p: (0.84 if tier == "compact" else 0.86, []), short_lines=lambda *a: []):
+            passes = lambda tier: build_resume.worth(doc, 1, 0.9, tier, short_ok=False)[1]
+            self.assertEqual((passes("compact"), passes("snug")), (False, True))         # not a layout that the gate refuses
+
+    def test_a_full_page_with_short_lines_is_not_called_empty(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "DECISIONS.md").write_text(f'{dt.date.today()} | finished as it is, the user wants to stop: "ok enough" | revisit when: a new job', encoding="utf-8")
+            for row, words in (("Short bullets", "some lines stop early"), ("Page fill", "the page is not full")):
+                with mock.patch.object(build_resume, "gate", lambda *a: [(row, "SHORT", "")]):
+                    self.assertIn(words, self.run_builder(t, "--allow-short"))
+
+    def test_what_stops_a_letter(self):
+        try:
+            import docx  # noqa: F401
+        except ImportError:
+            self.skipTest("python-docx not installed")
+        with tempfile.TemporaryDirectory() as t:
+            text, preview = Path(t) / "cover-letters" / "acme.md", Path(t) / "cover-letters" / "preview"
+            preview.mkdir(parents=True)
+            (preview / "page-1.png").write_bytes(b"the resume")
+            for name in ("VOICE.md", "NUMBERS.md"):
+                (Path(t) / name).write_text((SAMPLE.parent / name).read_text(encoding="utf-8"), encoding="utf-8")
+
+            def build(body, pdf=True):
+                text.write_text(f"# Ana Lopez\nBristol\n\nDear Hiring Manager,\n\n{body}\n", encoding="utf-8")
+                with mock.patch.object(build_resume, "make_pdf", lambda docx, out: {"ok": pdf, "pages": 1 if pdf else None}), mock.patch("builtins.print") as said, \
+                        mock.patch.object(sys, "argv", ["x", "--paper", "a4", "--letter", str(text)]):
+                    try:
+                        build_resume.main()
+                        code = 0
+                    except SystemExit as e:
+                        code = e.code
+                return code, str(said.call_args_list)
+            code, said = build("My plan covers 38 staff. I lead 27 people.")
+            self.assertEqual(code, 0)
+            self.assertIn("27 in 'I lead", said)
+            self.assertNotIn("38 in", said)
+            for body in ("I am passionate.", "I like [company].", "One word. " * 200, "I'm an office administrator for six dental clinics in Chicago."):
+                self.assertEqual(build(body)[0], 1, body[:30])
+            said = build("I plan the routes, and I like to keep a busy front desk calm. I'm an office administrator for six dental clinics in Chicago.")[1]
+            self.assertIn("say it in the user's own way: 'I'm an office administrator", said)          # the sentence that was taken, not the start of its paragraph
+            self.assertEqual(build("I plan the week.", pdf=False)[0], 0)
+            code, said = build("I am passionate.", pdf=False)
+            self.assertEqual((code, "To take out: passionate" in said), (1, True))
+            self.assertEqual((preview / "page-1.png").read_bytes(), b"the resume")
+
+    def test_a_letter_of_another_alphabet_does_not_stop_the_answer(self):
+        """An AI assistant reads the output through a pipe, and on Windows that is cp1252."""
+        def letter(*_):
+            print("27 in '\u0141\u00f3d\u017a'")
+        pipe = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        with mock.patch.object(build_resume, "letter", letter), mock.patch.object(sys, "stdout", pipe), mock.patch.object(sys, "argv", ["x", "--letter", str(SAMPLE)]):
+            build_resume.main()
+            pipe.flush()
+        self.assertIn("\u0141\u00f3d\u017a", pipe.buffer.getvalue().decode("utf-8"))
 
 
 if __name__ == "__main__":

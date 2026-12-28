@@ -50,15 +50,18 @@ never over one the intake already started. Then make it theirs. `scanner/config.
   When one posting lists pay for several places, `pay_prefer_pattern` ("Ontario") and `pay_avoid_pattern` ("US locations") pick the right one.
 - `contracts`: temporary, fixed-term, bank, casual and cover work: `allowed` or not, `min_months`, `contract_to_perm_only`.
 - `exclude_companies`: the current employer, employers they never want. `include_companies`: only LinkedIn employers whose name has one of these words.
-- `exclude_postings`: jobs already applied to, one "Employer | Job title | link" line each. Without the link, every job with that title there is hidden.
+- `exclude_postings`: jobs already applied to, one "Employer | Job title | link" line each (the site's job number works too). That hides this one
+  opening. Another one with the same title there comes with a Flag. No link or number? Write "Employer | Job title |": nothing is hidden, the Flag
+  still comes. "Employer | Job title" without the last bar hides every job with that title there.
 
 **What to be warned about** (a note on the pick, never a rejection)
 - `max_office_days`, `years_experience`, and `watch_for`: words like "on-call", "travel", "nights". It removes nothing: when the ad breaks one of their hard
   no's, it is a SKIP in your list.
 - `flag_companies`, `agency_words`.
 
-**A local AI** (Ollama, LM Studio, Jan): `"local_ai": {"enabled": true, "about": "about.txt"}`. It reads each pick next to `<data>/about.txt` (who the user
-is, what they want and refuse) and puts its opinion on it. It never hides a job.
+**A local AI** (Ollama, LM Studio, Jan): `"local_ai": {"enabled": true, "about": "about.txt", "url": "http://localhost:11434", "model": "qwen3:8b"}`. It
+reads each pick next to `<data>/about.txt` (who the user is, what they want and refuse) and puts its opinion on it. It never hides a job. Only the `model`
+at `url` is asked: when one of the two is missing, or that model is gone, none is. Write the ones the user said yes to, or let `scanner/start.py` ask.
 
 Version 1 called some of these `lane_title_words`, `stack_terms`, `core_terms`, `min_stack_hits` and `min_stack_hits_offtitle`. Those names still work.
 
@@ -113,8 +116,9 @@ only names the school, add `"place": "Naperville, IL"` to its line. An employer 
 
 ## 5. Email
 
-Pick a mode in "The daily email" (`docs/09-tool-setup.md`) and set `email.mode` (`smtp`, `claude`, `codex` or `none`), or
-pass it to the run script.
+Pick a way in "The daily email" (`docs/09-tool-setup.md`). With the app password, `tools/email_setup.py --turn-on` sets `email.mode` to `smtp`, so
+don't set it by hand. With Claude's mail connector, set it to `claude` after one approved run. `none` sends no email. `codex` no longer sends,
+because Codex can't be held to sending only the list.
 
 `"skip_empty": true` in the email block sends nothing on a day without news, but at least one email a week.
 
@@ -124,7 +128,8 @@ sets it up this way.
 `none` alone is digest only. The picks stay queued and come back in the next digest until the user has read them and you run
 `<python> scanner/jobscan.py --mark-read-latest`.
 
-Send one approved test, have the user confirm it arrived, and record the standing permission in `<data>/AUTHORIZATIONS.md`.
+Send one approved test and have the user confirm it arrived. With the app password, then run `<python> tools/email_setup.py --turn-on`. Record the
+standing permission in `<data>/AUTHORIZATIONS.md`.
 
 ## 6. Schedule it, then prove it
 

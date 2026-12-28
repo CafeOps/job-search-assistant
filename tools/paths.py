@@ -63,6 +63,33 @@ def data_dir():
     return _from_config() or legacy_dir()
 
 
+def _filled_before(folder):
+    """True when this program filled the folder earlier: it holds the settings or the progress notes."""
+    if (folder / "scanner-config.json").is_file():
+        return True
+    try:
+        return "\n- setup:" in (folder / "PROGRESS.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+
+def _for_everything(folder):
+    """Documents, the home folder and other places with a life of their own. A new folder with an old resume in it is none of them."""
+    if folder == Path.home().resolve() or folder == folder.parent:
+        return True
+    inside = [x for x in folder.iterdir() if not x.name.startswith(".") and x.name.lower() not in ("desktop.ini", "thumbs.db")]
+    return len(inside) > 5 or any(x.is_dir() for x in inside) or bool(inside) and folder.name.lower() in ("documents", "desktop", "downloads", "onedrive")
+
+
+def own_folder(path):
+    """The folder to use when the user names `path`. They may delete all of it one day, so a folder that holds other
+    things is not taken: the files go into "Job Hunt" inside it."""
+    folder = Path(path).expanduser().resolve()
+    while folder.is_dir() and not _filled_before(folder) and _for_everything(folder):
+        folder = folder / "Job Hunt"
+    return folder
+
+
 def set_data_dir(path):
     """Create the folder and remember it in the per-user config file. Returns the absolute path."""
     p = Path(path).expanduser().resolve()

@@ -1,4 +1,5 @@
 import datetime as dt
+import hashlib
 import json
 import os
 import subprocess
@@ -315,7 +316,7 @@ class Digest(Case):
         self.assertEqual([j["fit"]["fit"] for j in jobs], ["no", "yes", "yes"])
         from engine.digest import digest
         text = digest("2027-02-10", "b", [{**j, "posted": "x"} for j in jobs], [], [], {}, 3, report, settings())
-        self.assertIn("Your local AI: no. Because. (not backed by the posting's own words)", text)
+        self.assertIn("Your local AI: no. Because. (its quote is too short or not in the posting)", text)
         self.assertIn('Your local AI: yes. Because. ("Grill and Pastry")', text)
         opinion.add(jobs, {}, self.folder / "nowhere", report, lambda line: None, lambda: 0, Model())
         self.assertIn("about.txt first", report.problems[0])
@@ -461,6 +462,33 @@ class Digest(Case):
         run(2, keywords=["line cook", "chef"], wanted_titles=["cook", "chef"])
         self.assertEqual(self.last.hours, 30 * 24)          # and the days before the failure are searched after all
 
+    def test_an_update_keeps_what_was_waiting_and_reports_no_change(self):
+        web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("/jobs/search?", card(1)).add("seeMoreJobPostings", "")
+        web.add("jobPosting/", posting("<p>We are looking for a line cook. Grill and Pastry.</p>"))
+        search = {"searches": [{"location": "Chicago"}]}
+        self.scan(web=web, linkedin=search)
+        s = settings(linkedin=search)
+        as_2_1_wrote_it = hashlib.sha1(json.dumps([sorted(map(str, s.keywords)), s.searches()], sort_keys=True).encode()).hexdigest()[:10]
+        self.store.update_status(searched_for={"linkedin": as_2_1_wrote_it})
+        self.store.save_unread([linkedin_job(7, title="Screening Practitioner", company="Bolt")], NOW)
+        body = self.scan(web=web, now=NOW + dt.timedelta(days=1), linkedin=search)[0]
+        self.assertIn("Screening Practitioner - Bolt", body)
+        self.assertNotIn("You changed what you look for", body)
+        self.assertLessEqual(self.last.hours, 48)
+        self.store.update_status(searched_for={"linkedin": as_2_1_wrote_it})
+        self.assertIn("You changed what you look for", self.scan(web=web, now=NOW + dt.timedelta(days=2), linkedin=search, keywords=["nurse"])[0])
+
+    def test_a_new_title_or_employer_looks_back_again(self):
+        web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}]).add("typeaheadType=COMPANY", [{"id": "222", "displayName": "Acme"}])
+        web.add("seeMoreJobPostings", "").add("/jobs/search?", card(1)).add("jobPosting/", posting())
+        day, asked = 0, {"wanted_titles": ["cook"]}
+        for more, hours in (({}, 30 * 24), ({}, 48), ({"wanted_titles": ["cook", "chef"]}, 30 * 24), ({}, 48), ({"employers": ["Acme"]}, 30 * 24), ({}, 48)):
+            asked.update(more)
+            self.scan(web=web, now=NOW + dt.timedelta(days=day), wanted_titles=asked["wanted_titles"],
+                      linkedin={"searches": [{"location": "Chicago"}], "employers": asked.get("employers", [])})
+            self.assertEqual(self.last.hours, hours, (day, more))
+            day += 1
+
     def test_what_waits_is_judged_by_the_new_place(self):
         places_ = lambda town: {"location_words": [], "linkedin": {"enabled": False, "searches": [{"location": town, "distance": 25}]}}
         self.scan([fresh(1, location="Evanston, IL", src="linkedin", in_range=True)], **places_("Chicago, Illinois, United States"))
@@ -526,9 +554,10 @@ class WholeWay(Case):
     def test_everything_together(self):
         web = Web().add("typeaheadType=GEO", [{"id": "111", "displayName": "Chicago"}])
         web.add("/jobs/search?", card(1, day="2027-02-10") + card(2, "Senior Cook") + card(3, "Line Cook II", company="Shop"))
-        web.add("jobPosting/1", posting(pay="$110,000 - $120,000")).add("jobPosting/3", posting("<p>Baking</p>"))
+        same = "Grill, Pastry, Sauces. $115,000 - $125,000 a year"
+        web.add("jobPosting/1", posting(f"<p>{same}</p>", pay="$110,000 - $120,000")).add("jobPosting/3", posting("<p>Baking</p>"))
         web.add("/boards/acme/jobs", {"jobs": [{"id": 1, "title": "Line Cook", "location": {"name": "Chicago"}, "first_published": "2027-02-10",
-                                               "absolute_url": "https://a/1", "content": "Grill, Pastry, Sauces. $115,000 - $125,000 a year"}]})
+                                               "absolute_url": "https://a/1", "content": same}]})
         body, batch, path = self.scan(web=web, linkedin={"searches": [{"location": "Chicago"}], "pages": 1}, title_exclude_seniority=["senior"],
                                       watchlist=[{"company": "Acme", "ats": "greenhouse", "slug": "acme"}, {"company": "Gone", "ats": "lever", "slug": "gone"}])
         self.assertIn("Job scan 2027-02-10: 1 pick.", body)

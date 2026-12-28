@@ -1,8 +1,8 @@
 {
   "keywords": ["help desk", "systems administrator", "network technician"],
-  "wanted_titles": ["help desk", "helpdesk", "service desk", "it support", "desktop support", "technical support", "systems administrator", "network administrator", "network technician"],
+  "wanted_titles": ["help desk", "helpdesk", "service desk", "it support", "desktop support", "technical support", "systems administrator", "system administrator", "network administrator", "network technician", "it technician"],
   "title_exclude_words": ["senior", "manager", "director", "sales"],
-  "linkedin": {"enabled": true, "searches": [{"location": "Denver, Colorado, United States", "distance": 25}]},
+  "linkedin": {"enabled": true, "searches": [{"location": "Denver, Colorado, United States", "distance": 25}, {"location": "United States", "remote": true}]},
   "skills": ["windows", "active directory", "microsoft 365", "ticketing", "networking", "linux"],
   "min_skills": 0,
   "min_skills_other_titles": 2,

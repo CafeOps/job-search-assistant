@@ -9,7 +9,10 @@ Usage:
            --publish (the user has approved the draft: it becomes the live resume. Refused while a check fails)
            --allow-short (a thin page or short lines may pass, only after the user said there is nothing more to tell: docs/03)
   <python> tools/build_resume.py --letter <data>/cover-letters/<company>.md     a one-page letter that matches the resume. The file holds
-           only the letter's text, with an empty line between paragraphs. Name and contact line come from resume.md.
+           only the letter's text, with an empty line between paragraphs. Name and contact line come from resume.md. Exits 1 while it has
+           a banned word, an open [placeholder], a sentence from an example, more than 350 words or a second page.
+  <python> tools/build_resume.py --check-docx <file.docx>     before a Word file the user made goes to an employer: comments, tracked
+           changes, hidden text, files inside and the names in its properties. It only reads. Exits 1 when an employer could find something.
 
 What it does:
   1. Builds First_Last_Resume.docx: one column, Calibri, real Title, Heading and bullet styles, contact details
@@ -39,6 +42,7 @@ import tempfile
 import unicodedata
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
@@ -60,7 +64,9 @@ OPEN = {  # only with --allow-short: every true fact is on the page, and it shou
     "wide": dict(body=11.5, after=6.5, section=31, role=20, lr=0.6, tb=1, line=1.3, name=28),
 }
 LAYOUTS = {**TIERS, **OPEN}
-FULL, TOO_FULL, LINE, EDGE = 0.85, 0.96, 0.75, 0.9      # how much of the last page and of each line has to be used, and how far the bullets run to the right on average
+FULL, TOO_FULL, LINE = 0.85, 0.96, 0.75      # how much of the last page and of each line has to be used
+SECOND = 0.5                                  # the last page of a resume with two pages
+EDGE, GOOD_EDGE = 0.85, 0.9                   # how far the bullets run to the right on average: less than the first fails, less than the second is weak
 INDENT = 0.2
 # How wide each letter of the font is, in 1/2048 of its size. So a script can tell how much of a line a bullet fills, without Word.
 _WIDTHS = {452: "'", 463: " ", 470: "il", 490: "j", 511: ",\u2019", 516: "I", 517: ".", 548: ":;", 621: "()", 625: "f", 627: "-", 653: "J", 667: "!", 686: "t", 714: "r", 791: "/\\", 801: "s", 809: "z",
@@ -142,6 +148,10 @@ def estimate(doc, tier, paper="letter"):
     space, high = (PAPER[paper][1] - 2 * t["tb"]) * 72, PAPER[paper][1] * 72
     pages = max(1, -(-int(y - t["after"]) // int(space)))
     return pages, (y - t["after"] - (pages - 1) * space + t["tb"] * 72) / high
+
+
+def least_fill(allowed):
+    return FULL if allowed == 1 else SECOND
 
 
 def die(msg):
@@ -334,19 +344,18 @@ BLOCKED = " Word is on this computer? Then a sandbox may be blocking it: ask the
 def make_pdf(docx_path, pdf_path):
     """Returns dict(ok, pages, wraps, how). wraps lists paragraphs that run onto a second line (Word only)."""
     if sys.platform == "win32":
-        q = lambda p: str(p).replace("'", "''")
-        ps = ("$w=$null;$d=$null;try{$w=New-Object -ComObject Word.Application;$w.Visible=$false;$w.DisplayAlerts=0;"
-              f"$d=$w.Documents.Open('{q(docx_path)}',$false,$true,$false);$d.Repaginate();"
+        ps = ("$w=$null;$d=$null;try{[Console]::OutputEncoding=[Text.Encoding]::UTF8}catch{};try{$w=New-Object -ComObject Word.Application;$w.Visible=$false;$w.DisplayAlerts=0;"
+              "$d=$w.Documents.Open($env:JHA_DOCX,$false,$true,$false);$d.Repaginate();"
               "foreach($p in $d.Paragraphs){$t=$p.Range.Text.Trim();if(!$t){continue};"
               "$a=$p.Range.Characters.First;$b=$p.Range.Characters.Last;"
               "if(($a.Information(10) -ne $b.Information(10)) -or ($a.Information(3) -ne $b.Information(3))){"
               "Write-Output ('WRAP='+$t.Substring(0,[Math]::Min(70,$t.Length)))}};"
-              f"$d.ExportAsFixedFormat('{q(pdf_path)}',17);Write-Output ('PAGES='+$d.ComputeStatistics(2))}}"
+              "$d.ExportAsFixedFormat($env:JHA_PDF,17);Write-Output ('PAGES='+$d.ComputeStatistics(2))}"
               "catch{Write-Output ('ERR='+$_.Exception.Message)}"
               "finally{if($d){$d.Close(0)|Out-Null};if($w){$w.Quit()|Out-Null}}")
-        try:
-            out = subprocess.run(["powershell.exe", "-NoProfile", "-Command", ps],
-                                 capture_output=True, text=True, timeout=240).stdout
+        try:        # the paths travel outside the script: PowerShell also ends a text at a curly quote, and then runs the rest of the folder's name
+            out = subprocess.run(["powershell.exe", "-NoProfile", "-Command", ps], env={**os.environ, "JHA_DOCX": str(docx_path), "JHA_PDF": str(pdf_path)},
+                                 capture_output=True, encoding="utf-8", errors="replace", timeout=240).stdout
             m = re.search(r"PAGES=(\d+)", out)
             if m and pdf_path.exists():
                 return dict(ok=True, pages=int(m.group(1)), how="Microsoft Word",
@@ -378,27 +387,27 @@ def pdf_text(pdf_path):
     return None, None
 
 
-def render_pages(pdf_path, out_dir, dpi=110):
+def render_pages(pdf_path, out_dir, dpi=110, name="page"):
     """Every page to out_dir/page-N.png. Returns the image paths."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    for old in out_dir.glob("page-*.png"):
+    for old in out_dir.glob(f"{name}-*.png"):
         old.unlink()
     try:
         import pypdfium2 as pdfium
         pdf, made = pdfium.PdfDocument(str(pdf_path)), []
         for i in range(len(pdf)):
-            made.append(out_dir / f"page-{i + 1}.png")
+            made.append(out_dir / f"{name}-{i + 1}.png")
             pdf[i].render(scale=dpi / 72).to_pil().save(made[-1])
         pdf.close()
         return made
     except Exception:
         pass
     if shutil.which("pdftoppm"):
-        subprocess.run(["pdftoppm", "-png", "-r", str(dpi), str(pdf_path), str(out_dir / "page")], capture_output=True)
-        for p in out_dir.glob("page-*.png"):  # pdftoppm may zero-pad: page-01.png
+        subprocess.run(["pdftoppm", "-png", "-r", str(dpi), str(pdf_path), str(out_dir / name)], capture_output=True)
+        for p in out_dir.glob(f"{name}-*.png"):  # pdftoppm may zero-pad: page-01.png
             n = int(re.search(r"(\d+)\.png$", p.name).group(1))
-            p.replace(out_dir / f"page-{n}.png")
-        return sorted(out_dir.glob("page-*.png"))
+            p.replace(out_dir / f"{name}-{n}.png")
+        return sorted(out_dir.glob(f"{name}-*.png"))
     return []
 
 
@@ -447,12 +456,12 @@ def archive_live(live, base=None):
         return None
     hist = live.parent / "history"
     hist.mkdir(parents=True, exist_ok=True)
-    used = [int(p.name[:2]) for p in hist.iterdir() if p.is_dir() and p.name[:2].isdigit()]
+    used = [int(m.group(1)) for m in (re.match(r"(\d+)_", p.name) for p in hist.iterdir() if p.is_dir()) if m]
     dest = hist / f"{max(used, default=0) + 1:02d}_{dt.date.today().isoformat()}"
     dest.mkdir()
-    for p in current:
-        shutil.move(str(p), dest / p.name)
     with open(hist / "README.md", "a", encoding="utf-8") as f:
+        for p in current:
+            shutil.move(str(p), dest / p.name)
         f.write(f"- {dest.name}: replaced on {dt.date.today().isoformat()}. What changed and why: \n")
     return dest
 
@@ -460,20 +469,27 @@ def archive_live(live, base=None):
 def publish(built, live, base, archive=True):
     """Put finished files in live/, after moving the old ones to history/. Called only once a build has worked, so a
     failed build never leaves the user without their approved resume."""
+    fresh = [Path(shutil.copy(f, live / f"{f.name}.new")) for f in built]        # complete copies first: a full disk must not cost the approved resume
     moved = archive_live(live, base) if archive else None
-    for f in built:
-        shutil.copy(f, live / f.name)
+    for f in fresh:
+        os.replace(f, f.with_suffix(""))
     return moved
 
 
+PERCENT = re.compile(r"\s?(?:%|per\s?cent\b)", re.I)
+MONEY = re.compile(r"[$\u00a3\u20ac\u00a5\u20b9]|\b(?:USD|CAD|AUD|NZD|GBP|EUR|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|INR|SGD|HKD|ZAR|JPY|kr|Rs)\b|\b(?:dollar|pound|euro|franc|rupee)", re.I)
 FIGURE = re.compile(r"(?<![\w./])\d[\d,]*(?:\.\d+)?(?![\d/]|[A-Za-z]{2})")        # not the 3 in "S3", not "24/7"
-# A number that belongs to a name: "Microsoft 365", "Windows 11", "ISO 9001", "Class 1 licence", "Tier 2". Not the first word: "Managed 14".
-NAMED = re.compile(r"(?<=\s)[A-Z][\w+.-]*\s+\d[\d.]*(?![\d%]|,\d|\s*(?:percent|hours?|people|staff|employees|sites|days|weeks|months|years))")
+# A number that belongs to a name: "I-9", "W-2s", "H-1B", "COVID-19", "ISO 9001:2015", "Microsoft 365", "Class 1 licence", "Tier 2". Not the first word: "Managed 14".
+NAMED = re.compile(r"(?<![\w-])(?:[A-Z]{1,6}-\d+[sAB]?(?![\w%]|,\d)|ISO(?:/IEC)?[ -]\d+)(?::\d{4})?|(?<=\s)[A-Z][\w+.-]*\s+\d[\d.]*(?![\d%]|,\d|\s*(?:percent|hours?|people|staff|employees|sites|days|weeks|months|years))")
 # Forms and plans that are called by a number, and a year that says when: "401(k) plans", "1099 forms", "the 2025 audit".
 KNOWN = re.compile(r"\b40[13]\s?\(?[kb]\b\)?|\b501\s?\(c\)(?:\s?\(\d+\))?|\b(?:1040|1099)s?\b(?=\s+(?:form|return|filing|contractor|statement)s?\b)|\bform\s+\d+\b|"
                    r"\b(?:19|20)\d\d\s+to\s+(?:(?:19|20)\d\d|present)\b|"
                    rf"(?:\b(?:in|since|during|throughout|before|until|after|by|the|early|late|spring|summer|fall|autumn|winter|season|(?:all|half|start|end|rest|spring|summer|fall|autumn|winter)\s+of)\s+|\(|,\s*|\b{MONTH[:-6]}\s+)(?:19|20)\d\d\b(?!\s+(?:people|staff|employees|customers|patients|hours|orders|units))", re.I)
 ESTIMATE_WORDS = re.compile(r"\b(?:estimated?|about|around|roughly|approximately|nearly|almost|up to|identified|potential|possible)\b|~", re.I)
+# Money that was found and never got back: the line says so.
+FOUND_WORDS = re.compile(r"\b(?:identif\w+|potential\w*|possible|found|flagged|spotted|uncovered|detected|discovered|could|proposed|recommended)\b", re.I)
+# "Confirmed by user" holds a yes or its date, maybe with who and how: "2026-12-15", "yes, by phone", "Confirmed by Ana 2026-12-15". Anything else is no yes.
+SAID_YES = re.compile(r"(?:[*_(\s]*(?:(?:yes|ok|okay|confirmed|approved|correct|right|\d{4}-\d\d-\d\d)\b|[\u2713\u2714\u2705]))(?:[^\w?\u2715-\u2718\u274c]|\d|\b(?:by \w+|in|on|via|the|chat|phone|call|email|user)\b)*", re.I)
 
 
 def locked_figures(numbers_md):
@@ -497,17 +513,31 @@ def check_numbers(lines, numbers_md):
     """Every number in a bullet must be a locked, confirmed figure, used the way it was locked. -> list of problems."""
     rows, out = locked_figures(numbers_md), []
     for text in lines:
-        for n in (x.replace(",", "") for x in FIGURE.findall(NAMED.sub(" ", KNOWN.sub(" ", text)))):
+        plain = NAMED.sub(" ", KNOWN.sub(" ", text))
+        for m in FIGURE.finditer(plain):
+            n, where = m.group().replace(",", ""), f"in '{text[:40]}...'"
             mine = [row for figures, row in rows if n in figures]
-            where = f"in '{text[:40]}...'"
             if not mine:
                 out.append(f"{n} {where} is not a locked figure")
                 continue
+            # 30% needs a locked 30%, and $30 a locked $30: "30 tickets" doesn't back them
+            unit = "%" if PERCENT.match(plain, m.end()) else "$" if re.search(r"[$\u00a3\u20ac]$", plain[:m.start()]) else ""
+            mine = [r for r in mine if not unit or (PERCENT if unit == "%" else MONEY).search(r.get("figure", next(iter(r.values()))))]
+            if not mine:
+                out.append(f"{n} {where} is {'a percentage' if unit == '%' else 'money'} there, but not in NUMBERS.md. The Figure column writes the unit: 30%, $30 or 30")
+                continue
             whole = lambda row: " ".join(row.values()).lower()
-            confirmed = lambda r: bool(re.search(r"\d{4}-\d{2}-\d{2}|^yes\b", r.get("confirmed by user", "yes").strip(), re.I))      # not "pending"
+
+            def confirmed(row):
+                said = next((v for k, v in row.items() if "confirm" in k), "")
+                return bool(SAID_YES.fullmatch(said))
             usable = [r for r in mine if "interview only" not in whole(r) and confirmed(r)]
             if not usable:
-                out.append(f"{n} {where} is " + ("for interviews only" if "interview only" in whole(mine[0]) else "not confirmed by the user yet"))
+                out.append(f"{n} {where} is " + ("for interviews only" if "interview only" in whole(mine[0])
+                                                 else "not confirmed by the user yet. Their yes goes into 'Confirmed by user', as a date"))
+            elif all(re.match(r"identified", r.get("status", ""), re.I) for r in usable):
+                if not FOUND_WORDS.search(text):
+                    out.append(f"{n} {where} was found, not reached, so the line says identified or potential")
             elif all(re.match(r"estimated|identified", r.get("status", ""), re.I) for r in usable) and not ESTIMATE_WORDS.search(text):
                 out.append(f"{n} {where} is an estimate, so the line has to say so")
     return out
@@ -537,6 +567,86 @@ def missing_text(doc, flat):
     return [x for x in parts if squash(x) and squash(x) not in page]
 
 
+def has_word(word, text):
+    """The whole word or phrase, in lower case: "ai" is not in "trained"."""
+    return bool(re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", text))
+
+
+def word_leftovers(path):
+    """What goes out with a Word file besides what its page shows. -> (findings, names in its properties). The file is only read."""
+    local = lambda e: e.tag.rsplit("}", 1)[-1]
+    att = lambda e, name: next((v for k, v in e.attrib.items() if k.endswith("}" + name)), None)
+    words = lambda e: " ".join("".join(x.text or "" for x in e.iter() if local(x) in ("t", "delText")).split())
+    shown = lambda texts: "".join(f", '{t[:60]}'" for t in [t for t in texts if t][:3])
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        read = lambda name: list(ElementTree.fromstring(z.read(name)).iter()) if name in names else []
+        if not any(re.match(r"word/document\d*\.xml$", n) for n in names):
+            raise ValueError("not a Word file")
+        page = [e for n in names if re.match(r"word/(document\d*|header\d*|footer\d*|footnotes|endnotes)\.xml$", n) for e in read(n)]
+        comments = [words(e) for e in read("word/comments.xml") if local(e) == "comment"]
+        props = [f"{label} '{e.text.strip()}'" for name in ("docProps/core.xml", "docProps/app.xml") for e in read(name)
+                 for tag, label in (("creator", "author"), ("lastModifiedBy", "last saved by"), ("title", "title"), ("subject", "subject"), ("description", "note"),
+                                    ("keywords", "keywords"), ("Company", "company"), ("Manager", "manager"))
+                 if local(e) == tag and (e.text or "").strip()]
+        more = sum(local(e) == "property" for e in read("docProps/custom.xml"))
+        styles = {att(s, "styleId"): s for n in names if re.match(r"word/styles\d*\.xml$", n) for s in read(n) if local(s) == "style"}
+    if more:
+        props.append(f"{more} more that a program added, often an employer's computer")
+    changes = [e for e in page if local(e) in ("ins", "del", "moveFrom", "moveTo", "cellIns", "cellDel") or local(e).endswith("PrChange")]
+    off = lambda e: any(v in ("0", "false", "off") for k, v in e.attrib.items() if k.endswith("}val"))
+    named = lambda e, props, tag: [att(x, "val") for p in e if local(p) == props for x in p if local(x) == tag]
+    says = lambda e: [not off(x) for p in e if local(p) == "rPr" for x in p if local(x) in ("vanish", "specVanish")]
+
+    def by_style(name, seen=()):
+        """True when this style, or one it is based on, hides its text."""
+        style = styles.get(name)
+        if style is None or name in seen:
+            return False
+        based = next((att(x, "val") for x in style if local(x) == "basedOn"), None)
+        return any(says(style)) if says(style) else by_style(based, (*seen, name))
+
+    usual = [name for name, s in styles.items() if att(s, "type") == "paragraph" and att(s, "default") in ("1", "true", "on")]
+    around = {}             # run -> the styles it gets from its paragraph and its table
+    for box in page:
+        if local(box) in ("p", "tbl"):
+            mine = named(box, "pPr", "pStyle") + named(box, "tblPr", "tblStyle") or (usual if local(box) == "p" else [])
+            for r in box.iter():
+                around.setdefault(r, []).extend(mine)
+    unseen = lambda r: any(says(r)) if says(r) else any(map(by_style, named(r, "rPr", "rStyle") + around.get(r, [])))
+    hidden = [words(r) for r in page if local(r) == "r" and unseen(r)]
+    hidden = [t for t in hidden if t]
+    inside = sum(n.startswith("word/embeddings/") for n in names)
+    many = lambda n, what: f"{n} {what}{'' if n == 1 else 's'}"
+    found = []
+    if comments:
+        found.append(many(len(comments), "comment") + shown(comments))
+    if changes:
+        gone = [words(e) for e in changes if local(e) in ("del", "moveFrom")]
+        found.append(many(len(changes), "tracked change") + ". Anyone can see them" + (", and read what was taken out" + shown(gone) if any(gone) else ""))
+    if hidden:
+        found.append("hidden text" + shown(hidden))
+    if inside:
+        found.append(many(inside, "file") + " packed inside, which can be opened: an attached document, or the table behind a chart")
+    return found, props
+
+
+def check_docx(path):
+    try:
+        found, props = word_leftovers(path)
+    except Exception:
+        die(f"{path.name} could not be looked into. This reads Word files (.docx) without a password. Another kind? Save a copy as .docx and check that one.")
+    if found:
+        print(f"{path.name}: an employer gets this too, although the page may not show it:\n" + "\n".join(f"  - {x}" for x in found))
+    else:
+        print(f"{path.name}: No comments, tracked changes, hidden text or files inside.")
+    if props:
+        print(f"Its properties, which anyone can read: {', '.join(props)}. All of it about the user, and fine to show?")
+    if found:
+        die("\nDon't send this file. Build a new one from resume.md (it carries none of this), or the user cleans a COPY in Word: accept all changes, delete all "
+            "comments, and on Windows File, Info, Check for Issues, Inspect Document. Then check the copy. This file was not changed.")
+
+
 def read_profile(folder):
     """Width band, bullets per role, banned words and locked numbers from the user's files."""
     prof = {"band": None, "per_role": None, "banned": list(DEFAULT_BANNED), "numbers": None, "paper": None}
@@ -562,14 +672,14 @@ def read_profile(folder):
     for w in (x.strip(" ,.;:").lower() for x in words):
         if (len(w) > 3 or (len(w) > 1 and w in map(str.lower, own))) and w not in prof["banned"]:
             prof["banned"].append(w)
-    allowed = section("## Allowed").lower()
-    prof["banned"] = [w for w in prof["banned"] if w not in allowed]
+    allowed = section("## Allowed").partition("\n")[2].lower()
+    prof["banned"] = [w for w in prof["banned"] if not has_word(w, allowed)]
     prof["numbers"] = read("NUMBERS.md") or None
     return prof
 
 
 WORK = ("experience", "employment", "work history", "volunteering", "volunteer experience", "projects")
-LAZY = re.compile(r"(?:serv(?:e|ed)|help(?:ed)?|assist(?:ed)?|work(?:ed)?(?! out)|handled?|did|do|made? sure|making sure|responsible|participat\w+|in charge|involved|tasked|various|other)\b", re.I)
+LAZY = re.compile(r"(?:serv(?:e|ed)(?! (?:[a-z]+ ){0,2}\W?\d)|help(?:ed)?|assist(?:ed)?|work(?:ed)?(?! out)|handled?|did|do|made? sure|making sure|responsible|participat\w+|in charge|involved|tasked|various|other)\b", re.I)
 ABSOLUTE = re.compile(r"\b(?:never|always|nothing|nobody|flawless\w*|perfect\w*|every single)\b", re.I)
 
 
@@ -601,7 +711,7 @@ def held_back(doc, tier="normal", paper="letter"):
     """Bullets that stop well before the right edge leave a white strip down the page. -> (how far they run on average, the shortest ones)"""
     size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
     runs = sorted((min(1, inches(x, size) / room), x) for job in jobs_in(doc) for x in job)
-    return (sum(w for w, _ in runs) / len(runs) if runs else 1), [f"{cut(x)} stops at {int(w * 100)}%" for w, x in runs[:6] if w < EDGE]
+    return (sum(w for w, _ in runs) / len(runs) if runs else 1), [f"{cut(x)} stops at {int(w * 100)}%" for w, x in runs[:6] if w < GOOD_EDGE]
 
 
 def long_lines(doc, tier="normal", paper="letter"):
@@ -626,8 +736,8 @@ def lonely_words(doc, tier="normal", paper="letter"):
 def worth(doc, pages, fill, tier, paper="letter", allowed=1, short_ok=True):
     """Which layout suits this text best: the right page count, then one that passes, then full but not packed. A line that is a little too long doesn't make
     the whole page small: it gets shortened."""
-    faults = len(long_lines(doc, tier, paper)) + len(lonely_words(doc, tier, paper)) + (0 if short_ok else len(short_lines(doc, tier, paper)))
-    return pages == allowed, not faults and FULL <= fill <= TOO_FULL, (fill if fill <= 0.93 else 1.86 - fill) - 0.03 * faults
+    faults = len(long_lines(doc, tier, paper)) + len(lonely_words(doc, tier, paper)) + (0 if short_ok else len(short_lines(doc, tier, paper)) + (held_back(doc, tier, paper)[0] < EDGE))
+    return pages == allowed, not faults and least_fill(allowed) <= fill <= TOO_FULL, (fill if fill <= 0.93 else 1.86 - fill) - 0.03 * faults
 
 
 def weak_spots(doc):
@@ -652,10 +762,12 @@ def weak_spots(doc):
     if skills and len(skills["items"]) < 4:
         out.append(("Skills", f"{len(skills['items'])} rows. Four or five, grouped, are read first by people and by software"))
     lines = [x for job in jobs for x in job]
-    bold = [x for x in lines if x in doc["bold"]]
+    results = {f"{a} {b}".strip(): ([a] if k == "labelled" and ":" not in (a[-1:], b[:1]) else []) + doc["bold"].get(b if k == "labelled" else a, [])[1::2]       # "Orders:" is a label
+               for s in doc["sections"] for k, a, b in s["items"] if k in ("bullet", "labelled")}
+    bold = [x for x in lines if results[x]]
     if len(lines) > 5 and len(bold) * 4 < len(lines):
         out.append(("Nothing stands out", f"{len(bold)} of {len(lines)} lines have their result in bold. About half should, a few words each: fell from **11% to 4%**"))
-    elif len(bold) * 4 > len(lines) * 3 or any(len(part) > 45 for x in bold for part in doc["bold"][x][1::2]):
+    elif len(bold) * 4 > len(lines) * 3 or any(len(part) > 45 for x in bold for part in results[x]):
         out.append(("Too much bold", "about half of the lines, and only the few words that say what came of it. Otherwise nothing stands out again"))
     bare = [x for x in newest if not re.search(r"\d", x)]
     if newest and len(bare) * 2 > len(newest):
@@ -671,21 +783,22 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
     bullets = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if counts_as_bullet(s, k)]
     lines = bullets + [f"{a} {b}" for s in doc["sections"] for k, a, b in s["items"] if k == "labelled" and not has_roles(s)]
 
+    least = least_fill(allowed)
     add("Page count", res["pages"] == allowed, f"{res['pages']}, and {allowed} {'is' if allowed == 1 else 'are'} agreed")
     if fill is None:
-        rows.append(("Page fill", "LOOK", f"no pillow. By the letter widths about {estimate(doc, tier, paper)[1]:.0%}. At least {FULL:.0%} is needed"))
+        rows.append(("Page fill", "LOOK", f"no pillow. By the letter widths about {estimate(doc, tier, paper)[1]:.0%}. At least {least:.0%} is needed"))
     else:
         t = LAYOUTS[tier]
         more = lambda goal: int(-(-(goal - fill) * PAPER[paper][1] * 72 // (t["body"] * 1.2207 * t["line"] + t["after"])))
-        thin = fill < FULL and res["pages"] == allowed
-        rows.append(("Page fill", "SHORT" if thin and short_ok else "FAIL" if thin or fill > TOO_FULL + 0.01 else "PASS", f"{int(fill * 100)}% of the last page, {FULL:.0%} to {TOO_FULL:.0%} is right" + (
-            f". Room for {max(1, more(FULL + 0.01))} to {max(1, more(0.95))} more full lines of true facts" if thin else "")))
+        thin = fill < least and res["pages"] == allowed
+        rows.append(("Page fill", "SHORT" if thin and short_ok else "FAIL" if thin or fill > TOO_FULL + 0.01 else "PASS", f"{int(fill * 100)}% of the last page, {least:.0%} to {TOO_FULL:.0%} is right" + (
+            f". Room for {max(1, more(least + 0.01))} to {max(1, more(0.95))} more full lines of true facts" if thin else "")))
     short, alone = short_lines(doc, tier, paper), lonely_words(doc, tier, paper)
     rows.append(("Short bullets", "PASS" if not short else "SHORT" if short_ok else "FAIL", ("; ".join(short[:8]) + (f"; and {len(short) - 8} more" if len(short) > 8 else "") + f". Each needs {LINE:.0%}")
                  if short else f"every bullet fills at least {LINE:.0%} of its line, or no more than two are shorter"))
     run, early = held_back(doc, tier, paper)
-    rows.append(("Right edge", "PASS" if run >= EDGE else "SHORT" if short_ok else "FAIL", f"the bullets run to {int(run * 100)}% of the width on average" + (
-        "" if run >= EDGE else f", {EDGE:.0%} is needed, or a white strip runs down the page. " + "; ".join(early) + ". Add the fact that is missing: with what, for whom, since when, what came of it")))
+    rows.append(("Right edge", "PASS" if run >= GOOD_EDGE else "SHORT" if short_ok else "FAIL" if run < EDGE else "WEAK", f"the bullets run to {int(run * 100)}% of the width on average" + (
+        "" if run >= GOOD_EDGE else f". {GOOD_EDGE:.0%} looks full, and under {EDGE:.0%} a white strip runs down the page. " + "; ".join(early) + ". Add the fact that is missing: with what, for whom, since when, what came of it")))
     add("Lonely words", not alone, "; ".join(alone) or "none")
     same = copied(bullets + [a for s in doc["sections"] for k, a, _ in s["items"] if k == "text"], src) if src else []
     if same:
@@ -700,7 +813,7 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
     if prof["band"]:
         lo, hi = prof["band"]
         off = [f"{len(b)}: {b[:40]}..." for b in bullets if not lo <= len(b) <= hi]
-        add(f"Width band {lo}-{hi}", not off, "; ".join(off) or f"all {len(bullets)} bullets in band")
+        rows.append((f"Width band {lo}-{hi}", "LOOK" if off else "PASS", "; ".join(off) or f"all {len(bullets)} bullets in band"))
     if prof["per_role"]:
         counts = []
         for s in (s for s in doc["sections"] if s["title"].lower().endswith(("experience", "employment", "work history"))):
@@ -713,7 +826,7 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
         add("Bullets per role", counts[:1] == [cur] and all(c == prev for c in counts[1:2]),
             f"have {counts}, rules say current {cur}, previous {prev}")
     full = " ".join([doc["headline"]] + [f"{a} {b}" for s in doc["sections"] for _, a, b in s["items"]]).lower()
-    hits = sorted(w for w in prof["banned"] if re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", full))
+    hits = sorted(w for w in prof["banned"] if has_word(w, full))
     add("Banned words", not hits, ", ".join(hits) or f"none of {len(prof['banned'])}")
     add("No em or en dashes", "\u2014" not in full and "\u2013" not in full, "checked every line")
     if prof["numbers"]:
@@ -863,35 +976,52 @@ def letter(src, paper=None):
         p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(18 if n == 0 else 0), Pt(9)
     d.core_properties.title = f"{doc['name']} Cover Letter"
     d.save(str(out))
-    res, words = make_pdf(out, out.with_suffix(".pdf")), len(" ".join(parts).split())
-    print(f"Word file: {out}")
-    if not res["ok"]:
-        return print(f"No Word or LibreOffice answered, so no PDF.{BLOCKED} Otherwise the user opens the Word file and saves it as a PDF.")
-    pages = res["pages"] or pdf_text(out.with_suffix(".pdf"))[1]
-    imgs = render_pages(out.with_suffix(".pdf"), src.parent / "preview")
-    low = "\n".join(parts).lower()
-    bad = sorted(w for w in prof["banned"] if re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", low)) + [x for x in ("\u2014", "\u2013") if x in low] + re.findall(r"\[[^\]\n]*\]", low)
-    print(f"PDF: {out.with_suffix('.pdf')}\nPages: {pages or '?'} (one is right). Words: {words} (more than 350 is too long). To take out: {', '.join(bad) or 'nothing'}.")
-    same = copied(parts, src)
+    text, words = "\n".join(parts), len(" ".join(parts).split())
+    note = out.with_suffix(".check")
+    note.unlink(missing_ok=True)
+    res = make_pdf(out, out.with_suffix(".pdf"))
+    if res["ok"]:
+        note.write_text(json.dumps({"source": fingerprint(src)}), encoding="utf-8")         # compare.py: which text this PDF holds
+    pages = res["pages"] or (pdf_text(out.with_suffix(".pdf"))[1] if res["ok"] else None)
+    imgs = render_pages(out.with_suffix(".pdf"), src.parent / "preview", 110, "letter") if res["ok"] else []
+    bad = sorted(w for w in prof["banned"] if has_word(w, text.lower())) + [x for x in ("\u2014", "\u2013") if x in text] + re.findall(r"\[[^\]\n]*\]", text)
+    print(f"Word file: {out}\n" + (f"PDF: {out.with_suffix('.pdf')}" if res["ok"] else
+          f"No Word or LibreOffice answered, so no PDF.{BLOCKED} Otherwise the user opens the Word file and saves it as a PDF."))
+    print(f"Pages: {pages or '?'} (one is right). Words: {words} (more than 350 is too long). To take out: {', '.join(bad) or 'nothing'}.")
+    said = [x for p in parts for x in re.split(r"(?<=[.!?])\s+", p)]
+    same = copied(said, src)
     if same:
         print("COPIED from an example letter, so say it in the user's own way: " + "; ".join(same))
-    print("Now OPEN AND LOOK AT the page: " + (str(imgs[0]) if imgs else "no picture could be made, so open the PDF.")
+    loose = check_numbers(said, prof["numbers"]) if prof["numbers"] else []
+    if loose:
+        print("Check these numbers with the user's files, and ask when they are not there: " + "; ".join(loose))
+    if bad or same or words > 350 or (pages or 1) > 1:
+        die("\nNOT DONE. Fix this in the letter's text and build it again. Too long? Cut the weakest sentence.")
+    print("Now OPEN AND LOOK AT the page: " + (str(imgs[0]) if imgs else "no picture could be made, so open the PDF." if res["ok"] else "as soon as there is a PDF.")
           + f"\nThen compare it with an example: <python> tools/compare.py --with office (or new-field) --letter {src}\nThen show it to the user.")
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = sys.argv[1:]
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return
-    if args[0] == "--letter":
-        if len(args) < 2 or not Path(args[1]).is_file():
+    opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else None
+    if (opt("--paper") or "a4").lower() not in PAPER:
+        die("--paper is a4 or letter")
+    if "--check-docx" in args:
+        if not Path(opt("--check-docx") or "").is_file():
+            die("--check-docx needs the Word file, like <data>/source/resume.docx")
+        return check_docx(Path(opt("--check-docx")))
+    if "--letter" in args:
+        if not Path(opt("--letter") or "").is_file():
             die("--letter needs the file with the letter's text, like <data>/cover-letters/acme.md")
-        return letter(Path(args[1]).resolve(), args[args.index("--paper") + 1] if "--paper" in args else None)
+        return letter(Path(opt("--letter")).resolve(), opt("--paper"))
     src = Path(args[0]).resolve()
     if not src.exists():
         die(f"Not found: {src}")
-    opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else None
     doc, allowed = parse(src.read_text(encoding="utf-8")), int(opt("--pages") or 1)
     if opt("--out"):
         live = Path(opt("--out")).resolve()
@@ -915,8 +1045,6 @@ def main():
         die(f"The layout {opt('--spacing')} is only for a short page that was agreed: --allow-short.")
     keep_history = not opt("--out")
     paper = (opt("--paper") or prof["paper"] or "letter").lower()
-    if paper not in PAPER:
-        die("--paper is a4 or letter")
 
     short_ok = "--allow-short" in args
     if short_ok and not user_is_done(decisions):
@@ -1021,7 +1149,8 @@ def main():
         else:
             print("Fix it in resume.md and build again. Too long? Cut or join the weakest lines. Never squeeze.")
     elif any(r[1] == "SHORT" for r in rows):
-        print("\nIt may go out like this, but the page is not full. Tell the user so in plain words, and that new facts can go in at any time.")
+        empty = any(r[0] == "Page fill" and r[1] == "SHORT" for r in rows)
+        print(f"\nIt may go out like this, but {'the page is not full' if empty else 'some lines stop early'}. Tell the user so in plain words, and that new facts can go in at any time.")
     elif weak:
         print(f"\nThe checks pass, but a recruiter would stumble over: {', '.join(weak)} (WEAK above). Make these stronger with the user first. Never make up a number.")
     else:

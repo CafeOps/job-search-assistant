@@ -1,5 +1,5 @@
 {
-  "_comment": "John Smith's scanner settings, approved 2027-01-23, updated 2027-02-07. Limits come from SCREEN.md, TARGETS.md and DECISIONS.md. The 15-mile search only finds jobs, so check the 45-minute commute by hand. pay_ceiling is a search bound, not John's ceiling.",
+  "_comment": "John Smith's scanner settings, approved 2026-11-26, updated 2026-12-11. Limits come from SCREEN.md, TARGETS.md and DECISIONS.md. The 15-mile search only finds jobs, so check the 45-minute commute by hand. pay_ceiling is a search bound, not John's ceiling.",
   "keywords": ["office administrator", "office coordinator", "administrative coordinator", "administrative assistant"],
   "linkedin": {"enabled": true, "searches": [{"location": "Chicago, Illinois, United States", "distance": 15}, {"location": "United States", "remote": true}], "pages": 2, "employers": ["Northwind Clinics", "Bayfield Insurance"]},
   "job_alerts": {"enabled": true},
@@ -33,11 +33,11 @@
   "watch_for": ["on-call", "evenings", ["weekends", "weekend"]],
   "exclude_companies": ["Lakeshore Dental Group", "Westbrook Physical Therapy"],
   "exclude_postings": [
-    "Alderbridge Retail Group | Office Administrator",
-    "Bayfield Insurance | Administrative Coordinator",
-    "PrairieBeacon Manufacturing | Office Coordinator",
-    "CedarVale Energy | Administrative Assistant",
-    "Meridian Vale Financial | Office Administrator"
+    "Alderbridge Retail Group | Office Administrator | https://www.linkedin.com/jobs/view/0000000011/",
+    "Bayfield Insurance | Administrative Coordinator | https://bayfield.example.com/jobs/H612",
+    "PrairieBeacon Manufacturing | Office Coordinator | https://prairiebeacon.example.com/jobs/PB920",
+    "CedarVale Energy | Administrative Assistant | https://cedarvale.example.com/jobs/CV311",
+    "Meridian Vale Financial | Office Administrator | https://www.linkedin.com/jobs/view/0000000006/"
   ],
   "flag_companies": ["Bramble Point Staffing"],
   "agency_words": ["staffing", "recruitment", "recruiting", "talent"],

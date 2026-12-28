@@ -38,6 +38,19 @@ def tool(name):
     return shutil.which(name)
 
 
+def system_name():
+    """-> (name, version) as people know them. A Mac calls itself Darwin and counts its versions its own way."""
+    if platform.system() == "Darwin":
+        return "macOS", platform.mac_ver()[0]
+    return platform.system(), platform.release()
+
+
+def mac_keeps_out(folder):
+    """True for a folder that macOS keeps scheduled programs out of (the list in scanner/install-launchagent.sh)."""
+    return any(paths.inside(str(folder).lower(), str(Path.home() / x).lower())
+               for x in ("Downloads", "Desktop", "Documents", "Library/Mobile Documents"))
+
+
 def writable_target(data):
     """True when `data` (or, if it does not exist yet, its nearest existing parent) can be written. Writes nothing."""
     p = Path(data)
@@ -159,8 +172,8 @@ def check(data, write=True):
         if not ok and fix:
             fixes.append(f"- {item}: {fix}")
 
-    os_name = "macOS" if platform.system() == "Darwin" else platform.system()
-    row("Operating system", True, f"{os_name} {platform.release()}")
+    os_name, version = system_name()
+    row("Operating system", True, f"{os_name} {version}")
     v = sys.version_info
     row("Python", v >= (3, 9), f"{v.major}.{v.minor}.{v.micro} at {sys.executable}",
         "Install Python from python.org (the big button, nothing to tick). "
@@ -192,6 +205,16 @@ def check(data, write=True):
     row("Data folder outside cloud sync", not paths.in_cloud_sync(data), str(data),
         "Optional: the data folder is inside a synced folder (OneDrive, iCloud, Dropbox, Google Drive), so your "
         "personal files will sync to that cloud service. Tell the user; move it only if they ask.")
+
+    if os_name == "macOS":
+        folders = [("the kit", ROOT)]
+        if paths.is_chosen() or data.exists():          # before the user picks one, it is only a default
+            folders.append(("the job-hunt folder", data))
+        held = " and ".join(name for name, folder in folders if mac_keeps_out(folder))
+        row("Folders the daily search can use", not held, f"in a guarded folder: {held}" if held else "nothing is in a guarded folder",
+            f"macOS blocks daily programs in Downloads, Desktop, Documents and iCloud Drive. In one of them now: {held}. "
+            "Needed only for the daily search: move it to the home folder. A moved job-hunt folder is chosen again with "
+            "tools/setup_check.py --data-dir.")
 
     resume_tools = f"`{paths.pip_line('python-docx', 'pypdfium2', 'pillow', 'pypdf')}`"
     row("PDF text tool (pdftotext)", bool(tool("pdftotext")), tool("pdftotext") or "not found",
@@ -254,10 +277,15 @@ def main(argv=None):
         if i + 1 >= len(argv):
             sys.exit("--data-dir needs a folder path.")
         wanted = Path(argv[i + 1]).expanduser().resolve()
-        if paths.inside(wanted, ROOT):
+        folder = paths.own_folder(wanted)
+        if folder.is_file():
+            sys.exit(f"{folder} is a file, not a folder. Pick another folder.")
+        if paths.inside(folder, ROOT):
             sys.exit("That folder is inside the kit folder. Personal files must live OUTSIDE the kit, so updating "
                      "or sharing the kit can never touch them. Pick another folder, for example Job Hunt in your home folder.")
-        data = paths.set_data_dir(argv[i + 1])
+        data = paths.set_data_dir(folder)
+        if folder != wanted:
+            print(f"{wanted} holds other things, so the files go in {data}. Tell the user that this is their job-hunt folder.")
         print(f"Data folder set to: {data}")
         new = [t for t in sorted((ROOT / "templates" / "profile").iterdir()) if t.is_file() and not (data / t.name).exists()]
         for t in new:
@@ -283,7 +311,7 @@ def main(argv=None):
         try:
             (data / "SETUP.md").write_text(out, encoding="utf-8")
             if paths.is_chosen():
-                note(data, f"{platform.system()} {platform.release()}".strip())
+                note(data, " ".join(system_name()).strip())
         except OSError:
             pass
     print(out)

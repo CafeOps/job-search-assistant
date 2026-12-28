@@ -7,7 +7,7 @@ import re
 from . import contracts, signals
 from .jobs import job_key, norm_company, norm_title, old_key, same_place, text_mark, title_key
 from .occupations import roles
-from .pay import PER_YEAR, find_pay, pay_label, rate_label, week_hours
+from .pay import PER_YEAR, day_hours, find_pay, pay_label, rate_label, week_hours
 from .places import eligible, place_unknown, same_region
 
 KEY_DAYS = 60            # a job sent once isn't sent again under a new id for this many days
@@ -34,24 +34,20 @@ def same_opening(j, notes, today):
         day, source, mark = (str(notes.get(key, "")) + "||").split("|")[:3]
         if day < cutoff or source == j["source"] != "linkedin":
             continue
-        if source and source != j["source"]:
-            return "same"
-        mine = text_mark(j.get("desc"))
-        if not mark or mark == mine:
-            return "same"
-        return None if mine else (day, mark)
+        return "same" if not mark or mark == text_mark(j.get("desc")) else (day, mark)
     return None
 
 
 def already_applied(j, s):
     """exclude_postings: 'Employer | Job title' hides that title at that employer.
-    'Employer | Job title | link or id' hides only that one opening."""
-    title, company = norm_title(j["title"]), norm_company(j["company"])
+    'Employer | Job title | link or number' is one application and hides only that opening. The number is the site's own."""
+    bare = lambda link: re.sub(r"^(https?://)?(www\.)?", "", str(link or ""), flags=re.I).rstrip("/")
+    title, company, number = norm_title(j["title"]), norm_company(j["company"]), j["id"].split(":")[-1]
     for co, t, ref in s.applied:
-        if "://" in ref or ref.isdigit():
-            if ref == j.get("link") or ref.rstrip("/") == str(j.get("link", "")).rstrip("/") or ref == j["id"].split(":")[-1]:
+        if ref is None:
+            if (co, t) == (company, title):
                 return True
-        elif co == company and title in (t, norm_title(f"{t} {ref}")):       # a title can hold a bar itself: "Clerk | Remote"
+        elif ref and (bare(ref) == bare(j.get("link")) or ref.lstrip("#") == number and (co == company or len(number) >= 8)):
             return True
     return False
 
@@ -84,14 +80,14 @@ def by_listing(j, s):
 
 
 def early(j, s, seen, queued, today):
-    for notes, why in ((seen, "already sent"), (queued, "already queued")):
+    for notes, why in ((queued, "already queued"), (seen, "already sent")):      # sent comes last, so its day is the one kept
         if j["id"] in notes["ids"]:
             return why
         like = same_opening(j, notes["keys"], today)
         if like == "same":
             return why
-        if like:
-            j["like_sent"] = like       # settled once its text is known
+        if like:        # settled once its text is known. A waiting job hides its repost, but no day: the user got nothing yet
+            j["like_sent"] = like if notes is seen else ("", like[1])
     return by_listing(j, s)
 
 
@@ -123,7 +119,7 @@ def rejudge(j, s):
 def recheck_queued(j, s, desc=""):
     """A job still waiting to be emailed, against today's settings. desc is its saved text, when there is one."""
     if desc:
-        kept = [f for f in j.get("flags") or [] if f.startswith(("Listed before", "posting date", "from your LinkedIn"))]
+        kept = [f for f in j.get("flags") or [] if f.startswith(("Listed before", "You applied", "Another site", "posting date", "from your LinkedIn"))]
         fresh = {**j, "desc": desc}
         why = rejudge(fresh, s)
         if why is None:
@@ -256,20 +252,36 @@ def _pay(j, s):
     # Contracts are held to the hourly floor, and so is every job when that is the only floor. Then the rate counts and not the year,
     # so part-time hours don't make it look low. With both floors, a permanent job has to meet one of them.
     week = week_hours(j)
-    rate = p["high"] if p["period"] == "hour" else p["annual_high"] / 52 / week if week else 0       # 14,026 a year for 20 hours a week is 13.49 an hour
+    kind = f"{type_said(j)} {j['title']}"
+    part_time = bool(re.search(r"part[\s-]?time", kind, re.I) and not re.search(r"full[\s-]?time", kind, re.I))
+    short = part_time or bool(week and week < 35)
+    # A short week says nothing about the length of a day, or the hours behind a full-time figure.
+    usual, unsure = week, False
+    if short and p["period"] == "day":
+        hours = day_hours(j)
+        usual, unsure = 5 * hours if hours else None, not hours
+    elif short and p.get("full_time") == "fte":
+        usual = 37.5
+    rate = p["high"] if p["period"] == "hour" else p["annual_high"] / 52 / usual if usual else 0       # 14,026 a year for 20 hours a week is 13.49 an hour
     hourly = bool(s.hourly_floor and (contracts.is_contract(j) or not s.pay_floor or rate >= s.hourly_floor))
     low, high = p["annual_low"], p["annual_high"]
     if hourly and p["period"] == "hour":
         low, high = p["low"] * PER_YEAR["hour"], p["high"] * PER_YEAR["hour"]
     elif hourly:                    # what an hour of a yearly salary pays depends on the hours, and 37.5 is common when nothing is said
-        low, high = (x * 40 / (week or 37.5) for x in (low, high))
-    part_time = re.search(r"part[\s-]?time", f"{type_said(j)} {j['title']}", re.I) and not re.search(r"full[\s-]?time", f"{type_said(j)} {j['title']}", re.I)
-    label = rate_label(p, s.currency) if p["period"] == "hour" and part_time and not week else pay_label(p, s.currency)
+        low, high = (x * 40 / (usual or 37.5) for x in (low, high))
+    by_rate = p["period"] == "day" and short or p["period"] == "hour" and part_time and not week
+    label = rate_label(p, s.currency) if by_rate else pay_label(p, s.currency)
     if hourly and s.pay_floor and week and p["comparable"] and p["annual_high"] < s.pay_floor and not contracts.is_contract(j):
         j["flags"].append(f"At {week:g} hours a week a year of this pays less than you asked for.")
+    if short and p.get("full_time"):
+        j["flags"].append("The pay may be the full-time figure (FTE or pro rata): part-time hours pay less than that.")
     j.update(pay=label, pay_annual_high=high, pay_comparable=p["comparable"], pay_hourly_basis=hourly, pay_open_top=p["open_top"])
     if not p["comparable"]:
         j["flags"].append(f"Pay is in {p['currency']}: not compared with your floor.")
+        return None
+    if unsure and s.hourly_floor and (hourly or high < s.pay_floor):      # the hour can't be worked out, and unknown is not no
+        j["pay_comparable"] = False
+        j["flags"].append("How long a paid day is isn't clear from the ad, so check what it pays an hour.")
         return None
     floor = s.hourly_floor * PER_YEAR["hour"] if hourly else s.pay_floor
     if not p["open_top"]:
@@ -295,7 +307,8 @@ def judge(j, s):
         day, mark = j["like_sent"]
         if text_mark(j["desc"]) == mark:
             return "already sent"
-        j["flags"].append(f"You got a job with this title here on {day}. The text is different, so it is probably another opening.")
+        if day:
+            j["flags"].append(f"You got a job with this title here on {day}. The text is different, so it may be another opening.")
     ok, note = eligible(j, s)
     if not ok and not (j.get("uncertain") and place_unknown(j)):
         if not j.get("maybe_remote"):
@@ -320,4 +333,6 @@ def judge(j, s):
         j.pop("near_miss", None)
     if why is None:
         j["concerns"], j["asks"] = signals.concerns(j, s), signals.asks_for(j.get("desc"))
+        if not signals.in_english(j.get("desc")):
+            j["flags"].append("This ad isn't in English, so its pay, hours or something you wanted a warning about can be missed. Read it yourself.")
     return why

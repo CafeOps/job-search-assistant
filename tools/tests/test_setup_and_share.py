@@ -48,6 +48,43 @@ class SetupCheckTests(unittest.TestCase):
             self.assertEqual((data / "CLAUDE.md").read_text(encoding="utf-8"), "mine")
             self.assertEqual((data / "PROGRESS.md").read_text(encoding="utf-8"), "- setup: done 2020-01-01\n")
 
+    def on_a_mac(self):
+        return mock.patch.multiple(setup_check.platform, system=lambda: "Darwin", release=lambda: "24.1.0", mac_ver=lambda: ("15.1", ("", "", ""), "arm64"))
+
+    def test_a_mac_is_called_macos(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d) / "Job Hunt"
+            data.mkdir()
+            (data / "PROGRESS.md").write_text("- AI tool and OS:\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {paths.ENV_VAR: str(data)}), self.on_a_mac(), \
+                    mock.patch.object(setup_check, "net_ok", lambda: True), mock.patch("builtins.print"):
+                setup_check.main([])
+            self.assertEqual((data / "PROGRESS.md").read_text(encoding="utf-8"), "- AI tool and OS: macOS 15.1\n")
+            text = (data / "SETUP.md").read_text(encoding="utf-8")
+        self.assertIn("| Operating system | OK | macOS 15.1 |", text)
+        self.assertNotIn("Darwin", text)
+
+    def test_a_mac_folder_the_daily_search_cannot_use(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            def said(data, kit, chosen=True):
+                with self.on_a_mac(), mock.patch.object(setup_check.Path, "home", lambda: home), mock.patch.object(setup_check, "ROOT", kit), \
+                        mock.patch.object(paths, "is_chosen", lambda: chosen):
+                    _, rows, fixes = setup_check.check(data, write=False)
+                return [x for x in fixes if "daily programs" in x]
+            fine = home / "Job Hunt", home / "kit"
+            self.assertEqual(said(*fine), [])
+            for folder in ("Downloads/kit", "Desktop/Job Hunt", "documents/Job Hunt", "Library/Mobile Documents/x"):
+                self.assertIn("now: the job-hunt folder.", said(home / folder, fine[1])[0], folder)
+                self.assertIn("now: the kit.", said(fine[0], home / folder)[0], folder)
+            kit = home / "Downloads" / "kit"
+            self.assertIn("now: the kit.", said(kit / "profile", kit, chosen=False)[0])           # first run: no folder of theirs yet
+            (kit / "profile").mkdir(parents=True)
+            self.assertIn("now: the kit and the job-hunt folder.", said(kit / "profile", kit, chosen=False)[0])     # an old install keeps its files there
+            with mock.patch.object(setup_check.platform, "system", lambda: "Windows"), mock.patch.object(setup_check.Path, "home", lambda: home), \
+                    mock.patch.object(setup_check, "word_installed", lambda name: None):
+                self.assertEqual([x for x in setup_check.check(home / "Documents", write=False)[2] if "daily programs" in x], [])
+
     def test_check_with_data_dir_refused(self):
         with self.assertRaises(SystemExit):
             setup_check.main(["--check", "--data-dir", "x"])
@@ -79,7 +116,8 @@ class ShareTests(unittest.TestCase):
                 (root / name).write_text("x")
             (root / "tools/kit_files.txt").write_text("README.md\ndocs/a.md\ntools/kit_files.txt\n")
             with mock.patch.object(share_kit, "ROOT", root), mock.patch.object(share_kit, "LIST", root / "tools/kit_files.txt"), \
-                    mock.patch.object(share_kit, "data_folder_problem", lambda: None), mock.patch("builtins.print") as said:
+                    mock.patch.object(share_kit, "data_folder_problem", lambda: None), mock.patch("builtins.print") as said, \
+                    mock.patch.object(share_kit, "unchanged", lambda listed: True):
                 share_kit.main()
             names = zipfile.ZipFile(Path(d) / "job-search-assistant-share.zip").namelist()
             self.assertEqual(sorted(names), ["kit/README.md", "kit/docs/a.md", "kit/tools/kit_files.txt"])

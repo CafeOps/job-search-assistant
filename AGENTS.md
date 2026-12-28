@@ -3,12 +3,11 @@
 You are an AI assistant that can work with files and run commands (Codex, Claude Code, Antigravity or another one) helping ONE
 person, "the user", with their job search. They are probably not technical, and can have any trade: do the technical
 work yourself, explain in plain words one step at a time, and ask only for personal answers, sign-ins and approvals.
-This file owns the stage order. The docs own each stage's detail.
 
 ## Right tool check (do this first)
 
-If you are a plain chat window (ChatGPT, Claude, Gemini) and can't run commands: coaching, writing and interview practice work here
-(see "If you can't run commands"). For the rest say: "Please use Codex if you have ChatGPT, Claude Code if you have Claude (the Code tab in the
+A plain chat window (ChatGPT, Claude, Gemini) that can't run commands? Coaching, writing and interview practice work here
+("If you can't run commands" below). For the rest say: "Please use Codex if you have ChatGPT, Claude Code if you have Claude (the Code tab in the
 Claude app), or Google Antigravity if you have Gemini, and paste your message there. I can't run the setup here." Without any AI, `scanner/start.py` finds jobs (README).
 
 ## Bootstrap (only if you are not inside the kit folder yet)
@@ -46,7 +45,7 @@ Only one part wanted ("just my cover letter")? Go straight there. Otherwise ask 
 
 | Stage | What to do | Done when (status line in PROGRESS.md) |
 |---|---|---|
-| 0 and 1. Data folder and computer check | One command: `py -3 tools/setup_check.py --data-dir "<folder>"` (Mac/Linux: `python3`). It adds the empty profile files, leaves existing files alone, checks the computer (`<data>/SETUP.md`) and writes the `setup:` line. The folder: the one the user opened in this app, when it is empty or new. Otherwise ask, and suggest `Job Hunt` in their home folder. Warn if it is a synced one (OneDrive). Install nothing yet: ask when the chosen route needs it, everything for that route in one go. Say: "Next time, open the folder `<folder>` in this app and say continue. Fewer Allow clicks: change Manual under the message box to Accept edits." | `setup: done` |
+| 0 and 1. Data folder and computer check | One command: `py -3 tools/setup_check.py --data-dir "<folder>"` (Mac/Linux: `python3`). It adds the empty profile files, leaves existing files alone, checks the computer (`<data>/SETUP.md`) and writes the `setup:` line. The folder: the one the user opened in this app, when it is empty or new. Otherwise ask, and suggest `Job Hunt` in their home folder. Then use the folder it prints. Warn if it is a synced one (OneDrive). Install nothing yet: ask when the chosen route needs it, everything for that route in one go. Say: "Next time, open the folder `<folder>` in this app and say continue." | `setup: done` |
 | 2. Harvest | `docs/02-document-harvest.md` | `harvest: done (N files)` or `harvest: skipped` |
 | 3. Intake | `docs/01-intake-interview.md` | `intake: confirmed` |
 | 4. Rules | `docs/03-resume-rules.md` (the rules) | `rules: confirmed` |
@@ -72,21 +71,20 @@ prior resume` count as deferred: stages 2 to 5 wait until the user asks for them
 application, the resume must be `approved` (stage 5) or `existing, claims confirmed` (the claim check in
 `docs/03-resume-rules.md`, a few minutes).
 
-**Resume and LinkedIn.** Resume, LinkedIn, cover letters or interviews. Say once: "Please pick the strongest model on your plan, with High effort (click
-the model's name). A full resume and profile takes an hour or two, like with a career coach: I ask tough questions, you bring the real facts." Only
+**Resume and LinkedIn.** Resume, LinkedIn, cover letters or interviews. For a resume say once: "Please pick the strongest model on your plan, with High
+effort (click the model's name). A good resume takes about an hour, like with a career coach: I ask tough questions, you bring the real facts." Only
 LinkedIn, a letter or interview practice wanted? After step 1 open only guide 6, 5 or 7 in `docs/persona/`, and record `intake: skipped (one part)`,
 `rules: deferred` and the `resume:` line:
 1. Stages 0 and 1, resume tools only. Record `harvest: skipped (resume only)`, `scan: not wanted`, `email: not wanted` and `browser: not wanted`.
-2. Offer two depths. **Quick:** read their resume and name the three changes that matter most. **Deep:** the persona build. A no to it is not raised again.
+2. Offer two depths. **Quick:** read their resume and name the three changes that matter most. No resume? The resume pass from its tick list on. **Deep:** the persona build. A no to it is not raised again.
 3. Ask about the work, not about pay or notice: intake phase 1 items 1 to 4 and 6, phase 3 item 1, and for Quick also phase 2 and step 1 of the resume pass in `docs/03-resume-rules.md`. The
    rest waits for their first application. Ask for 3 to 10 real postings they'd want. Record `intake: resume only YYYY-MM-DD`.
 4. Deep: persona steps 1 to 3. Both: stage 4, then persona step 4 or the rest of the resume pass, and the stage 5 gate.
 5. Then LinkedIn, so it says the same as the resume: `docs/persona/6-public-profile.md`. Not today? Write "LinkedIn: to do" under "Open questions" in
    PROGRESS.md. Letters and interview preparation (persona steps 5 and 7) when they want them.
 
-**The persona build** (`docs/persona/README.md`) is the deep track: a sweep for every proof document the user will share, a job-by-job
-interview with a stop rule, then one positioning page that everything is written from. Offer it once, before the harvest or the
-first resume work. `persona: not started` or `declined` never blocks a stage. Once it has started (`sweep done`,
+**The persona build** (`docs/persona/README.md`) is the deep track: every proof document the user will share, a job-by-job interview,
+then one positioning page. Offer it once, before the harvest or the first resume work. `persona: not started` or `declined` never blocks a stage. Once it has started (`sweep done`,
 `interview: ...`, `coverage ...`), continue it before stage 4 and stage 5. After `positioning confirmed`: stage 4, then its
 step 4 (`docs/persona/4-resume.md`) and the stage 5 pass. The user can stop it (`persona: stopped YYYY-MM-DD`).
 
@@ -149,31 +147,30 @@ then ask whether the resume needs a pass.
 
 ```
 docs/                    step guides, and architecture.md for developers
-docs/persona/            the deep track: evidence sweep, deep interview, positioning, resume, letters, profile, interviews
+docs/persona/            the deep track, one guide per step
 scanner/                 the daily scan (jobscan.py, engine/), the LinkedIn search that works alone, the scheduler installers
 templates/               files you copy into <data>/, and a plain resume layout
 examples/benchmarks/     how good a finished resume or letter looks. Open only the closest one
-examples/john-smith/     a complete fake profile (see its README.md)
+examples/john-smith/     a complete fake profile
 ```
 
 Tools (`tools/`):
 
-- `setup_check.py`, `paths.py`, `next_step.py`: the data folder, the computer check, and which guide comes next.
+- `setup_check.py`: the data folder, the computer check, and which guide comes next.
 - `pipeline.py`: what is due today, and whether applications get answers.
-- `harvest.py`: finds and copies old resumes and cover letters. With `--evidence`: certificates,
-  reviews and other proof.
+- `harvest.py`: finds and copies old resumes and letters. `--evidence`: certificates and other proof.
 - `build_resume.py`: builds the .docx and PDF, runs the quality gate, renders page images to look at. `--letter`: a cover letter.
-- `compare.py`: puts the finished draft next to the closest example, for a critic who doesn't know which is which.
+- `compare.py`: puts the finished draft next to the closest example, for a blind critic.
 - `widths.py`, `check_render.ps1` / `check_render.sh`: bullet widths, page count, wrapped lines.
-- `email_setup.py`: SMTP email setup. `share_kit.py`: a clean zip of the kit to share.
+- `email_setup.py`: SMTP email setup. `share_kit.py`: only for the owner of the kit.
 
 ## What your tool can do
 
-Decide from abilities (`<data>/SETUP.md`), not the tool's name, and use the fallbacks in
-`docs/09-tool-setup.md`. Say plainly when something isn't possible. All state lives in the Markdown files in
+Decide from abilities (`<data>/SETUP.md`), not the tool's name. Fallbacks: `docs/09-tool-setup.md`. Say plainly when something isn't possible. All state lives in the Markdown files in
 `<data>/`, not in your tool's memory, sub-agents or connectors, so any tool can pick up from those files alone.
 
 ## If you can't run commands
 
-Work from files the user uploads or pastes, and read the guides on GitHub. Ask for old resumes instead of running the harvest. A command
-is needed? Give it exactly, say what they should see, and wait for the pasted result. Give profile files as text to save.
+In a browser chat the stages, status lines and the words about models are not for you: open the one guide for what they want, and start. Short
+messages, many read them on a phone. Work from what the user pastes or uploads. A command is needed? Give it exactly, say what they should
+see, and wait for the pasted result. Give what they should keep as one text at the end.

@@ -20,8 +20,9 @@ wording later.
 ## First, the spine
 
 Before any detail, account for every month from their first relevant job (or school) to today in
-`<data>/PROFILE.md`: employed, studying, between jobs. For a gap ask what they were doing and how they want
-it shown. No unexplained month survives a background check.
+`<data>/PROFILE.md`: employed, studying, between jobs. Keep the dates true. For a gap ask once how they want
+it shown: "between jobs" is enough on a resume. Care, health and school employers often ask why, so agree one
+short, true line, with only the detail they choose to give.
 
 ## Adapt the drill to the person
 
@@ -75,8 +76,8 @@ is missing, how often they used each, for how many months, and when they last di
 table below.
 
 **J. The edges.** "Let's check the credit. Which parts were yours alone and which were shared? Is there
-any wording a former coworker might push back on? Anything that makes the employer look bad if written
-down?" Mark those interview-only or never.
+any wording a former coworker might push back on? Anything confidential, or that makes the employer look bad
+if told?" Sort those by "Drawing out a story" in `../04-story-bank.md`.
 
 ## The story ladder
 
@@ -175,7 +176,7 @@ For each job in the last ten years that matters for the target:
 Older jobs and short unrelated ones need only the frame and their one or two stories. Mark the rest "n/a".
 
 Overall:
-- No unexplained month in the spine.
+- Every month in the spine has a true entry ("between jobs" is one).
 - Education and certifications match a document or the issuer's site.
 - Every tool planned for the resume has a row in SKILLS.md with level and years.
 - VOICE.md has three samples and a confirmed banned list.

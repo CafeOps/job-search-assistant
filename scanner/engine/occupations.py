@@ -11,14 +11,24 @@ nursing assistant: cna, certified nursing assistant, patient care technician, ca
 registered nurse: nurse, rn, staff nurse
 staff nurse: nurse, rn, registered nurse
 licensed practical nurse: lpn, lvn, practical nurse
-care assistant: carer, caregiver, healthcare assistant, support worker, personal support worker, hca
+care assistant: carer, caregiver, care worker, healthcare assistant, support worker, personal support worker, hca
+care worker: care assistant, carer, caregiver, healthcare assistant, support worker, care associate
+support worker: care worker, care assistant, carer, healthcare assistant, personal support worker, support assistant
+personal support worker: psw, care aide, health care aide, continuing care assistant, home support worker, personal care aide, personal care assistant, caregiver, personal support assistant
+healthcare assistant: health care assistant, hca, care assistant, healthcare support worker, nursing assistant, healthcare worker
 home health aide: caregiver, personal care aide, home care aide, hha
 medical assistant: clinical assistant, cma
 pharmacy technician: pharmacy assistant
 dental assistant: dental nurse
+dental nurse: dental assistant
+veterinary nurse: vet nurse, veterinary technician, vet tech, rvn
+vet nurse: veterinary nurse, veterinary technician, vet tech, rvn
 physiotherapist: physical therapist, physio
 teaching assistant: classroom assistant, educational assistant, learning support assistant, paraprofessional, teacher's aide
 early childhood educator: childcare, daycare, nursery practitioner, ece
+early years practitioner: early years educator, nursery practitioner, nursery nurse, childcare practitioner, early childhood educator
+nursery practitioner: early years practitioner, early years educator, nursery nurse, childcare practitioner, early childhood educator
+childcare practitioner: nursery practitioner, early years practitioner, early years educator, nursery nurse
 school secretary: school administrator, school office, secretary
 social worker: case worker, caseworker
 electrician: electrical technician
@@ -31,7 +41,8 @@ construction worker: construction labourer, construction laborer, labourer, labo
 truck driver: lorry driver, hgv driver, cdl, class 1 driver, az driver
 delivery driver: courier, van driver
 bus driver: coach driver, transit operator
-warehouse worker: warehouse, order picker, material handler, picker, packer
+warehouse worker: warehouse, order picker, material handler, picker, packer, storeperson
+warehouse associate: warehouse, order picker, material handler, picker, packer, storeperson
 forklift operator: forklift, reach truck
 production worker: production operator, machine operator, assembler, assembly, factory
 machine operator: production operator, machinist, cnc
@@ -46,6 +57,7 @@ barista: coffee, cafe
 cashier: checkout, store associate, sales associate
 sales associate: store associate, retail associate, sales assistant, shop assistant
 shop assistant: sales assistant, store assistant, retail assistant, customer assistant, sales associate
+retail assistant: sales assistant, shop assistant, store assistant, customer assistant, sales associate, retail associate, store associate
 store manager: shop manager, retail manager, branch manager
 housekeeper: housekeeping, room attendant, cleaner
 cleaner: cleaning, janitor, custodian, housekeeper, domestic assistant
@@ -63,6 +75,7 @@ accountant: accounting, cpa
 financial analyst: finance analyst, fp&a, financial planning and analysis, financial planning & analysis, investment analyst
 accounts payable: ap clerk, ap specialist, ap analyst, ap administrator, invoice processing
 accounts payable officer: accounts payable, accounts assistant
+accounts payable clerk: accounts payable, ap clerk, ap specialist, ap analyst, ap administrator, invoice processing, purchase ledger
 accounts receivable: ar clerk, ar specialist, ar analyst, collections specialist, collections officer, credit and collections
 auditor: audit
 bank teller: teller, personal banker, banking associate, banking advisor
@@ -77,6 +90,7 @@ risk analyst: risk management, risk specialist
 compliance officer: compliance analyst, compliance specialist, aml, anti-money laundering
 insurance agent: insurance broker, insurance advisor
 payroll officer: payroll
+payroll clerk: payroll
 recruiter: talent acquisition
 sales representative: sales rep, account executive
 project manager: project lead, project coordinator
@@ -89,6 +103,7 @@ it support: help desk, helpdesk, service desk, desktop support, it technician, t
 help desk: helpdesk, service desk, it support, desktop support, it technician, technical support
 systems administrator: system administrator, sysadmin, server administrator, windows administrator, linux administrator, infrastructure administrator, infrastructure analyst
 sysadmin: systems administrator, system administrator, server administrator, infrastructure administrator, infrastructure analyst
+service desk analyst: service desk, help desk, helpdesk, desktop support, it support, technical support
 network administrator: network engineer, network technician, network analyst, network specialist
 network engineer: network administrator, network technician, network analyst, network specialist
 security analyst: cyber security, cybersecurity, information security, soc analyst
@@ -181,7 +196,8 @@ _ENDS_IN_S = {"sales", "operations", "communications", "resources", "services", 
 _PEOPLE_ON_ICS = ("mechanics", "medics", "critics", "clerics")
 # Words that say little alone. "Data analyst" must not become "data", or the data entry jobs come in.
 VAGUE = {"worker", "assistant", "manager", "officer", "operator", "associate", "specialist", "coordinator", "representative", "staff", "member",
-         "helper", "agent", "lead", "supervisor", "technician", "administrator", "analyst", "consultant", "engineer", "aide", "clerk", "attendant"}
+         "helper", "agent", "lead", "supervisor", "technician", "administrator", "analyst", "consultant", "engineer", "aide", "clerk", "attendant",
+         "practitioner"}
 SIBLINGS = ("assistant", "associate", "worker", "clerk", "coordinator", "administrator", "officer", "operator")
 # Much the same kind of work under another name. At an employer that the user named, a "Program Coordinator" is worth a look for an office assistant.
 _KIN = ({"assistant", "associate", "clerk", "coordinator", "administrator", "officer", "secretary", "receptionist"},

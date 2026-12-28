@@ -147,7 +147,7 @@ class SameJob(unittest.TestCase):
         return [j["id"] for j in kept], len(dropped)
 
     def test_two_sites_one_job(self):
-        li, gh = job(src="linkedin", jid="9", desc="", published="2027-02-06"), job(published="", company="Acme Inc.")
+        li, gh = job(src="linkedin", jid="9", published="2027-02-06"), job(published="", company="Acme Inc.")
         kept, dropped = merge_duplicates([li, gh], rank)
         self.assertEqual([k["source"] for k in kept], ["greenhouse"])
         self.assertEqual(kept[0]["published_at"], "2027-02-06")     # the missing date comes from the other copy
@@ -307,6 +307,20 @@ class Signals(unittest.TestCase):
         self.assertIsNone(rules.judge(j, s))
         self.assertEqual(j["concerns"], ["Asks for 4 office days a week. Your limit is 2.",
                                          "Asks for 8 years of experience. You have 4.", "Mentions: on-call, travel."])
+
+
+class Language(unittest.TestCase):
+    GERMAN = ("Wir suchen zum n\u00e4chstm\u00f6glichen Zeitpunkt eine engagierte Person f\u00fcr unser Team in M\u00fcnchen. Sie erstellen Monats- und Jahresabschl\u00fcsse nach HGB, "
+              "betreuen die Anlagenbuchhaltung und sind Ansprechpartner f\u00fcr unsere Wirtschaftspr\u00fcfer. Wir bieten flexible Arbeitszeiten, 30 Tage Urlaub, "
+              "eine betriebliche Altersvorsorge und ein kollegiales Umfeld. Reisebereitschaft innerhalb Deutschlands ist erforderlich. Die Stelle ist auf ein Jahr befristet, "
+              "eine \u00dcbernahme ist m\u00f6glich. Bitte senden Sie uns Ihre Unterlagen mit Gehaltsvorstellung per E-Mail.")
+
+    def test_an_ad_in_another_language_says_so(self):
+        flags = lambda text: (lambda j: (rules.judge(j, settings()), " ".join(j["flags"]))[1])(job(desc="Grill Pastry Sauces. " + text))
+        self.assertIn("isn't in English", flags(self.GERMAN))
+        for text in ("Work with patients on the ward. " * 20, "Nights. Forklift licence. Own car. " * 15 + "Call the site office and ask for Sam, or send your resume to us with the dates you can work.",
+                     "Stelle in M\u00fcnchen"):
+            self.assertNotIn("isn't in English", flags(text), text[:40])
 
 
 class Dates(unittest.TestCase):

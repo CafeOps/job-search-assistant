@@ -10,7 +10,7 @@ from linkedin_jobs import says_remote
 
 from . import insights, network, newer, opinion, rules
 from .digest import digest
-from .jobs import UTC, absorb, job_key, merge_duplicates, norm_company, parse_when, resolve_dates, text_mark, title_key
+from .jobs import UTC, absorb, job_key, look_alike, merge_duplicates, norm_company, parse_when, resolve_dates, same_text, text_mark, title_key
 from .page import page
 from .places import REMOTE_RE, area_of, mark_near
 from .report import Report
@@ -40,9 +40,11 @@ def look_back(s, status, now, source=""):
     return int(min(max(s.max_age_hours, since), max(s.max_age_hours, s.catch_up_days * 24)))
 
 
-def search_mark(s):
-    """What is searched for, and where. After a change here the last scan says nothing about what was missed."""
-    return hashlib.sha1(json.dumps([sorted(map(str, s.keywords)), s.searches()], sort_keys=True).encode()).hexdigest()[:10]
+def search_mark(s, old=False):
+    """What is searched for, and where. After a change here the last scan says nothing about what was missed.
+    old: as version 2.1 wrote it, without titles and employers, so an update is not taken for a change."""
+    asked = [sorted(map(str, x)) for x in (s.keywords, s._list("lane_title_words"), s.linkedin.get("employers") or [])]
+    return hashlib.sha1(json.dumps([asked[0] if old else asked, s.searches()], sort_keys=True).encode()).hexdigest()[:10]
 
 
 def set_pace(client, s):
@@ -202,6 +204,12 @@ class Scan:
         quarter = max(3, self.s.max_reads // 4)
         self.client.second_chance(f"https://{LINKEDIN}/")       # reading a few postings can work when searching no longer did
         todo = reading_order(jobs, self.s, self.waited)
+        texts = {}
+        for j in jobs:
+            if j["desc"]:
+                texts.setdefault(title_key(j), []).append(j)
+        # Another site's copy of an ad whose text is here is read last: most are thrown away, and new jobs need the reading time.
+        todo.sort(key=lambda j: not j["desc"] and any(rank(k["source"]) < rank(j["source"]) and look_alike(j, k) for k in texts.get(title_key(j), ())))
         for j in todo:
             source = source_for(j["source"])
             try:
@@ -219,7 +227,7 @@ class Scan:
                         if state == "failed":
                             j["uncertain"] = "the full posting could not be opened"
                 j["mark"] = text_mark(j["desc"])
-                why = rules.judge(j, self.s)
+                why = rules.by_listing(j, self.s) or rules.judge(j, self.s)
                 if why is None and j["mark"] and j["source"] == "linkedin":      # the same posting under several numbers
                     why = "found twice" if (job_key(j), j["mark"]) in shown else None
                     shown.add((job_key(j), j["mark"]))
@@ -232,11 +240,42 @@ class Scan:
                 self.opened.append(j)
             if why is None:
                 (unread if j.get("uncertain") else picks).append(j)
+        return self.compare_copies(picks, unread)
+
+    def compare_copies(self, picks, unread):
+        """A copy from another site is often only text once it was opened. -> (picks, unread) without the copies.
+        A job that was left out or applied for hides none that passed."""
+        left_out = [k for k in self.rows if k["reject"] not in (None, *ROUTINE)]
+        dropped = {j["id"]: k["reject"] for j in picks for k in left_out if look_alike(j, k) and same_text(j["desc"], k["desc"])}
+        have = {*self.store.seen()["ids"], *self.queued}       # sent or waiting, also when it is not listed today
+        had = [{**p, "reject": "already sent"} for p in self.store.saved_postings() if p["id"] in have]
+        had += [j for j in self.rows if j["reject"] in (None, "already sent", "already queued")]
+        had.sort(key=lambda j: (j["reject"] is None, rank(j["source"])))        # what the user has comes first, then the best source
+        missed = sorted((j for j in self.rows if j["reject"] and j.get("near_miss")), key=lambda j: rank(j["source"]))
+        _, copies = merge_duplicates(had + missed, lambda source: 0)          # the first one stays, and JUST MISSED repeats none
+        for j in copies:
+            if not j["reject"] or j.get("near_miss"):
+                if j["reject"]:
+                    self.counts[j["reject"]] -= 1
+                j.pop("near_miss", None)
+                j["reject"] = "found twice"
+                self.counts["found twice"] = self.counts.get("found twice", 0) + 1
+        self.counts = {why: n for why, n in self.counts.items() if n}
+        picks, unread = ([j for j in group if not j["reject"]] for group in (picks, unread))
+        for j in unread:        # one that would not open is listed by its link, so it needs the word here
+            if any(look_alike(j, k) and rank(k["source"]) < rank(j["source"]) for k in self.rows):
+                j["concerns"] = ["(it may be the same job as one on another site)"]
+        for j in picks:
+            if any(look_alike(j, k) and rank(k["source"]) <= rank(j["source"]) for k in picks + unread):
+                j["flags"].append("Another site has a job like this one. It may be the same, so check before you apply to both.")
+            if j["id"] in dropped:
+                j["flags"].append(f"Another site's copy of this ad was left out ({dropped[j['id']]}). Check that before you apply.")
         return picks, unread
 
     def annotate(self, picks, history):
         """What the user would want to know about a pick, from what they told us and from earlier scans."""
-        applied = {title_key(x): x["at"][:10] for x in history if x["kind"] == "answer" and x["answer"] == "applied"}
+        applied = {f"{company}|{title}": "" for company, title, ref in self.s.applied if ref is not None}
+        applied.update({title_key(x): f" on {x['at'][:10]}" for x in history if x["kind"] == "answer" and x["answer"] == "applied"})
         for j in picks:
             j["queued_at"] = self.now.isoformat()
             j["knows"] = network.note(j, self.people)
@@ -244,7 +283,7 @@ class Scan:
             if before:
                 j["flags"].append(f"Listed before, on {before}. Ask why it is open again.")
             if title_key(j) in applied:
-                j["flags"].append(f"You applied to a job with this title here on {applied[title_key(j)]}. Check that this is another opening.")
+                j["flags"].append(f"You applied to a job with this title here{applied[title_key(j)]}. Check that this is another opening.")
         if self.s.local_ai_on and picks:
             opinion.add(picks, self.s.local_ai, self.store.folder.parent, self.report, self.progress, self.client.clock, self.ask_ai)
         return sorted(picks, key=self.appeal)
@@ -287,7 +326,8 @@ class Scan:
         ctx.alerts_folder = store.alerts
         windows = {}
         marks = status.get("searched_for") if isinstance(status.get("searched_for"), dict) else {}
-        other = lambda name: marks.get(name) not in (None, search_mark(s))      # the last good answer of this source was about something else
+        same = (None, search_mark(s), search_mark(s, old=True))
+        other = lambda name: marks.get(name) not in same       # the last good answer of this source was about something else
         changed = any(map(other, marks))
         ctx.window = lambda name: windows.setdefault(name, look_back(s, {} if other(name) else status, self.now, name))
         jobs = self.with_leftovers(find_jobs(ctx, ctx.window), changed)
@@ -297,6 +337,7 @@ class Scan:
         ours = [h for name, h in windows.items() if name != "watchlist"]
         self.hours, self.first = max(ours, default=s.max_age_hours), not status.get("last_scan")
         queued = {"ids": {j["id"] for j in carried}, "keys": {job_key(j): sent_note(j, self.day) for j in carried}}
+        self.queued = queued["ids"]
         picks, unread = self.open_and_judge(self.filter_listings(jobs, queued), ctx)
         history = RunLog(store.log, s.log_days).lines(90, self.now)
         picks = self.annotate(picks, history)

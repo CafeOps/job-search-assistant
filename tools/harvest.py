@@ -21,6 +21,8 @@ hasn't changed.
 
 --evidence opens nothing before the user has picked it: it lists by name, size and date only.
 Work storage ("OneDrive - Company") is never searched unless the user adds it with --root or --only.
+A link that leads out of the searched folders is not followed, and a file that is only in the cloud is not opened.
+A .pages folder with any link inside is left out.
 
 Searched by default: Documents, Downloads, Desktop (real Windows known-folder paths), OneDrive, Dropbox,
 Google Drive, iCloud Drive and ~/Library/CloudStorage/* on a Mac. Matching: file name first (resume, cv,
@@ -33,6 +35,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -55,15 +58,15 @@ DEST = paths.data_dir() / "source" / "harvest"
 HOME = Path.home()
 EXTS = {".pdf", ".docx", ".doc", ".odt", ".rtf", ".txt", ".pages"}
 CONTENT_EXTS = {".pdf", ".docx", ".rtf"}  # plain-text notes and logs mention "experience" too often
-SKIP_DIRS = {"node_modules", ".git", "AppData", "Library", "$RECYCLE.BIN", ".venv", "venv", "__pycache__",
-             ".cache", "site-packages"}
+SKIP_DIRS = {"node_modules", ".git", "appdata", "$recycle.bin", ".venv", "venv", "__pycache__",
+             ".cache", "site-packages"}  # compared in lower case
 LIBRARY_KEEP = {"CloudStorage", "Mobile Documents"}  # the only parts of ~/Library worth searching
 NAME_HINT = re.compile(r"resume|résumé|curriculum|(^|[^a-z])cv([^a-z]|$)|cover[ _-]?letter|coverletter|"
                        r"lettre de motivation", re.I)
 TEXT_HINT = re.compile(r"\b(experience|employment history|work history)\b.*\b(education|skills)\b|"
                        r"\bdear (hiring|recruit|sir|madam)|\bsincerely\b|\bcover letter\b", re.I | re.S)
 # Papers that are never opened to see whether they might be a resume.
-PRIVATE_NAME = re.compile(r"pay ?(?:slip|stub|roll)|\btax|\bt ?4\b|\bw ?2\b|\b(?:1040|1099)\b|p ?60\b|p ?45\b|\bbank|statement|passport|\bvisa\b|medical|health|insurance|"
+PRIVATE_NAME = re.compile(r"\bpay\b|pay ?(?:slip|stub|roll)|salar(?:y|ies)|\bwages?\b|\btax|\bt ?4\b|\bw ?2\b|\b(?:1040|1099)\b|p ?60\b|p ?45\b|\bbank|statement|passport|\bvisa\b|medical|health|insurance|"
                           r"\blast will\b|divorce|custody|court|invoice|receipt|mortgage|lease|contract|agreement|offer|\bnda\b|password|\bsin\b|\bssn\b", re.I)
 
 
@@ -169,9 +172,9 @@ def windows_known_folders():
 
 
 def is_work_storage(path):
-    """'OneDrive - Company' (on a Mac 'OneDrive-Company') belongs to an employer. A job search stays out of it unless the user says
-    otherwise."""
-    return any(re.match(r"onedrive\s*-\s*(?!personal$)\S", part, re.I) for part in Path(path).parts)
+    """'OneDrive - Company' (on a Mac 'OneDrive-Company'), 'Dropbox (Company)' and Google's shared drives belong to an employer. A job
+    search stays out of them unless the user says otherwise."""
+    return any(re.match(r"onedrive\s*-\s*(?!personal$)\S|dropbox\s*\((?!personal\))|.+\sdropbox$|shared drives$", part, re.I) for part in Path(path).parts)
 
 
 def discover_roots(extra=(), only=()):
@@ -204,7 +207,7 @@ def discover_roots(extra=(), only=()):
                     pass
             cands.append((HOME / "Library" / "Mobile Documents" / "com~apple~CloudDocs", "iCloud Drive"))
         cands = [(p, label) for p, label in cands if not is_work_storage(p)]
-        cands += [(Path(x), "added with --root") for x in extra]
+        cands += [(Path(x).expanduser(), "added with --root") for x in extra]
 
     seen, out = set(), []
     for p, label in cands:
@@ -214,11 +217,43 @@ def discover_roots(extra=(), only=()):
             key = os.path.normcase(os.path.realpath(str(p)))
         except OSError:
             continue
+        if label not in ("added with --root", "chosen with --only") and is_work_storage(key):
+            continue                        # a default folder that is really a link into work storage
         if key in seen:
             continue
         seen.add(key)
         out.append((p, label))
     return out
+
+
+# ---------- links and cloud files ----------
+
+def _real(path):
+    return os.path.join(os.path.normcase(os.path.realpath(str(path))), "")
+
+
+def _is_link(e):
+    """A symlink, or on Windows a junction."""
+    if e.is_symlink():
+        return True
+    return os.name == "nt" and e.stat(follow_symlinks=False).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+
+
+def _leads_out(path, searched):
+    """True when a link leads out of the searched folders, or from one of them into work storage."""
+    real = _real(path)
+    return not any(real.startswith(r) and is_work_storage(real) == is_work_storage(r) for r in searched)
+
+
+def _holds_a_link(folder):
+    """True for a .pages folder with a link or a junction anywhere inside. It can point anywhere, so the whole document is left alone."""
+    with os.scandir(folder) as entries:
+        return any(_is_link(e) or (e.is_dir() and _holds_a_link(e.path)) for e in entries)
+
+
+def cloud_only(st):
+    """True for a file that is only in the cloud (OneDrive, iCloud). Opening it would download it."""
+    return bool(getattr(st, "st_file_attributes", 0) & 0x441000 or getattr(st, "st_flags", 0) & 0x40000000)
 
 
 # ---------- reading content ----------
@@ -233,7 +268,7 @@ def _pdf_fallback_text(p):
     chunks = [data]
     for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
         try:
-            chunks.append(zlib.decompress(m.group(1)))
+            chunks.append(zlib.decompressobj().decompress(m.group(1), 5_000_000))      # a small file can unpack to gigabytes
         except Exception:
             continue
     parts = []
@@ -254,15 +289,26 @@ def read_content(p):
     try:
         if ext == ".docx":
             with zipfile.ZipFile(p) as z:
-                xml = z.read("word/document.xml").decode("utf-8", "ignore")
-            return re.sub(r"<[^>]+>", " ", xml)[:6000]
-        if ext in (".txt", ".md", ".rtf"):
+                if z.getinfo("word/document.xml").compress_type > zipfile.ZIP_DEFLATED:
+                    return ""                   # Word never packs it so, and Python 3.9 would unpack it all at once
+                with z.open("word/document.xml") as f:
+                    xml = f.read(4 << 20).decode("utf-8", "ignore")    # a small file can unpack to gigabytes
+            return re.sub(r"<[^<>]+>", " ", xml)[:6000]
+        if ext == ".rtf":
+            raw = p.read_bytes()[:4 << 20].decode("utf-8", "ignore")
+            start = raw.find("\\pard")
+            body = raw[start:] if start > 6000 else raw    # long lists of fonts and styles can come before the text
+            if "\\pict" in body:
+                body = re.sub(r"[0-9a-fA-F]{64,}\s*", "", body)    # and so can a picture
+            text = re.sub(r"\\(?:'..|[A-Za-z]+-?\d* ?)|[{}\\]", " ", body[:100000])
+            return " ".join(text.split())[:6000]
+        if ext in (".txt", ".md"):
             return p.read_text("utf-8", "ignore")[:6000]
         if ext == ".pdf":
             if shutil.which("pdftotext"):
                 try:
-                    r = subprocess.run(["pdftotext", "-l", "2", str(p), "-"], capture_output=True, text=True,
-                                       timeout=20)
+                    r = subprocess.run(["pdftotext", "-l", "2", "--", str(p), "-"], capture_output=True,
+                                       encoding="utf-8", errors="replace", timeout=20)
                     if r.stdout.strip():
                         return r.stdout[:6000]
                 except Exception:
@@ -304,6 +350,12 @@ def _bundle_size(p):
     return total
 
 
+def _in_cloud(p, st, is_bundle):
+    if is_bundle:
+        return any(cloud_only(x.stat()) for x in p.rglob("*") if x.is_file())
+    return cloud_only(st)
+
+
 # ---------- scanning ----------
 
 class Progress:
@@ -324,8 +376,9 @@ class Progress:
                   file=self.stream, flush=True)
 
 
-def _walk(roots, visited, skipped, progress, exts=EXTS):
+def _walk(roots, visited, skipped, links, progress, exts=EXTS):
     """Yield (path, is_bundle). Each real folder is visited once, so loops and overlaps are harmless."""
+    searched = [_real(r) for r in roots]
     for root in roots:
         stack = [Path(root)]
         while stack:
@@ -345,9 +398,14 @@ def _walk(roots, visited, skipped, progress, exts=EXTS):
                 try:
                     name = e.name
                     is_dir = e.is_dir()
+                    ext = os.path.splitext(name)[1].lower()
+                    if is_dir and ext != ".pages" and (name.lower() in SKIP_DIRS or name.startswith(".")):
+                        continue
+                    if (is_dir or ext in exts) and _is_link(e) and _leads_out(e.path, searched):
+                        links.append(e.path)
+                        continue
                 except OSError:
                     continue
-                ext = os.path.splitext(name)[1].lower()
                 if is_dir:
                     if ext == ".pages":  # macOS bundle: a document, not a folder to search
                         yield Path(e.path), True
@@ -356,7 +414,7 @@ def _walk(roots, visited, skipped, progress, exts=EXTS):
                             sub = Path(e.path) / keep
                             if sub.is_dir():
                                 stack.append(sub)
-                    elif name not in SKIP_DIRS and not name.startswith("."):
+                    else:
                         stack.append(Path(e.path))
                 elif ext in exts:
                     yield Path(e.path), False
@@ -366,13 +424,16 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
     """Walk the roots and return a result dict. Ctrl+C stops cleanly and keeps what was found.
     With evidence=True, list proof documents by file name only (see evidence_kind)."""
     progress = Progress(None if quiet else progress_stream)
-    visited, skipped, found, hashes = set(), [], [], set()
-    unreadable_pdfs = 0
+    visited, skipped, links, found, hashes = set(), [], [], [], set()
+    unreadable_pdfs = in_cloud = 0
     interrupted = False
     try:
-        for f, is_bundle in _walk([Path(r) for r in roots], visited, skipped, progress,
+        for f, is_bundle in _walk([Path(r) for r in roots], visited, skipped, links, progress,
                                   EVIDENCE_EXTS if evidence else EXTS):
             try:
+                if is_bundle and _holds_a_link(f):     # before anything in it is looked at
+                    skipped.append((str(f), "a link inside"))
+                    continue
                 st = f.stat()
                 size = _bundle_size(f) if is_bundle else st.st_size
             except OSError:
@@ -387,6 +448,9 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
             elif PRIVATE_NAME.search(plain_name(f.stem)) or evidence_kind(f):
                 continue            # the name says it is something private, so it is not opened to find out
             elif f.suffix.lower() in CONTENT_EXTS and not is_bundle:
+                if cloud_only(st):
+                    in_cloud += 1
+                    continue
                 text = read_content(f)
                 if text is None:
                     unreadable_pdfs += 1
@@ -396,8 +460,11 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
                 continue
             try:
                 # Proof documents can be very private, so nothing is opened (or pulled down from a cloud) before the
-                # user has picked it. Its id comes from the name, size and date.
-                h = hashlib.sha256(f"{f.name}|{size}|{st.st_mtime}".encode()).hexdigest() if evidence else sha_of(f)
+                # user has picked it. Its id comes from the name, size and date. The same goes for a cloud-only file.
+                cloud = not evidence and _in_cloud(f, st, is_bundle)
+                in_cloud += cloud
+                unopened = evidence or cloud
+                h = hashlib.sha256(f"{f.name}|{size}|{st.st_mtime}".encode()).hexdigest() if unopened else sha_of(f)
             except OSError as e:
                 skipped.append((str(f), type(e).__name__))
                 continue
@@ -405,7 +472,7 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
                 continue
             hashes.add(h)
             found.append({"path": str(f), "size": size, "mtime": st.st_mtime, "reason": reason,
-                          "sha256": "" if evidence else h, "id": h[:8], "bundle": is_bundle})
+                          "sha256": "" if unopened else h, "id": h[:8], "bundle": is_bundle})
             progress.cands = len(found)
     except KeyboardInterrupt:
         interrupted = True
@@ -413,7 +480,7 @@ def scan(roots, progress_stream=None, quiet=False, evidence=False):
     found.sort(key=lambda c: (-c["mtime"], c["path"]))
     for i, c in enumerate(found, 1):
         c["n"] = i
-    return {"candidates": found, "skipped": skipped, "unreadable_pdfs": unreadable_pdfs,
+    return {"candidates": found, "skipped": skipped, "unreadable_pdfs": unreadable_pdfs, "links": links, "in_cloud": in_cloud,
             "interrupted": interrupted, "folders": progress.folders, "roots": [str(r) for r in roots],
             "pdftotext": bool(shutil.which("pdftotext")), "evidence": evidence}
 
@@ -440,8 +507,17 @@ def write_listing(result, dest):
     lines += ["", f"Scanned {result['folders']} folders in {len(result['roots'])} roots."]
     sk = result["skipped"]
     if sk:
-        lines += ["", f"**{len(sk)} folders could not be read** (permission or disk errors). First {min(10, len(sk))}:"]
+        lines += ["", f"**{len(sk)} folders could not be read** (permission or disk errors, or a link inside). First {min(10, len(sk))}:"]
         lines += [f"- {p} ({why})" for p, why in sk[:10]]
+    links = result.get("links", [])
+    if links:
+        lines += ["", f"**{len(links)} links that lead somewhere else were not followed.** If the user wants one "
+                      f"searched, add it with `--root`. First {min(10, len(links))}:"]
+        lines += [f"- {p}" for p in links[:10]]
+    if result.get("in_cloud"):
+        lines += ["", f"{result['in_cloud']} files are only in the cloud, so they were not opened; only their names "
+                      "were checked. Copying a listed one downloads it. To search inside them, set their folder to "
+                      "Always keep on this device (iCloud on a Mac: Keep Downloaded), then list again."]
     if result["unreadable_pdfs"]:
         lines += ["", f"{result['unreadable_pdfs']} PDFs could not be read for content; only their names were checked."]
         if not result["pdftotext"]:
@@ -492,7 +568,7 @@ def changed(src, c):
 def dest_name(c):
     p = Path(c["path"])
     date = datetime.fromtimestamp(c["mtime"]).strftime("%Y-%m-%d")
-    return f"{date}_{safe_name(p.stem)}_{c['sha256'][:8]}{p.suffix.lower()}"
+    return f"{date}_{safe_name(p.stem)[:80]}_{c['sha256'][:8]}{p.suffix.lower()}"  # Windows limits a path's length
 
 
 def copy_from_manifest(dest, pick=None, copy_all=False, out=print):
@@ -520,6 +596,9 @@ def copy_from_manifest(dest, pick=None, copy_all=False, out=print):
             skipped.append((c, "original no longer exists"))
             continue
         try:
+            if src.is_dir() and _holds_a_link(src):
+                skipped.append((c, "it has a link inside, which can point anywhere"))
+                continue
             if changed(src, c):
                 skipped.append((c, "original changed since the list was made; re-run the listing"))
                 continue
@@ -532,10 +611,18 @@ def copy_from_manifest(dest, pick=None, copy_all=False, out=print):
         if target.exists():
             skipped.append((c, "already copied"))
             continue
-        if src.is_dir():
-            shutil.copytree(src, target)
-        else:
-            shutil.copy2(src, target)
+        try:
+            if src.is_dir():
+                shutil.copytree(src, target)
+            else:
+                shutil.copy2(src, target)
+        except OSError as e:
+            if target.is_dir():                                # half a copy would count as "already copied"
+                shutil.rmtree(target, ignore_errors=True)
+            elif target.exists():
+                target.unlink()
+            skipped.append((c, f"could not copy ({type(e).__name__})"))
+            continue
         copied.append((c, name))
         index_rows.append(f"| {name} | {c['path']} | {datetime.fromtimestamp(c['mtime']):%Y-%m-%d} | "
                           f"{c['sha256']} |")

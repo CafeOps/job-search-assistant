@@ -202,6 +202,10 @@ class HarvestTests(unittest.TestCase):
         self.assertTrue(harvest.is_work_storage("C:/Users/x/OneDrive - Acme Corp/Documents"))
         self.assertFalse(harvest.is_work_storage("C:/Users/x/OneDrive/Documents"))
         self.assertFalse(harvest.is_work_storage("C:/Users/x/OneDrive - Personal"))
+        for folder in ("Dropbox (Acme)", "Acme Dropbox", "Google Drive/Shared drives/HR"):
+            self.assertTrue(harvest.is_work_storage(f"C:/Users/x/{folder}"), folder)
+        for folder in ("Dropbox", "Dropbox (Personal)/CV", "Google Drive/My Drive"):
+            self.assertFalse(harvest.is_work_storage(f"C:/Users/x/{folder}"), folder)
         work = self.tmp / "OneDrive - Acme"
         work.mkdir()
         with unittest.mock.patch.object(harvest, "HOME", self.tmp), unittest.mock.patch.object(harvest, "windows_known_folders", lambda: [work]):

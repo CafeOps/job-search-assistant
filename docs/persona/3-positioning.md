@@ -34,6 +34,18 @@ user picks them, or take them from the daily digest and PIPELINE.md).
 11. **The proof map.** Each claim in the one-liner and themes, with the story and number behind it.
 12. **Confirm.** The user approves the page. Add a line to `<data>/DECISIONS.md`.
 
+## Changing fields
+
+The years are in the old job, and the new title isn't theirs yet. So in steps 4 to 8:
+- Count the years of each duty that carries over, and name the title they had: "Store manager with ten years of
+  hiring and training", never "HR coordinator with ten years".
+- The level (step 4) is what the new field would give them, often its first or second step, not the old job's rank.
+- The headline starts with those duties, in the postings' words, not with a title they never held.
+- A course, certificate, project or volunteering for the new field goes in, called what it was. None: leave it out.
+- In the pitch, one calm sentence on why they're changing.
+
+`../../examples/benchmarks/new-field/resume.md` shows it on a page.
+
 ## Tests
 
 - **Swap.** Could the line describe anyone with the same title? Then it is too general. Add the specific.
@@ -46,4 +58,5 @@ user picks them, or take them from the daily digest and PIPELINE.md).
 
 PERSONA.md has the market map, lane, themes, one-liner, headline, summary, pitch, bios (if any), the "not" list and
 the proof map, and the user confirmed it. PROGRESS.md says `persona: positioning confirmed YYYY-MM-DD`.
+A finished page, to see how deep to go and never to copy from: `../../examples/john-smith/PERSONA.md`.
 Next: `4-resume.md`. The letter, profile and interview guides come after it.

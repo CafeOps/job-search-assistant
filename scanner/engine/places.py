@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from linkedin_jobs import says_remote
+from linkedin_jobs import BY_TOWN, by_town, says_remote
 
 REMOTE_RE = re.compile(r"remote|work from home|\bwfh\b|anywhere|telecommut", re.I)
 WORLDWIDE_RE = re.compile(r"worldwide|global(?:ly)?|anywhere in the world", re.I)
@@ -18,12 +18,12 @@ US_ABBR = (r"(?:(?<=,)|(?<=, )|(?<=\| )|(?<=\|))(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA
            r"MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)")
 # (case-insensitive aliases, case-sensitive aliases). A short list; extend it if you search elsewhere.
 COUNTRIES = {
-    "united states": (r"united states|america(?!s)|u\.s\.a?\b|" + US_STATES, r"US|USA|" + US_ABBR),
-    "canada": (r"canada|ontario|qu(?:e|\u00e9)bec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|"
+    "united states": (r"united states|(?<!latin )(?<!south )(?<!central )america(?!s)|u\.s\.a?\b|" + US_STATES, r"US|USA|" + US_ABBR),
+    "canada": (r"canada|ontario|qu(?:e|\u00e9)bec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick(?!\s*,\s*(?:nj|new jersey)\b)|"
                r"newfoundland|prince edward island", r"(?:(?<=,)|(?<=, ))(?:ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)"),
-    "united kingdom": (r"united kingdom|england|scotland|wales|northern ireland|great britain", r"UK|U\.K\."),
+    "united kingdom": (r"united kingdom|(?<!new )england|scotland|(?<!new south )wales|northern ireland|great britain", r"UK|U\.K\."),
     "ireland": (r"(?<!northern )ireland", ""), "india": (r"india", ""), "germany": (r"germany|deutschland", ""),
-    "france": (r"france", ""), "australia": (r"australia|new south wales|queensland|tasmania", r"(?:(?<=,)|(?<=, )|(?<=\()|(?<=/))(?:NSW|VIC|QLD|TAS|ACT)"), "netherlands": (r"netherlands|holland", ""),
+    "france": (r"france", ""), "australia": (r"australia|new south wales|queensland|tasmania|northern territory", r"(?:(?<=,)|(?<=, )|(?<=\()|(?<=/))(?:NSW|VIC|QLD|TAS|ACT)"), "netherlands": (r"netherlands|holland(?!\s*,\s*(?:mi|michigan)\b)", ""),
     "spain": (r"spain|espa\u00f1a", ""), "mexico": (r"(?<!new )mexico|m\u00e9xico", ""), "brazil": (r"brazil|brasil", ""),
     "poland": (r"poland|polska", ""), "singapore": (r"singapore", ""), "philippines": (r"philippines", ""),
     "japan": (r"japan", ""), "israel": (r"israel", ""), "new zealand": (r"new zealand", ""),
@@ -42,7 +42,9 @@ COUNTRIES = {
     "thailand": (r"thailand", ""), "malaysia": (r"malaysia", ""), "indonesia": (r"indonesia", ""),
     "pakistan": (r"pakistan", ""), "bangladesh": (r"bangladesh", ""), "sri lanka": (r"sri lanka", ""),
     "argentina": (r"argentina", ""), "chile": (r"chile", ""), "colombia": (r"colombia", ""), "peru": (r"peru", ""),
-    "costa rica": (r"costa rica", ""), "uruguay": (r"uruguay", ""),
+    "costa rica": (r"costa rica", ""), "uruguay": (r"uruguay", ""), "slovakia": (r"slovakia|slovak republic", ""),
+    "slovenia": (r"slovenia", ""), "malta": (r"malta(?!\s*,\s*(?:ny|new york)\b)", ""), "cyprus": (r"cyprus", ""),
+    "iceland": (r"iceland", ""), "liechtenstein": (r"liechtenstein", ""),
 }
 _COMPILED = {k: (re.compile(r"(?<![\w])(?:" + ci + r")(?![\w])", re.I),
                  re.compile(r"(?<![\w])(?:" + cs + r")(?![\w])") if cs else None)
@@ -59,18 +61,35 @@ ISO = {"us": "united states", "ca": "canada", "gb": "united kingdom", "uk": "uni
        "ae": "united arab emirates", "sa": "saudi arabia", "cn": "china", "hk": "hong kong", "tw": "taiwan",
        "kr": "south korea", "vn": "vietnam", "th": "thailand", "my": "malaysia", "id": "indonesia", "pk": "pakistan",
        "bd": "bangladesh", "lk": "sri lanka", "ar": "argentina", "cl": "chile", "co": "colombia", "pe": "peru",
-       "cr": "costa rica", "uy": "uruguay"}
+       "cr": "costa rica", "uy": "uruguay", "sk": "slovakia", "si": "slovenia", "mt": "malta", "cy": "cyprus", "is": "iceland",
+       "li": "liechtenstein"}
+# In a town that the user listed, these letters mean the user's own country. Not CA: "Fresno, CA" is nearly always California.
+_OWN_CODE = {"germany": "DE", "netherlands": "NL", "india": "IN", "israel": "IL", "indonesia": "ID", "argentina": "AR",
+             "colombia": "CO", "peru": "PE", "morocco": "MA", "australia": "WA|SA|NT", "slovakia": "SK", "malta": "MT"}
 
 
-def countries_in(s):
+def _named(s):
+    return {k for k, (ci, cs) in _COMPILED.items() if ci.search(s) or (cs and cs.search(s))}
+
+
+def _spell_out(place, hint):
+    """'Berlin, DE' -> 'Berlin, Germany' and 'Toronto, ON, CA' -> 'Toronto, ON, Canada'. Unchanged when it is the state or province.
+    The job site's country decides first, then a country named elsewhere in the place, then the town."""
+    def long(m):
+        name, before = BY_TOWN[m.group(1)][0], place[:m.start()]
+        known = country_from_hint(hint) or _named(before + place[m.end():])
+        meant = _named(name) & known if known else by_town(before, m.group(1))
+        return ", " + name if meant else m.group(0)
+    return re.sub(rf",\s*({'|'.join(BY_TOWN)})\b", long, place)
+
+
+def countries_in(s, hint=""):
+    """hint is the job site's own country field. It belongs to the first place."""
     if re.match(r"\s*Ontario, CA\b", s):          # a city in California, or the province written by a Canadian site
         return {"canada", "united states"}
-    found = {k for k, (ci, cs) in _COMPILED.items() if ci.search(s) or (cs and cs.search(s))}
-    if {"canada", "united states"} <= found:        # "Toronto, ON, CA": here CA is Canada, not California
-        ci, cs = _COMPILED["united states"]
-        rest = re.sub(r",\s*CA\b", "", s)
-        if not ci.search(rest) and not cs.search(rest):
-            found.discard("united states")
+    parts = re.split(r"([|;/])", s)                # each place on its own: "San Jose, CA | Toronto, ON"
+    s = "".join(_spell_out(part, "" if i else hint) for i, part in enumerate(parts))
+    found = _named(s)
     if re.search(r"north america|\bamericas\b", s, re.I):
         found |= {"united states", "canada"}
     return found
@@ -167,11 +186,13 @@ def place_unknown(j):
 
 def eligible(j, s):
     """Can the user take this job, going by place? -> (ok, note or None). Unknown is never a no."""
-    where = location_text(j)
+    where, hint = location_text(j), j.get("country_hint")
     home = s.remote_country if s.remote_country in COUNTRIES else None
-    abroad = bool(home and countries_in(where) and home not in countries_in(where))     # London, Ontario is not London, England
-    if home == "australia" and re.search(r",\s*(?:WA|SA|NT)\b", where) and not re.search(r"(?i:united states)|\bUSA?\b", where):      # Perth, WA is not in Washington
-        abroad = False
+    there = countries_in(where, hint)
+    abroad = bool(home and there and home not in there)     # London, Ontario is not London, England
+    own = _OWN_CODE.get(home)
+    if own and re.search(rf",\s*(?:{own})\b", where) and not re.search(r"(?i:united states)|\bUSA?\b", where) and country_from_hint(hint) <= {home}:
+        abroad = False                                   # Perth, WA is not in Washington
     if s.places and s.places.search(where) and not abroad:
         return True, None
     if j.get("in_range") and not s.strict_places and not abroad:
@@ -192,7 +213,7 @@ def eligible(j, s):
     want = s.remote_country
     if not want:
         return True, None
-    found = countries_in(where) | country_from_hint(j.get("country_hint"))
+    found = there | country_from_hint(hint)
     if want in COUNTRIES:
         if found:
             return want in found, None

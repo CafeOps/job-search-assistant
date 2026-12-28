@@ -18,7 +18,12 @@ from .sources import BOARDS
 
 ANSWER = re.compile(r"^\s*#?(\d+)\s*[:=.)-]?\s*(yes|no|y|n|good|bad|applied)\b[\s:,.-]*(.*)$", re.I)
 OPINION = re.compile(r"^\s*#?(\d+)(?:\s*[:=.)-]\s*|\s+)([a-z].*)$", re.I)          # "5 too far"
-APPLIED = re.compile(r"(?:(?:i|i've|have|just)\s+)*(?:already\s+)?applied\b", re.I)
+# "no, already applied" says applied. "no, applied elsewhere" does not.
+APPLIED = re.compile(r"(?:(?:i|i've|have|just|already)\s+)*applied(?:\s+(?:already|(?:to|for)\s+(?:it|this|that)(?:\s+(?:one|job|role|position|vacancy|posting))?|"
+                     r"online|today|yesterday|thanks|(?:(?:back\s+)?in|last|this|on)\s+\w+|\w+\s+(?:days?|weeks?|months?)\s+ago|"
+                     r"(?:on|through|via)\s+(?:(?:their|the)\s+)?\w+(?:\s+(?:site|website|page|portal))?))*(?:\s+there)?\s*(?:$|[.,!:(-])", re.I)
+NOT_THIS = re.compile(r"\b(?:elsewhere|somewhere else|(?:another|other|different|similar)\s+(?:\w+\s+)?"
+                      r"(?:one|job|role|position|vacancy|company|employer|place|home)s?)\b|\?$", re.I)
 LIKES = re.compile(r"(?:(?:it|this|that|looks?|sounds?|seems?|is|are|very|really|quite|pretty|i|i'd|i'll|would|will|definitely|absolutely)\s+)*(?:yeah|yep|yup|good|great|nice|perfect|excellent|"
                    r"awesome|cool|ok(?:ay)?|interest\w*|like|love|maybe|fine|sure|definitely|absolutely|not bad|(?:would|could) work|works for me|this one|(?:want to |going to )?apply)\b(?!\s+not\b)", re.I)
 DISLIKES = re.compile(r"\b(?:nope|nah|not(?! sure)|never|too|far|away|low|bad|skip|pass|hate|wrong|boring|cannot|(?:do|does|is|ca|wo)n'?t)\b", re.I)
@@ -46,8 +51,10 @@ def parse_answers(texts):
             answer = "yes" if LIKES.match(reason) else "no" if DISLIKES.search(reason) else ""
         else:
             answer = reason = ""
-        if APPLIED.match(reason):
+        if APPLIED.match(reason) and not NOT_THIS.search(reason):
             answer = "applied"
+        if answer == "applied" and NOT_THIS.search(part.strip()):      # a wrong "applied" would hide the job
+            answer = ""
         if not answer:
             raise ValueError(f"I can't read '{part.strip()}'. Write a number and yes, no or applied, like: 2 no, too junior")
         out.append((int((m or said).group(1)), answer, reason))
@@ -210,7 +217,8 @@ QUESTION = {"title_exclude_seniority": "The title words you don't want", "title_
             "min_skills_other_titles": "The rule that another title needs some of your skills", "min_skills": "The number of skills an ad must name",
             "exclude_types": "Your answer about full-time, part-time or volunteering", "pay_floor": "The least you would work for",
             "contracts.hourly_floor": "The least you would work for", "location_words": "The place and distance", "contracts.allowed": "Your no to temporary jobs",
-            "contracts.min_months": "The shortest contract you take"}
+            "contracts.min_months": "The shortest contract you take", "include_companies": "Your list of the only employers to show from LinkedIn",
+            "exclude_levels": "The job levels you don't want", "require_pay": "Your rule that an ad must show its pay"}
 # Loosening one of these by a step can make sense. The words, employers and levels that a user rules out are their own choice.
 DEGREE = {"title not on your list", "too few of your skills", "under pay floor", "under hourly floor", "short contract"}
 # A change of these doesn't say whether the rules got better.
@@ -279,8 +287,8 @@ def last_change(lines):
     return None if before is None or after is None else (x["at"][:10], x["changed"], before, after)
 
 
-def advice(lines, s):
-    """What would help most, as sentences with the proof and with what to tell the assistant. The most useful first."""
+def advice(lines, s, plain=False):
+    """What would help most, as sentences with the proof and with what to tell the assistant. The most useful first. plain: as in report()."""
     d, out = summary(lines), []
     for name in silent_sources(d["runs"]):
         out.append(f"{name} returned nothing in the last 3 scans, and it did before. Say: \"Check my daily scan.\"")
@@ -288,7 +296,7 @@ def advice(lines, s):
         out.append(f"You said no to {n} jobs with '{word}' in the title and yes to none. Say: \"Show me what skipping '{word}' would change.\"")
     for word in useless_skills(d)[:1]:
         out.append(f"The skill '{word}' is in nearly every posting, so it doesn't help to choose. Say: \"Take '{word}' off my skills.\"")
-    for why, jobs in [x for x in hidden_alone(d, s) if x[0] in DEGREE][:1]:
+    for why, jobs in [x for x in hidden_alone(d, s) if x[0] in DEGREE and not plain][:1]:      # plain: part 3 of the report says it
         if len(jobs) >= 3:
             some = "; ".join(f"{j['title']} at {j['company']}" for j in jobs[-2:])
             out.append(f"One setting alone ({SETTING[why]}) kept out {len(jobs)} jobs with a title you want, such as {some}. "
@@ -299,7 +307,7 @@ def advice(lines, s):
     if changed:
         day, what, before, after = changed
         what = [k for k in what if k not in RECORDS]      # the names only: this goes into an email, and a pay floor is nobody's business
-        out.append(f"Since you changed {', '.join(map(shown, list(what)[:3]))} on {day} there are {after:.1f} picks a scan instead of {before:.1f}."
+        out.append(f"Since you changed {'your settings' if plain else ', '.join(map(shown, list(what)[:3]))} on {day} there are {after:.1f} picks a scan instead of {before:.1f}."
                    + ("" if after >= before else " Say: \"Undo my last change.\""))
     return out
 
@@ -386,7 +394,7 @@ def report(lines, postings, raw, days, plain=False):
 
     out += ["", "5. What could change?"]
     if plain:       # the start script offers the changes itself
-        return "\n".join([*out, *(f"   - {re.sub(chr(32) + 'Say: .*$', '', t)}" for t in advice(lines, s))])
+        return "\n".join([*out, *(f"   - {re.sub(chr(32) + 'Say: .*$', '', t)}" for t in advice(lines, s, plain=True))])
     tips = advice(lines, s) + ideas(postings, raw)
     out += [f"   - {t}" for t in tips] or ["   Loosening one setting by a step would not have added a job. The searches matter more than the filters."]
     out.append("   See any change before you make it: jobscan.py --try min_skills=2")

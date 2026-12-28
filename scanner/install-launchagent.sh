@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # macOS: schedule the daily scan with a launchd agent (if the Mac is asleep at the set time, it runs on wake).
 # Usage:  bash scanner/install-launchagent.sh [HH:MM] [smtp|claude|codex|none]
-#           HH:MM defaults to 07:00. The mail method defaults to config email.mode, else smtp. claude and
-#           codex need a mail connector set up in that app; none = digest file only (see the run.sh header).
+#           HH:MM defaults to 07:00. The mail method defaults to config email.mode, else smtp. claude needs
+#           a mail connector set up in that app; codex no longer sends; none = digest file only (see run.sh).
 #         DATA_DIR=/path/to/data bash scanner/install-launchagent.sh   (else JOBHUNT_DATA_DIR, else the saved choice)
 #         bash scanner/install-launchagent.sh --run-now     (run the installed job through launchd to test it)
 #         bash scanner/install-launchagent.sh --uninstall
@@ -47,13 +47,14 @@ fi
 
 # macOS keeps scheduled programs out of these folders, unless bash has Full Disk Access. Say so here, instead of scheduling a scan
 # that can't run.
-blocked() (
-  shopt -s nocasematch
-  case "$1/" in
-    "$HOME"/Downloads/*|"$HOME"/Desktop/*|"$HOME"/Documents/*|"$HOME/Library/Mobile Documents"/*) exit 0 ;;
+small() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+blocked() {
+  local home; home="$(small "$HOME")"
+  case "$(small "$1/")" in
+    "$home"/downloads/*|"$home"/desktop/*|"$home"/documents/*|"$home/library/mobile documents"/*) return 0 ;;
   esac
-  exit 1
-)
+  return 1
+}
 WHY="Not scheduled: macOS blocks daily programs in Downloads, Desktop, Documents and iCloud Drive, and"
 MOVE="If the menu is open, stop it with 8. Then paste this line, which moves it to your home folder:"
 aside() { [ ! -e "$HOME/$1" ] || printf 'mv ~/%q ~/%q && ' "$1" "$1 (old, $(date +%F))"; }   # an older copy is there already
@@ -147,3 +148,6 @@ echo "Python:       $PYBIN"
 echo "Data folder:  $DATA"
 echo "Test it now:  bash scanner/install-launchagent.sh --run-now   (runs it through launchd, the same path as the schedule)"
 echo "Remove it:    bash scanner/install-launchagent.sh --uninstall"
+MODE="$MAIL"
+[ -n "$MODE" ] || MODE="$("$PYBIN" -c 'import json,sys; print((json.load(open(sys.argv[1], encoding="utf-8-sig")).get("email") or {}).get("mode"))' "$DATA/scanner-config.json" 2>/dev/null || true)"
+[ "$MODE" != codex ] || echo "codex no longer sends the email. Set up the app password with tools/email_setup.py, then run this again with smtp after the time." >&2

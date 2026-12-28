@@ -12,7 +12,7 @@ Second-year business student with two summers at a busy park kiosk, trusted with
 - **Computer:** Square register, Excel (sums, charts), Google Sheets, Google Forms (surveys), Canva (menus, posters), Word
 
 ## Experience
-### Kiosk Attendant (summer job) | May 2025 to Sep 2026
+### Kiosk Attendant (two summers) | May 2025 to Sep 2026
 **Riverbend Park Kiosk** | Ottawa, ON
 One of 7 summer staff at a snack kiosk beside the soccer fields, open from May to September. Reported to the owner.
 - Took orders and payments from about **150 customers a shift** on Square, with the till right on all but 3 shifts in 2026
@@ -48,7 +48,7 @@ A neighbourhood food bank with about 25 volunteers, open Fridays and Saturdays. 
 **Fairmont Hill High School** | Ottawa, ON
 
 ## Certifications
-### Food Handler Certificate | 2025
-**Ottawa Public Health**
 ### Standard First Aid and CPR | 2026
 **Canadian Red Cross**
+### Food Handler Certificate | 2025
+**Ottawa Public Health**

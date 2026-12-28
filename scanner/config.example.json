@@ -33,7 +33,7 @@
   "exclude_postings": ["Example Employer | Office Administrator"],
   "flag_companies": [],
   "agency_words": ["staffing", "recruit", "talent", "robert half", "randstad", "adecco", "manpower", "hays", "kelly services"],
-  "local_ai": {"enabled": false, "about": "about.txt"},
+  "local_ai": {"enabled": false, "about": "about.txt", "url": "", "model": ""},
   "max_picks": 10,
   "near_misses": 3,
   "max_detail_fetches": 60,
@@ -41,5 +41,5 @@
   "max_age_hours": 48,
   "first_scan_days": 30,
   "catch_up_days": 7,
-  "email": {"mode": "smtp", "from": "you@example.com", "to": "you@example.com", "smtp_host": "smtp.gmail.com", "smtp_port": 465, "subject_prefix": "Job picks", "skip_empty": false}
+  "email": {"mode": "none", "from": "you@example.com", "to": "you@example.com", "smtp_host": "smtp.gmail.com", "smtp_port": 465, "subject_prefix": "Job picks", "skip_empty": false}
 }

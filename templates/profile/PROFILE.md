@@ -9,7 +9,7 @@ A fact taken from a file is marked [unconfirmed] until the user says yes to it.
 - Application email / digest email:
 - Phone:
 - LinkedIn / GitHub / portfolio:
-- Work authorization (countries, sponsorship needed?):
+- Work authorization (allowed to work now in, until when, for any employer? Sponsorship now or later?):
 - Status (employed, between jobs, student) and search visibility (public / quiet):
 
 ## Work history (newest first)

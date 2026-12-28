@@ -221,7 +221,12 @@ def main(argv=None):
     if a.status:
         return show_status(store)
     if a.mark_failed:
-        store.mark_failed(a.mark_failed, a.reason or "no reason given")
+        note = a.mark_failed, a.reason or "no reason given"
+        try:
+            with store.lock():
+                store.mark_failed(*note)
+        except Busy:        # a scan is running. The note must not get lost, and the scan writes that file only at its end
+            store.mark_failed(*note)
         return 0
     if a.mark_sent or a.mark_read_latest:
         with store.lock():

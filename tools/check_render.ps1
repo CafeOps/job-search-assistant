@@ -1,7 +1,7 @@
 <#
 check_render.ps1: open a resume in Microsoft Word (on a copy, read-only) and report what the page
 really looks like: page count, paragraphs that wrap to a second line, every hyperlink and where it
-points. It also saves a PDF, and a picture of page 1 (preview.png in <data folder>\resume\) when pdftoppm is installed.
+points. It also saves a PDF (Resume-check.pdf), and a picture of page 1 (preview.png in <data folder>\resume\) when pdftoppm is installed.
 
 Usage (Windows PowerShell 5.1 or PowerShell 7):
   powershell -ExecutionPolicy Bypass -File tools\check_render.ps1 -Docx <data folder>\resume\live\Resume.docx
@@ -27,7 +27,7 @@ param(
 $src = Resolve-Path -LiteralPath $Docx -ErrorAction SilentlyContinue
 if (-not $src) { Write-Output "File not found: $Docx"; exit 1 }
 $src = $src.Path
-if (-not $OutPdf) { $OutPdf = [IO.Path]::ChangeExtension($src, '.pdf') }
+if (-not $OutPdf) { $OutPdf = $src -replace '\.[^.\\]+$', '-check.pdf' }     # never over the PDF the user approved
 $OutPdf = [IO.Path]::GetFullPath($OutPdf)
 
 # Work on a temporary copy so the real file can't be touched or locked.

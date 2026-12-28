@@ -1,8 +1,8 @@
-"""Make a clean ZIP of the kit to share with someone else. Personal files are never included.
+"""For the owner of the project: make a ZIP of the kit from a clean git checkout. Everybody else shares the link.
 
-It copies ONLY the public kit files (an allowlist). It never includes the data folder or the old profile/
-folder, and refuses if git tracks any file in profile/ or if the data folder sits inside the kit folder and
-holds files. Share this ZIP, or the original download link. Never share your filled-in folders.
+It copies ONLY the public kit files (an allowlist), and only when git says they are unchanged, because a resume
+typed into a template keeps the template's name. It never includes the data folder or the old profile/ folder,
+and refuses if git tracks any file in profile/ or if the data folder sits inside the kit folder and holds files.
 
 Usage: python tools/share_kit.py            -> job-search-assistant-share.zip next to the kit folder
 """
@@ -19,6 +19,7 @@ ROOT = paths.kit_root()
 # The public files of the kit, one per line. Only these are shared, so a personal file saved in the wrong folder can't
 # ride along. After adding a file to the kit: git ls-files > tools/kit_files.txt (a test checks that they match).
 LIST = ROOT / "tools" / "kit_files.txt"
+LINK = "https://github.com/CafeOps/job-search-assistant"
 
 
 def kit_files():
@@ -30,6 +31,15 @@ def strangers(listed):
     skip = {".git", "__pycache__", "profile"}
     found = (p.relative_to(ROOT) for p in ROOT.rglob("*") if p.is_file())
     return sorted(p.as_posix() for p in found if not skip & set(p.parts) and p.as_posix() not in listed)
+
+
+def unchanged(listed):
+    """True only when git can say that every listed file is as it was committed."""
+    if not (ROOT / ".git").exists() or not shutil.which("git"):
+        return False
+    r = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=all", "--ignored", "--", *listed],
+                       capture_output=True)
+    return r.returncode == 0 and not r.stdout.strip()
 
 
 def tracked_profile_files():
@@ -50,6 +60,10 @@ def data_folder_problem():
 
 
 def main():
+    listed = kit_files()
+    if not unchanged(listed):
+        sys.exit("No ZIP made. A file here may hold something you typed, like your resume. "
+                 f"Send the other person this link instead: {LINK}")
     problem = data_folder_problem()
     if problem:
         sys.exit(problem)
@@ -58,15 +72,10 @@ def main():
         sys.exit("STOP: git is tracking personal files:\n  " + "\n  ".join(bad) +
                  "\nRemove them from git first: git rm -r --cached profile")
     out = ROOT.parent / "job-search-assistant-share.zip"
-    listed = kit_files()
-    missing = [f for f in listed if not (ROOT / f).is_file()]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in listed:
-            if f not in missing:
-                z.write(ROOT / f, Path(ROOT.name) / f)
-    print(f"Wrote {out} with {len(listed) - len(missing)} files, all from the kit's own list. Easier still: share the GitHub link.")
-    if missing:
-        print("Missing from your copy (download the kit again): " + ", ".join(missing[:10]))
+            z.write(ROOT / f, Path(ROOT.name) / f)
+    print(f"Wrote {out} with {len(listed)} files, all from the kit's own list. Easier still: share {LINK}")
     extra = strangers(set(listed))
     if extra:
         print(f"Left out {len(extra)} files that are not part of the kit. If any is personal, move it to your job-hunt folder:\n  "

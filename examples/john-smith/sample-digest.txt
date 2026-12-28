@@ -1,13 +1,10 @@
-SCAN PROBLEMS (fix these, the results below may be incomplete):
-- LinkedIn: 1 full posting could not be read (LinkedIn refused it (HTTP 429)). It is listed under 'could not check', not rejected.
-
-Job scan 2027-02-07: 3 picks.
+Job scan 2026-12-11: 3 picks.
 
 Each pick is a first match on your settings. Read the full posting before you act.
 
 1. Office Administrator - Northwind Clinics
 Where: Chicago, IL (Hybrid)
-Posted: 2027-02-06  (source: greenhouse)
+Posted: 2026-12-10  (source: greenhouse)
 Pay: $56,000 to $64,000 a year
 Type: Full-time
 Matches: scheduling, insurance claims, excel, front desk, supplies, quickbooks
@@ -15,7 +12,7 @@ Link: https://northwind-clinics.example.com/jobs/4471
 
 2. Office Coordinator - Orchardline Distribution
 Where: Chicago, IL
-Posted: 2027-02-06  (source: linkedin)
+Posted: 2026-12-10  (source: linkedin)
 Pay: none found in the ad, so ask first
 Type: Full-time; level: Associate
 Matches: scheduling, insurance claims, excel, supplies, quickbooks
@@ -23,7 +20,7 @@ Link: https://www.linkedin.com/jobs/view/0000000003/
 
 3. Office Administrator - Bramble Point Staffing
 Where: Chicago, IL
-Posted: 2027-02-06  (source: linkedin)
+Posted: 2026-12-10  (source: linkedin)
 Pay: none found in the ad, so ask first
 Type: Contract; level: Associate
 Matches: scheduling, insurance claims, excel, supplies
@@ -36,10 +33,7 @@ JUST MISSED (one of your settings kept these out. Want jobs like one of them? Sa
 - Administrative Assistant - Brightwater Foods (Evanston, IL): the pay is under your floor: $46,000 to $49,500 a year
   https://www.linkedin.com/jobs/view/0000000004/
 
-COULD NOT CHECK (not rejected: the posting would not open. The next scan tries again, or follow the link):
-- Administrative Coordinator - Lakeview Freight (Chicago, IL): https://www.linkedin.com/jobs/view/0000000002/  [the full posting could not be opened]
-
 What do you think? For example: "1 yes, 2 no, too junior". Type it in the start window, or tell your AI. It makes the next lists better.
 
-9 listings checked; rejected: 1 title too senior, 1 already applied, 1 title you don't want, 1 location, 1 under pay floor.
-Batch: 20270207-121500
+8 listings checked; rejected: 1 title too senior, 1 already applied, 1 title you don't want, 1 location, 1 under pay floor.
+Batch: 20261211-121500

@@ -1,7 +1,7 @@
 # Authorizations
 
 ## Daily job email
-- Approved on: 2027-01-24
+- Approved on: 2026-11-27
 - Sends: the daily digest file only (job titles, companies, links, pay). No other files.
 - From / to: john.smith.jobs@example.com to john.smith.digest@example.com
 - Schedule: daily 07:15
@@ -11,9 +11,9 @@
 ## Applications
 | Date | Company / req | Prepare | Submit | Summary shown and approved |
 |---|---|---|---|---|
-| 2027-01-28 | Alderbridge Retail Group / AR218 | yes | yes | 2027-01-28 |
-| 2027-01-29 | Bayfield Insurance / H612 | yes | yes | 2027-01-29 |
-| 2027-01-30 | PrairieBeacon Manufacturing / PB920 | yes | yes | 2027-01-30 |
-| 2027-01-31 | CedarVale Energy / CV311 | yes | yes | 2027-01-31 |
-| 2027-02-03 | Meridian Vale Financial / MV588 | yes | yes | 2027-02-03 |
-| 2027-02-07 | Northwind Clinics / 4471 | yes | yes, for this one | not yet |
+| 2026-12-01 | Alderbridge Retail Group / AR218 | yes | yes | 2026-12-01 |
+| 2026-12-02 | Bayfield Insurance / H612 | yes | yes | 2026-12-02 |
+| 2026-12-03 | PrairieBeacon Manufacturing / PB920 | yes | yes | 2026-12-03 |
+| 2026-12-04 | CedarVale Energy / CV311 | yes | yes | 2026-12-04 |
+| 2026-12-07 | Meridian Vale Financial / MV588 | yes | yes | 2026-12-07 |
+| 2026-12-11 | Northwind Clinics / 4471 | yes | yes, for this one | not yet |

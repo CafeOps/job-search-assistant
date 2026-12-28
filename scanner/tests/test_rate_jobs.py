@@ -61,7 +61,7 @@ class Rating(Case):
         class Model:
             def answer(self_, question):
                 self_.saw = question
-                return "FIT: no\nWHY: An agency.\nQUOTE: Robert Half"
+                return "FIT: no\nWHY: An agency.\nQUOTE: Robert Half Leeds"
         m, long = Model(), {"title": "Clerk", "company": "Robert Half", "location": "Leeds", "description": "x " * 5000 + "Salary: 30,000"}
         self.assertTrue(rate_jobs.rate_one(long, "No agencies.", m)["checked"])     # the employer's name counts as the posting's words
         self.assertIn("Salary: 30,000", m.saw)                                       # pay is often at the very end

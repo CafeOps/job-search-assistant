@@ -18,6 +18,8 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 </body></html>
 """
 _URL = re.compile(r"https?://[^\s<>\"']+")
+# A job in a list ends with its link, and maybe a note. An address inside its title is not that link.
+_LISTED = re.compile(r"- (.*\)): (https?://\S+)(?=$|  \[)")
 
 
 def _link(url, words):
@@ -26,20 +28,20 @@ def _link(url, words):
 
 def _line(line, link):
     """One line of the digest. link: the address of the pick that starts on this line."""
-    e, url = html.escape, _URL.search(line)
+    e, url, listed = html.escape, _URL.search(line), _LISTED.match(line)
     if re.match(r"\d+\. ", line):
         return f"<h2>{_link(link, line) if link else e(line)}</h2>"
     if line.startswith("Job scan "):
         return f"<h1>{e(line)}</h1>"
-    if re.match(r"[A-Z][A-Z' ]{7,}", line):
+    if re.match(r"[A-Z][A-Z' ]{7,}(?=[(:]|$)", line):
         return f"<h3>{e(line)}</h3>"
-    if line.startswith("- ") and url:
-        return f"<p>&bull; {_link(url.group(), line[2:url.start()].rstrip(' :'))} {e(line[url.end():])}</p>"
-    if url:
-        return f"<p>{e(line[:url.start()])}{_link(url.group(), 'open the posting' if line.strip() == url.group() else url.group())}{e(line[url.end():])}</p>"
+    if listed:
+        return f"<p>&bull; {_link(listed.group(2), listed.group(1))} {e(line[listed.end():])}</p>"
     named = re.match(r"([A-Z][A-Za-z ]{1,16}): (.+)", line)
     if named:
         return f'<p{" class=flag" if named.group(1) == "Flag" else ""}><b>{e(named.group(1))}:</b> {e(named.group(2))}</p>'
+    if url and not line.startswith("- "):
+        return f"<p>{e(line[:url.start()])}{_link(url.group(), 'open the posting' if line.strip() == url.group() else url.group())}{e(line[url.end():])}</p>"
     return f"<p>{e(line)}</p>"
 
 
@@ -48,7 +50,7 @@ def page(digest):
     out = []
     for block in re.split(r"\n\s*\n", digest.strip()):
         lines = block.splitlines()
-        link = next((x[6:].strip() for x in lines if x.startswith("Link: http")), "")
+        link = next((x[6:].strip() for x in lines if x.startswith(("Link: http://", "Link: https://"))), "")
         body = "\n".join(_line(x, link) for x in lines if not x.startswith(("Link: ", "Batch: ")))
         out.append(f"<section>{body}</section>" if re.match(r"\d+\. ", block) else body)          # each pick is a card
     return LOOK % (html.escape(next((x for x in digest.splitlines() if x.startswith("Job scan ")), "Jobs")), "\n".join(out))

@@ -13,10 +13,10 @@ Goal: learn enough to write the profile, resume rules, screening rules and scann
 ## Phase 1. Who they are
 
 1. Full legal name, and the name they go by.
-2. City, province or state, country. (Street address only if a form needs it.)
+2. City, province or state, country. (Street address only if a form needs it. Outside the US and Canada, write `Paper: A4` in RESUME-RULES.md.)
 3. Email for applications, and email for the daily digest (can match).
 4. Phone, LinkedIn URL, GitHub or portfolio URL.
-5. Work authorization: which countries can they work in without sponsorship? (Outside the US and Canada, write `Paper: A4` in RESUME-RULES.md.)
+5. Work authorization, two separate answers: which countries may they work in today, until when, and for any employer or only one? Will they need an employer to sponsor them there, now or later?
 6. Status: employed, between jobs, student, contract ending? Is the search public or quiet? Does their employer, or anyone at the employer's vendors, know?
 
 Write: `<data>/PROFILE.md` (identity). Note their AI tool and OS in `<data>/PROGRESS.md` (it decides what phase 6 can set up).
@@ -39,7 +39,7 @@ Write: `<data>/PROFILE.md` (history) and `<data>/NUMBERS.md` (each figure with s
 1. Which job titles do they want? Which do they refuse (too junior, wrong lane, "support", "sales")?
 2. Which industries or company types? Any to avoid? Bigger or smaller than now? Any employers they'd love to work for? A kind of
    employer ("any hospital", "school boards") becomes a list of names in `linkedin.employers`: work it out together.
-3. Seniority, as an exact number: "How many years have you done this kind of work, counting only the real lane?" Then stretch up, stay level or step back? Then "Do you want Senior titles in your digest?" (Default no under about 5 years.) This sets `title_exclude_seniority` and `years_experience` in the scanner config.
+3. Seniority, as an exact number: "How many years have you done this kind of work, counting only the real lane?" Then stretch up, stay level or step back? Then "Do you want Senior titles in your digest?" (Suggest an answer from the duties they have had, not from the years alone: what a title means differs by employer and country.) This sets `title_exclude_seniority` and `years_experience` in the scanner config. A yes also means taking "senior" out of `title_exclude_words`, where many example searches have it.
 4. Where: cities and commute radius, remote, hybrid, on-site, relocation.
 5. Where do they want to be in 3 to 5 years? (It ranks matches. It doesn't filter.)
 6. Employers never to send them to: current and former employers, the current employer's vendors, companies with a bad history.
@@ -52,10 +52,10 @@ Write: `<data>/TARGETS.md` and `exclude_companies` in `<data>/scanner-config.jso
 2. Contract: hourly floor, whether they take contracts at all, minimum length, contract-to-perm only?
 3. Non-negotiable benefits, pension or bonus?
 4. Hard no's: travel percentage, on-call, shifts, overtime, security clearance, relocation, a tech stack, a company size, unpaid take-home tests over N hours. The most office days a week they'd accept goes into `max_office_days`, and words to be warned about ("on-call", "nights", "travel") into `watch_for`.
-5. Form answers: notice period, how to word start dates (for example "two weeks after an offer is accepted"), and salary answers (expected, a range, the minimum they'd accept). Record them in SCREEN.md "Form answers".
+5. Form answers: notice period, how to word start dates (for example "two weeks after an offer is accepted"), and salary answers (what they expect, a range, and the lowest figure to put on a form, which is its own answer: the floor from question 1 stays private). Record them in SCREEN.md "Form answers".
 6. Anything a form needs a careful answer for: non-compete, past employment or relatives at a target company, a degree in progress, a work gap.
 7. Has any agency or recruiter submitted their resume anywhere in the last 6 months? Which employers? Those go into `flag_companies` (an agency may already hold right-to-represent there).
-8. Any applications or interviews already in progress? Which employer and job title? Each goes into `exclude_postings` as "Employer | Job title" and into `<data>/PIPELINE.md`. Use `exclude_companies` only when they want that whole employer gone from the digest.
+8. Any applications or interviews already in progress? Which employer and job title, and the link or job number? Each goes into `<data>/PIPELINE.md`, and into `exclude_postings` as "Employer | Job title | link". For a LinkedIn job, put the long number from its link in place of the link. From other links, cut tracking such as "utm_..." and tell them the job can show up again if the scan finds it under another link. No link or LinkedIn number: write "Employer | Job title" and tell them it hides every opening with that title there. An employer's own reference number goes in PIPELINE.md only. Use `exclude_companies` only when they want that whole employer gone from the digest.
 
 Write: `<data>/SCREEN.md` (from `templates/profile/SCREEN.md`), `<data>/scanner-config.json` (fields in `docs/06-daily-scan.md`) and `<data>/DECISIONS.md` lines.
 

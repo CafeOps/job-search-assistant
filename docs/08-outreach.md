@@ -1,10 +1,18 @@
 # 08. Recruiters, agencies and outreach
 
+A good message has four things: a name, the role, one proof and a question that is easy to answer. Short, in the user's voice
+(`<data>/VOICE.md`) and in the language of the posting. Never "hope this finds you well", "just circling back" or "touching base". The people and
+facts in the samples are made up: take the shape, never the facts. Five finished ones: `examples/john-smith/messages.md`. Greet people the way
+they sign, or by first name. Where that is too familiar, use the full name. Never guess Mr. or Ms.
+
 ## Staffing agencies
 
-- Rate first. Before any resume: client name, rate or salary, permanent or contract, length.
-- A submitting agency usually holds "right to represent" for that client, which blocks direct applications and better agencies. Never send a resume "to keep on file".
-- A recruiter who dodges "perm or contract, what rate?" with "send your resume" is a yellow flag. Ask again. Don't send.
+- Rate first. Before any resume: client name, rate or salary, permanent or contract, length. For a contract, also what the rate includes
+  (`10-offers.md`, "What to ask, by country").
+- An agency that sends a resume often holds the "right to represent" at that client for months, which can block a direct application or a better agency. Never send a resume "to keep on file".
+- **"Just send your resume":** "Thank you for writing. Who is the client, is it permanent or a contract, and what does it pay? If it fits, you'll
+  have my resume today. Please don't send my details to anyone before I say yes to that client." They may name the client only on
+  a call. That's fine. Still no answer? Ask once more, then leave it. Don't send.
 
 ## Who they already know
 
@@ -16,17 +24,31 @@ email only says how many people you know at a company and their job titles, neve
 `<data>/`. The digest then shows "You know 2 people there", and `<python> scanner/jobscan.py --who "Acme"` lists them. Use the
 script. Don't open the file yourself: what you read goes to your AI provider.
 
-Then draft a short note for the user to send: what the job is, one line on why they fit, and a question that is easy to answer
-("Would you know who runs that team?"). Ask for a referral only from someone who knows their work.
+Then draft a short note for the user to send. Ask for a referral only from someone who knows their work. Anyone else gets the smaller question:
+"Would you know who runs that team?"
+
+**Weak:** "Hi! I saw your company is hiring. Could you refer me?"
+
+**Strong:** "Hi Tom, Northfield Foods is looking for a maintenance electrician (job 2280). You were there when I rewired the packing line at Harlow, so
+you know how I work. Would you pass my name to whoever runs that team? It's fine if you'd rather not. Sam"
+
+**Nobody inside?** Former colleagues, classmates, teachers and people from a trade group, union or club may know somebody there. Ask for 15 minutes
+about the work, not for a job: "What does a normal week look like, and what do new people find hard?" Then: "Who else should I talk to?"
 
 ## Cold outreach
 
 - Find the talent advisor or hiring manager on LinkedIn.
-- A free LinkedIn connection note caps at about 200 characters, is limited to a few a month and takes no attachment. Say who the user is, the role (req number) and one proof point. Send the resume after they accept.
+- A free LinkedIn connection note caps at about 200 characters, is limited to a few a month and takes no attachment. Send the resume after they accept.
+- Keep those notes for a strong APPLY: first the person who runs the team, then the recruiter. Someone they are already connected with gets a normal message.
 - An open profile (free "Message" button) allows a longer message with the PDF attached.
 - One recruiter per company at a time. Don't ask strangers for referrals.
 - Draft only. On LinkedIn the user sends each note themselves. An email you may send once they approve its exact text. Never message anyone from their
   account on your own.
+
+**Weak:** "Hi, I came across your profile and would love to connect and explore opportunities."
+
+**Strong** (under 200 characters): "Hi Ana, I've applied for Payroll Coordinator (req 318). I run the monthly payroll for 240 people on my own. Are you still
+looking for someone? Dana Reyes"
 
 ## Quiet search while employed
 
@@ -54,6 +76,13 @@ answer. Run it at the start of a session. It is only as good as the rows, so kee
   look before sending more: how old the postings were when they applied, whether the silent ones match the
   lane and level in TARGETS.md and PERSONA.md, and whether the resume's top third answers those postings.
   Propose ONE change (a tighter lane, a bullet order, more outreach) and record the choice in DECISIONS.md.
+
+A follow-up says something new, like one more proof for a line in the posting.
+
+**Weak:** "Just circling back on my application. Any news?"
+
+**Strong:** "Hi Ana, on May 4 I applied for Payroll Coordinator (req 318). Your posting mentions a change of payroll system. I moved 240 people
+to a new one last autumn, and the first pay day was on time. Are you still inviting people to interviews? Kind regards, Dana Reyes"
 
 ## Cover letters
 

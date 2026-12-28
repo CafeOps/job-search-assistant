@@ -22,9 +22,8 @@ _YEARS = re.compile(rf"\b({_Y})\s*(?:\(\d+\)\s*)?(?:\+|plus)?\s*(?:(?:-|\u2013|t
                     rf"(?:of\s+)?(?:[\w/&,'-]+\s+){{0,6}}?experience|experience\s*(?:of\s*|:\s*)?(?:at least\s*)?({_Y})\s*\+?\s*years", re.I)
 _PAPER = re.compile(r"\b(?:(?<!high )(?<!strong )(?<!great )degree(?! of (?!science|arts|education|nursing))|diploma|certificate|certification|licen[cs]ed?|registration(?! (?:fee|form|number))|registered with|nvq|"
                     r"red seal|journeyman|apprenticeship|ged|high school|bachelor|master'?s|driver'?s? licen[cs]e|driving licen[cs]e)\b", re.I)
-
-
 _NEGATED = re.compile(r"\b(?:no|not|without|never|zero)\b[^.;:!?\n]*$", re.I)     # "No travel, on-call or weekend work"
+_ENGLISH = re.compile(r"\b(?:the|and|you|your|with|for|our|will|are|to)\b", re.I)
 
 
 def office_days(s):
@@ -74,3 +73,9 @@ def concerns(j, s):
     if hits:
         out.append("Mentions: " + ", ".join(hits) + ".")
     return out
+
+
+def in_english(text):
+    """Any longer English ad is full of these words. A short text gets the benefit of the doubt."""
+    words = re.findall(r"[^\W\d_]+", str(text or ""))
+    return len(words) < 60 or len(_ENGLISH.findall(text)) > 0.05 * len(words)
