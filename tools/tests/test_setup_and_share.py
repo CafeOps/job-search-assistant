@@ -48,6 +48,16 @@ class SetupCheckTests(unittest.TestCase):
             self.assertEqual((data / "CLAUDE.md").read_text(encoding="utf-8"), "mine")
             self.assertEqual((data / "PROGRESS.md").read_text(encoding="utf-8"), "- setup: done 2020-01-01\n")
 
+    def test_a_setup_file_of_the_user_stays(self):
+        with tempfile.TemporaryDirectory() as d:
+            mine = Path(d) / "SETUP.md"
+            with mock.patch.dict(os.environ, {paths.ENV_VAR: d}), mock.patch.object(setup_check, "net_ok", lambda: True), mock.patch("builtins.print"):
+                for before, stays in (("my own notes", True), ("# Setup check (2026-01-01 10:00)\n\nold", False)):
+                    mine.write_text(before, encoding="utf-8")
+                    setup_check.main([])
+                    self.assertEqual(mine.read_text(encoding="utf-8") == before, stays, before)
+            self.assertIn("## Abilities", mine.read_text(encoding="utf-8"))
+
     def on_a_mac(self):
         return mock.patch.multiple(setup_check.platform, system=lambda: "Darwin", release=lambda: "24.1.0", mac_ver=lambda: ("15.1", ("", "", ""), "arm64"))
 

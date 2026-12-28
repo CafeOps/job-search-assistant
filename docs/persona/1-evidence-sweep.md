@@ -8,8 +8,9 @@ the titles, dates, names and numbers that memory loses. They also give you dated
 
 Ask these two, then wait for a yes.
 
-1. **What is off limits?** Folders, drives or kinds of file they don't want listed. Search only the folders
-   they agree to (`--only`).
+1. **What is off limits?** Name the places in the sweep map below in one short message, also the installed
+   programs, private email and calendar. They cross out what they don't want, also single folders and kinds
+   of file. Search only the folders they agree to (`--only`).
 2. **Can I read what you approve?** Say it plainly: "I list files by name first and you pick. I only copy,
    never move or delete, and the copies go in your own job-hunt folder. I read the copies to pull out facts,
    and my provider processes what I read."

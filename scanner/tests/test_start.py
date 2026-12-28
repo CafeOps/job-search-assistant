@@ -343,6 +343,32 @@ class Conversation(Case):
         for part in ("Daily search: every day at 07:00", "Daily email: to sam@example.com", "1. Choose 5 here and type stop.", "2. Take the email password out: "):
             self.assertIn(part, said)
 
+    def test_your_files_are_looked_through_before_the_program_goes(self):
+        """A very old copy keeps them in its own folder. Who deletes that one first loses them."""
+        said = []
+        talk = start.Talk(start.Store(start.paths.legacy_dir() / "scan"), self.web(), say=said.append)
+        talk.what_it_keeps(start.make_settings(NURSE))
+        said = "\n".join(said)
+        self.assertIn(f"Look through {start.paths.legacy_dir()}", said)
+        self.assertLess(said.index("Look through"), said.index("Delete this program"))
+
+    def test_who_else_gets_some_of_it(self):
+        def said(synced=False, **more):
+            lines = []
+            with mock.patch.object(start.paths, "in_cloud_sync", lambda folder: synced):
+                start.Talk(start.Store(self.folder / "scan"), self.web(), say=lines.append).what_it_keeps({**start.make_settings(NURSE), **more})
+            return "\n".join(lines)
+        plain = said()
+        self.assertNotIn("nobody else", plain)
+        self.assertNotIn("syncs to a cloud", plain)
+        self.assertIn("sends what it reads to its company", plain)
+        self.assertIn("syncs to a cloud service like OneDrive, so they are there too", said(synced=True))
+        self.assertIn("Daily email: to sam@example.com, with the new jobs in it", said(email={"mode": "smtp", "to": "sam@example.com"}))
+        here, there = ({"enabled": True, "url": url, "model": "m"} for url in ("http://localhost:11434", "http://192.168.1.5:11434"))
+        self.assertIn("Local AI: on, on this computer", said(local_ai=here))
+        self.assertIn("Local AI: on, at http://192.168.1.5:11434. That is not this computer", said(local_ai=there))
+        self.assertIn("Local AI: off", said(local_ai={**there, "enabled": False}))
+
     def test_a_place_that_linkedin_does_not_know(self):
         web = self.web().add("typeaheadType=GEO", [])
         self.talk(web, "registered nurse", "", "Smallville, Ireland", "", "", "", "", "", "", "", "", "", "", "", "8")

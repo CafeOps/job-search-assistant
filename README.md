@@ -11,7 +11,7 @@ Built from real job searches, to fix what AI chats get wrong on their own: made-
 | **[Help in a chat](#option-2-point-an-ai-at-this-for-the-whole-job-hunt)** with your resume (CV), interviews, letters and messages (option 2) | ChatGPT, Claude or Gemini in a browser. Nothing to install, a phone is enough | Nothing |
 | **[The whole search](#option-2-point-an-ai-at-this-for-the-whole-job-hunt)** done with you, with a finished page in Word and PDF, new jobs every day and applications (option 2) | A computer, and the ChatGPT, Claude or Google Antigravity app | About $20 a month for the AI, nothing for this |
 
-> **Is it safe?** It never asks for money, bank details or your LinkedIn password, and never uses your LinkedIn account. Option 1 can't apply, and can't write to anybody but you. In option 2 the AI is told to ask you before it sends anything, and its app asks "Allow?" as well, unless you switch that off.\
+> **Is it safe?** It never asks for money, bank details or your LinkedIn password, and never uses your LinkedIn account. Option 1 can't apply, and can't write to anybody but you. In option 2 the company behind your AI reads what the AI reads, like in any chat. The AI is told to ask you before it sends anything, and its app asks "Allow?" as well, unless you switch that off.\
 > **Who makes it, and why is it free?** [Horse Laboratories](https://github.com/CafeOps), a small open project. It runs on your own computer, so it costs us nothing: no ads, no tracking, nothing to buy. [What it opens, reads and keeps](SECURITY.md). [Ask us anything](https://github.com/CafeOps/job-search-assistant/issues/new/choose).
 
 **Example:** the job list and the resume of a made-up office administrator, both made with this. Click them to read them. More resumes: [first job, at a snack kiosk](examples/benchmarks/first-job/preview/page-1.png), [factory engineer](examples/benchmarks/hands-on/preview/page-1.png), [store manager who moves to HR](examples/benchmarks/new-field/preview/page-1.png).
@@ -20,7 +20,7 @@ Built from real job searches, to fix what AI chats get wrong on their own: made-
 
 ## Option 1: Just find me jobs
 1. **Install Python** (free). This program needs it to run. At [python.org](https://www.python.org/downloads/), click the yellow button, open the file, click **Install**. If a black window asks questions, press Enter. They are only about Python's settings.
-2. **[Download the ZIP](https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip)**, then unzip it (Windows: right-click, **Extract All**).
+2. **[Download the ZIP](https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip)**, then unzip it (Windows: right-click, **Extract All**).
 3. **Start it.**
    - **Windows:** Open the unzipped folder and double-click **start** (or **start.bat**). A blue box may say "Windows protected your PC": Windows shows it for every small program that it doesn't know. Does that worry you? Then stop here: [a normal chat](#option-2-point-an-ai-at-this-for-the-whole-job-hunt) helps you too, with nothing to install. To go on, click **More info**, then **Run anyway**.
    - **Mac or Linux:** Open **Terminal** (Mac: Command + Space, type Terminal, Enter), paste this and press Enter. If your Mac asks for access to Downloads, say yes: the kit is in there. Folder somewhere else? Move it there.
@@ -51,7 +51,7 @@ Or change the second line: "I have an interview on Thursday. Practise with me." 
 4. Paste this. If it asks for a folder, make a new folder like **Job Hunt** in your user folder.
    ```text
    Download this and unzip it in my user folder:
-   https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip
+   https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip
    Read AGENTS.md in it, then set it up for me.
    Ask me only for personal answers and approvals.
    ```
@@ -121,7 +121,7 @@ What it knows about you is in `about.txt`, on your computer.
 On Windows, one line does steps 2 and 3 for you. Open PowerShell and paste it:
 
 ```powershell
-irm https://github.com/CafeOps/job-search-assistant/archive/main.zip -OutFile jobs.zip; Expand-Archive jobs.zip . -Force; .\job-search-assistant-main\start.bat
+irm https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip -OutFile jobs.zip; Expand-Archive jobs.zip . -Force; .\job-search-assistant-main\start.bat
 ```
 
 It needs Python (step 1) and tells you when that is missing. Next time, double-click **start.bat** in the folder `job-search-assistant-main` that it made.
@@ -134,7 +134,7 @@ Help me find a job with this free tool: https://github.com/CafeOps/job-search-as
 First ask me which jobs I want, which city, and what experience I have. Then run these with my answers filled in
 (on a Mac or Linux: curl -O and python3):
 
-irm https://raw.githubusercontent.com/CafeOps/job-search-assistant/main/scanner/linkedin_jobs.py -OutFile linkedin_jobs.py
+irm https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.1/scanner/linkedin_jobs.py -OutFile linkedin_jobs.py
 py linkedin_jobs.py "office administrator" --location "Chicago, Illinois, United States" --hours 336
 
 Pick the 5 titles that fit me best and open them (takes a minute):
@@ -156,7 +156,7 @@ skip steps. Google Antigravity (`agy`) is tested too. Other assistants that can 
 <summary><b>Only the LinkedIn search, and other commands</b></summary>
 
 **One file, no account, nothing to install but Python.** Save
-[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/main/scanner/linkedin_jobs.py) (right-click, Save link as) in your
+[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.1/scanner/linkedin_jobs.py) (right-click, Save link as) in your
 Downloads folder. Windows: press Start, type `powershell`, press Enter, then type these two lines. On a Mac use Terminal and `python3` instead of `py`.
 
 ```
@@ -167,7 +167,7 @@ py linkedin_jobs.py nurse --location "Leeds, England" --read 5 --out jobs.txt
 Open `jobs.txt`, or paste it into any AI chat and ask which jobs fit you. `py linkedin_jobs.py --help` shows the rest, like `--company "Mayo Clinic"`,
 `--remote`, `--hours 336` (two weeks) and `--must forklift`.
 
-With a local AI, [rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/main/scanner/rate_jobs.py) asks it: it checks that the
+With a local AI, [rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.1/scanner/rate_jobs.py) asks it: it checks that the
 words the model quotes are really in the posting.
 
 **Something broke?** In the folder you unzipped, `py scanner/jobscan.py --status` says what, and `py scanner/jobscan.py --bug-report` makes a report with
@@ -182,7 +182,8 @@ The search reads LinkedIn's public pages and 17 hiring systems with Python's sta
 
 The job search needs Python 3.9 or newer and nothing else. The resume builder also uses python-docx, pypdf, pypdfium2 and Pillow. [`docs/architecture.md`](docs/architecture.md) explains the modules, the tests (none needs the internet) and how
 to add a job site in one file. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to add a trade in one line.
-[`AGENTS.md`](AGENTS.md) is where an AI starts, and [`CHANGELOG.md`](CHANGELOG.md) says what changed. [MIT license](LICENSE).
+[`AGENTS.md`](AGENTS.md) is where an AI starts, and [`CHANGELOG.md`](CHANGELOG.md) says what changed. Every download on this page is a [release](https://github.com/CafeOps/job-search-assistant/releases), and its
+page shows the checksum of the ZIP. [MIT license](LICENSE).
 
 </details>
 

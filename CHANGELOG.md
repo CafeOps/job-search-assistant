@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.1 (December 2026)
+
+Mistakes that a blind read of the whole project found.
+
+- Choose 9 in the menu: to remove everything, you look through your files first and delete the program after that. A very old copy keeps your files inside the
+  program's folder, so the other order would have lost them.
+- Choose 9 also says who else gets some of it: a cloud that copies the folder, the daily email, an AI app, an AI on another computer.
+- Every download is the newest release, whose page shows the checksum. Before, the links led to the state of the day.
+- [SECURITY.md](SECURITY.md) names the places that an AI assistant can look in for a thorough resume. The assistant names them to you first, too.
+- The setup check never writes over a `SETUP.md` of your own.
+
 ## 2.2.0 (December 2026)
 
 A round of hard questions: simulated readers (a skeptical engineer, a nervous job seeker, a career coach) and another company's AI model looked for what could go wrong.

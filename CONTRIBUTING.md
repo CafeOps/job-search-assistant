@@ -35,3 +35,15 @@ and official feeds: no logins, one request at a time, and stop when the site say
 - For a bug, first the test that fails, then the fix. For a new file, `git add` it, then `git ls-files > tools/kit_files.txt`.
 - Made-up people and employers only, in tests and examples too.
 - Short, plain words. The people who read this are looking for work, not for reading.
+
+## Make a release
+
+Everybody downloads the newest release and never `main`, so a fix reaches people only with a release.
+
+1. Raise the number in `VERSION` and in the README's links to single files (a test compares them), and say in `CHANGELOG.md` what changed.
+2. When the tests are green, make the two files. Their names stay the same, because the front page links to them:
+   ```
+   TZ=UTC git archive --format=zip --prefix=job-search-assistant-main/ -o job-search-assistant.zip HEAD
+   sha256sum job-search-assistant.zip > job-search-assistant.zip.sha256
+   ```
+3. Publish the release `v` + number with both files and the checksum in its text. Only then move `main`: from that moment every copy tells its user about it.

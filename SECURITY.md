@@ -7,7 +7,7 @@
 - Your answers, lists and letters stay in one folder on your computer. Type 9 in the menu to see where, and how to remove everything.
 - With an AI assistant, the company behind it reads what you tell it, like in any chat.
 
-The rest of this page is the exact list, for anyone who wants to check it against the code.
+The rest of this page is the list in detail: first what the program does by itself, for anyone who wants to check it against the code. Then what an AI assistant does more.
 
 ## What it opens on the internet
 
@@ -32,6 +32,9 @@ A local AI model is asked only after you said yes, and only the one you said yes
 | One folder that you choose, outside the kit: your answers, lists, letters, resumes and the scan's log | always |
 | A small settings file with the name of that folder | always |
 | Documents, Downloads, Desktop and your own cloud folders | only when an AI looks for old resumes with you (`tools/harvest.py`). To recognise an old resume it reads the beginning of PDF, Word and text files there, on your computer. Then it shows a list and copies what you pick. It never opens a file whose name says pay, tax, bank, contract, medical or the like, and stays out of a company's OneDrive, Dropbox or shared Google drive |
+| Certificates, reviews, offers and the like | only when an AI looks for proof of your work with you (`tools/harvest.py --evidence`). It lists them by file name and opens none before you pick it |
+| Which helpers are there: Word, LibreOffice, a local AI like Ollama | when the setup checks your computer, or you start the search |
+| The clipboard | only when you choose "ask any AI about a job": it puts the text there and never reads what was in it |
 | Your computer's password store (Windows Credential Manager, macOS Keychain) | only for the app password of the daily email |
 | One daily task | only if you switch the daily search on |
 
@@ -47,12 +50,21 @@ leave LinkedIn out: `"linkedin": {"enabled": false}` in the settings.
 
 - The company behind it reads what you tell it and what it opens, like in any chat. With a local model, what you write about yourself stays on your computer.
   Models that Ollama runs on its own servers are never picked by themselves.
+- For a thorough resume it can look in more places: old notes, your own code projects, the names of the programs on this computer, your private calendar, and
+  your private mail about jobs, with a yes for each search. It names these places first and leaves out what you don't want. Work mail, work chats and an
+  employer's code are off limits for it.
+- It may also give you questions for the AI assistant at your work. You ask them there yourself, and it tells you first that your employer can see them.
 - It can search your mail for replies, fill in an application where you are signed in, or send an email, each time only with your yes. You approve every
   submit. On LinkedIn it only drafts: you paste.
 - These are instructions that the assistant follows, not a lock. The lock is its own question "Allow?": leave it switched on, and read what it wants to do.
 - Job ads are written by strangers. The kit tells the assistant to treat them as information and never as orders, and to show you when an ad tries that.
 - The daily email has no AI in it when it goes through your mail server. With Claude's mail connector the AI only starts the send call and never reads the
   list: a fixed step puts the list and your address in. ChatGPT (Codex) can't be held to that, so it doesn't send the daily email.
+
+## Is your download the real one?
+
+The front page always leads to the newest [release](https://github.com/CafeOps/job-search-assistant/releases/latest). That page shows the SHA-256 checksum of the
+ZIP. Type this where you saved it and compare: `Get-FileHash job-search-assistant.zip` (Windows, PowerShell), `shasum -a 256 job-search-assistant.zip` (Mac).
 
 ## Report a problem
 

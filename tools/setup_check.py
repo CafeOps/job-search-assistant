@@ -187,7 +187,7 @@ def check(data, write=True):
     listed = ROOT / "tools" / "kit_files.txt"         # guides, templates and the example resumes: an AI that fetched single files lacks some
     missing = [f for f in listed.read_text(encoding="utf-8").split("\n") if f and not (ROOT / f).exists()] if listed.exists() else ["tools/kit_files.txt"]
     row("Kit files complete", not missing, "every file is there" if not missing else f"{len(missing)} missing, like {', '.join(missing[:3])}",
-        "The download is incomplete. Download the whole ZIP again, not single files: https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip")
+        "The download is incomplete. Download the whole ZIP again, not single files: https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip")
 
     if write:
         try:
@@ -309,7 +309,9 @@ def main(argv=None):
         out += "\n(--check: read-only run. Nothing was written, no folder was created, SETUP.md was not updated.)\n"
     else:
         try:
-            (data / "SETUP.md").write_text(out, encoding="utf-8")
+            ours = data / "SETUP.md"
+            if not ours.exists() or ours.read_text(encoding="utf-8", errors="replace").startswith("# Setup check ("):       # never over a file of the user
+                ours.write_text(out, encoding="utf-8")
             if paths.is_chosen():
                 note(data, " ".join(system_name()).strip())
         except OSError:

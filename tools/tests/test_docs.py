@@ -39,6 +39,19 @@ class Guides(unittest.TestCase):
     def test_the_first_file_stays_short(self):
         self.assertLess(len(TEXT[ROOT / "AGENTS.md"]), 16000)       # every session reads it, and it costs the user's plan
 
+    def test_every_download_is_a_release(self):
+        """The checksum on a release's page is worth nothing when the links lead to the newest state of main."""
+        files = {**TEXT, **{p: p.read_text(encoding="utf-8") for p in (ROOT / "tools").glob("*.py")}}
+        got = {(p.name, url) for p, text in files.items() for url in re.findall(r"https://[^\s)\"'`]*CafeOps/job-search-assistant/[^\s)\"'`]*", text)}
+        self.assertEqual([x for x in got if re.search(r"/archive/|/zipball|/tarball|githubusercontent\.com/CafeOps/job-search-assistant/main/", x[1])], [])
+        names = {url.rsplit("/", 1)[1] for _, url in got if "/releases/latest/download/" in url}
+        self.assertEqual(names, {"job-search-assistant.zip"})
+        self.assertIn("-o job-search-assistant.zip HEAD", TEXT[ROOT / "CONTRIBUTING.md"])
+        number = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        single = {url.split("/")[5] for _, url in got if "raw.githubusercontent.com" in url}
+        self.assertEqual(single, {f"v{number}"})
+        self.assertTrue(TEXT[ROOT / "CHANGELOG.md"].split("\n## ")[1].startswith(number))
+
     def test_no_real_job_numbers(self):
         """Made-up LinkedIn numbers start with 40000. A real one can point at the person who copied it from their own mail."""
         real = re.compile(r"(?<!\d)4[4-9]\d{8}(?!\d)")

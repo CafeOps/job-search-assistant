@@ -14,7 +14,7 @@ there." Without any AI, `scanner/start.py` finds jobs (README).
 
 One command, no git, and always the whole ZIP: the resume step needs `examples/`. The unzipped folder
 `job-search-assistant-main` is the kit. Leave it there.
-- Windows: `irm https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip -OutFile "$env:TEMP\jsa.zip"; Expand-Archive "$env:TEMP\jsa.zip" $env:USERPROFILE -Force`
+- Windows: `irm https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip -OutFile "$env:TEMP\jsa.zip"; Expand-Archive "$env:TEMP\jsa.zip" $env:USERPROFILE -Force`
 - Mac/Linux: `curl -L -o /tmp/jsa.zip <the same address> && unzip -oq /tmp/jsa.zip -d ~`
 
 ## Every session

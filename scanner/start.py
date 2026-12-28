@@ -676,14 +676,19 @@ class Talk:
         return agreed(self.one("Is that right? (yes or no)", "Enter to start looking. After no, you go through your answers again", "yes"))
 
     def what_it_keeps(self, cfg):
-        """Where everything is, what is switched on, and how to get rid of it."""
+        """Where everything is, who else gets some of it, what is switched on, and how to get rid of it."""
         s, job, data, mail = Settings(cfg), jobscan.daily_job(), self.store.folder.parent, cfg.get("email") or {}
         daily = f"every day at {job['at']}" if job else "off" if sys.platform in ("win32", "darwin") else "off, unless you added the line to your crontab"
         steps = ["Choose 5 here and type stop."] * bool(job or daily != "off") + [f"Take the email password out: {sys.executable} {paths.kit_root() / 'tools' / 'email_setup.py'} --remove"] * bool(mail.get("smtp_host"))
-        steps += [f"Delete this program: {paths.kit_root()}", f"Look through {data}, move out what you want to keep, and delete the rest.", f"Delete this small file, which only knows that folder: {paths.config_path()}"]
-        self.say("\n".join(["", f"Your answers and lists: {data}", "  They stay on this computer. There is no account, and nobody else gets them.", f"Daily search: {daily}",
-                            "Daily email: " + (f"to {mail.get('to')}" if mail.get("mode", "none") != "none" else "off"), "Your mailbox: " + ("only LinkedIn's alert emails are read" if s.alerts_on else "not read"),
-                            "Local AI: " + ("on, on this computer" if s.local_ai_on else "off"), "LinkedIn: gets your search words and the place, like from any visitor. It never uses your account",
+        # the user's files first: an old copy keeps them inside the program's own folder
+        steps += [f"Look through {data}, move out what you want to keep, and delete the rest.", f"Delete this program: {paths.kit_root()}", f"Delete this small file, which only knows that folder: {paths.config_path()}"]
+        synced = ["  That folder syncs to a cloud service like OneDrive, so they are there too."] * paths.in_cloud_sync(data)
+        ai = str(s.local_ai.get("url") or "")
+        local = "on, on this computer" if not ai or on_this_computer(ai) else f"on, at {ai}. That is not this computer: it gets the jobs and what you wrote about yourself"
+        self.say("\n".join(["", f"Your answers and lists: {data}", "  They are on this computer. There is no account, and we never see them.", *synced,
+                            "  An AI app that you use with them, like ChatGPT or Claude, sends what it reads to its company.", f"Daily search: {daily}",
+                            "Daily email: " + (f"to {mail.get('to')}, with the new jobs in it" if mail.get("mode", "none") != "none" else "off"), "Your mailbox: " + ("only LinkedIn's alert emails are read" if s.alerts_on else "not read"),
+                            "Local AI: " + (local if s.local_ai_on else "off"), "LinkedIn: gets your search words and the place, like from any visitor. It never uses your account",
                             "", "To remove everything:", *(f"  {n}. {step}" for n, step in enumerate(steps, 1))]))
 
     def menu(self, file):
