@@ -32,8 +32,13 @@ jobs:
           for f in scanner/*.sh tools/*.sh; do /bin/bash -n "$f"; done
           /usr/bin/python3 -c "$TESTS" discover -s scanner/tests
           /usr/bin/python3 -c "$TESTS" discover -s tools/tests
-      - name: The add-ons install with the kit's own command, in the versions that users get
-        run: python -c "import subprocess, sys; sys.path.insert(0, 'tools'); import paths; sys.exit(subprocess.call(paths.pip_install('python-docx', 'pypdf', 'pypdfium2', 'pillow', 'keyring')) or subprocess.call([sys.executable, '-c', 'import docx, pypdf, pypdfium2, PIL, keyring']))"
+      - name: The add-ons install with the kit's own command, in the versions that users get. Also with Apple's old Python
+        run: |
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/old"
+          for p in python "$RUNNER_TEMP/old/bin/python"; do
+            "$p" -c "import subprocess, sys; sys.path.insert(0, 'tools'); import paths; sys.exit(subprocess.call(paths.pip_install('python-docx', 'pypdf', 'pypdfium2', 'pillow', 'keyring')))"
+            "$p" -c "import docx, pypdf, pypdfium2, PIL, keyring, sys; print('all five load with Python', sys.version.split()[0])"
+          done
       - name: The daily search with the real launchd, from the menu to the list on the screen
         shell: bash
         run: |

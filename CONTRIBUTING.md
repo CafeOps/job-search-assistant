@@ -42,6 +42,7 @@ Everybody downloads the newest release and never `main`, so a fix reaches people
 
 1. Raise the number in `VERSION` and in the README's links to single files (a test compares them), and say in `CHANGELOG.md` what changed. Now and then also raise
    the versions in `tools/constraints.txt` and in `.github/workflows`: they are exact on purpose, so nothing newer comes in by itself.
-2. Push it to a branch. When the tests are green, push the tag: `git tag v1.2.3` and `git push origin v1.2.3`, with your number.
-3. GitHub tests it again, builds the ZIP, signs it and leaves a draft under Releases. Read the draft and publish it.
+2. Push it to a branch like `release-1.2.3`. That is the rehearsal: GitHub tests it and builds the ZIP, and neither signs nor publishes.
+3. All green? Push the tag, without a message, because a message carries your name: `git tag v1.2.3` and `git push origin v1.2.3`. GitHub does the same again, signs
+   the ZIP and leaves a draft under Releases. Read the draft and publish it.
 4. Only then move `main` to the same commit: from that moment every copy tells its user about the new version.
