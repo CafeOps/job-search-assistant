@@ -42,6 +42,7 @@ from engine.store import write_text  # noqa: E402
 ROOT = paths.kit_root()
 CFG = paths.data_dir() / "scanner-config.json"
 SERVICE = "job-search-assistant-smtp"
+OPENS = "It opens this whole mailbox. An extra address just for the job search is safer."
 CONNECTORS = ("claude", "codex")         # these send the daily email without the app password
 PROVIDERS = {
     "gmail": ("smtp.gmail.com", 465),
@@ -71,6 +72,11 @@ def newest(cfg):
     return {**email, **email.get("new", {})}
 
 
+def addresses(cfg):
+    """Every address that may have a password in the store: the one in use, the new one, and those before them."""
+    return {block(cfg).get("from"), newest(cfg).get("from"), *(newest(cfg).get("earlier") or [])} - {None}
+
+
 def as_before(email):
     """-> what the daily email does until --turn-on"""
     mode = email.get("mode", "smtp")
@@ -80,7 +86,7 @@ def as_before(email):
 
 
 def command(flag):
-    return f'"{sys.executable}" tools/email_setup.py {flag}'
+    return paths.as_line(sys.executable, "tools/email_setup.py", flag)
 
 
 def ensure_keyring():
@@ -144,6 +150,9 @@ def configure(a):
     if not email.get("smtp_host"):
         email.setdefault("mode", "none")
     new = {"from": a.sender, "to": a.to or a.sender, "smtp_host": host, "smtp_port": int(port)}
+    earlier = addresses(cfg) - {a.sender, "you@example.com"}
+    if earlier:
+        new["earlier"] = sorted(earlier)        # so that --remove finds their passwords too
     if email.get("mode", "smtp") != "smtp":
         # The app password sends nothing yet. The job alert reader and the menu in start.py look for these two here.
         # Without a port nothing is sent, also when an old schedule insists on the app password.
@@ -171,12 +180,13 @@ def password_box(sender):
         root.attributes("-topmost", True)
         pw = simpledialog.askstring("Job search assistant: email password",
                                     f"Paste the APP PASSWORD for {sender}.\n"
-                                    "It is saved in your computer's password store, not shown to the AI.",
+                                    f"It is saved in your computer's password store, not shown to the AI.\n{OPENS}",
                                     show="*", parent=root)
         root.destroy()
         return pw
     except Exception:
         import getpass
+        print(OPENS)
         return getpass.getpass(f"App password for {sender} (typing is hidden): ")
 
 
@@ -241,6 +251,9 @@ def turn_on():
     cfg = load()
     email = newest(cfg)
     email.pop("new", None)
+    earlier = addresses(cfg) - {email.get("from"), "you@example.com"}
+    if earlier:
+        email["earlier"] = sorted(earlier)      # also when an older version wrote these settings
     if not all(email.get(k) for k in ("from", "to", "smtp_host", "smtp_port")):
         sys.exit("Run --configure first.")
     with contextlib.suppress(Exception):        # no password store, or nothing waits there
@@ -258,15 +271,15 @@ def turn_on():
 
 def remove():
     keyring = ensure_keyring()
-    cfg, removed = load(), False
-    for sender in {block(cfg).get("from"), newest(cfg).get("from")} - {None}:
+    cfg, removed = load(), []
+    for sender in sorted(addresses(cfg)):
         with contextlib.suppress(Exception):
             keyring.delete_password(SERVICE, sender)
-            removed = True
+            removed.append(sender)
         for more in ("-server", "-new"):
             with contextlib.suppress(Exception):
                 keyring.delete_password(SERVICE + more, sender)
-    print("Saved password removed." if removed else "No saved password found.")
+    print(f"Saved password removed: {', '.join(removed)}." if removed else "No saved password found.")
 
 
 def main():

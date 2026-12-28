@@ -367,6 +367,7 @@ class Scan:
         write_json(store.lookups_file, lookups)
         store.save_postings(self.opened, self.day)      # after a preview too: --try works with them, and an AI reads the ads it recommends
         store.save_picks([j for j in self.opened if j["reject"] is None], self.day)
+        store.clean_out(self.day)
         if not self.dry:
             store.save_outbox(queue, {**box["batches"], batch_id: [j["id"] for j in batch]})
             self.remember(unread, len(jobs), batch, batch_id, status, self.client.clock() - started, windows)

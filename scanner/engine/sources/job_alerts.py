@@ -44,11 +44,10 @@ class JobAlerts(Source):
         return settings.alerts_on
 
     def find(self, ctx):
-        cfg = ctx.settings.job_alerts
         ctx.progress("Reading job alert emails...")
         days = max(2, int(ctx.hours / 24) + 1)
         try:
-            messages = mailbox.open_box(ctx.settings, ctx.alerts_folder).messages(tuple(cfg.get("senders") or SENDERS), days)
+            messages = mailbox.open_box(ctx.settings, ctx.alerts_folder).messages(SENDERS, days)
         except mailbox.MailError as e:
             raise SourceError(str(e)) from None
         jobs, unread, fake = {}, 0, 0

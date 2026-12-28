@@ -34,7 +34,9 @@ connected in their app. Browser control needs the readiness test below.
    `--configure --provider gmail --from <sender> --to <recipient>`. The user makes an app password (Gmail: turn
    on 2-Step Verification, then https://myaccount.google.com/apppasswords. Work, school and security-key-only
    accounts often can't, and Outlook.com accounts are often refused), runs `--password` themselves and pastes it into the box
-   that opens. The password never goes through the chat. Then an approved `--test`. `--configure` writes the new
+   that opens. The password never goes through the chat. Say this before they make one: it opens the whole mailbox, to read and to
+   send, and any program that runs under their name on this computer can ask the password store for it, also an AI that may run
+   commands. An extra address just for the job search keeps that apart. Never read the password out of the store yourself. Then an approved `--test`. `--configure` writes the new
    settings aside: `--password` and `--test` use them, and the daily email goes on as before (a first setup: no email)
    until the user says the test arrived. Then run `--turn-on`.
 2. **Claude's mail connector** (nothing to set up beyond connecting Gmail in the Claude app): `scanner/run.ps1 -Mail claude`

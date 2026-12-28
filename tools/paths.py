@@ -130,10 +130,14 @@ def pip_install(*names):
     return [sys.executable, "-m", "pip", "install", *(["--user", "--break-system-packages"] if managed else []), *exact, *names]
 
 
+def as_line(*parts):
+    """A command as a line to copy. PowerShell needs an & in front of a path in quotes."""
+    line = " ".join(f'"{x}"' if " " in str(x) else str(x) for x in parts)
+    return "& " + line if os.name == "nt" and line.startswith('"') else line
+
+
 def pip_line(*names):
-    """The same as a line to copy. PowerShell needs an & in front of a path in quotes."""
-    python = sys.executable if " " not in sys.executable else ("& " if os.name == "nt" else "") + f'"{sys.executable}"'
-    return " ".join([python, *(f'"{x}"' if " " in x else x for x in pip_install(*names)[1:])])
+    return as_line(*pip_install(*names))
 
 
 def libre_office():

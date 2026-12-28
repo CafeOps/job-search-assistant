@@ -1,6 +1,7 @@
 import argparse
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -125,8 +126,8 @@ class EmailSetupTests(unittest.TestCase):
             said = self.configure(to="alerts@example.org")
             self.assertIn(goes, said)
             used = self.on_file()
-            self.assertEqual(used.pop("new"), {"from": "me@gmail.com", "to": "alerts@example.org", "smtp_host": "smtp.gmail.com",
-                                               "smtp_port": 465})
+            earlier = {} if before is private else {"earlier": ["old@example.com"]}           # --remove finds its password there
+            self.assertEqual(used.pop("new"), {"from": "me@gmail.com", "to": "alerts@example.org", "smtp_host": "smtp.gmail.com", "smtp_port": 465, **earlier})
             seen = {"from": "me@gmail.com", "smtp_host": "smtp.gmail.com"} if before is private else {}
             self.assertEqual(used, {"subject_prefix": "Job picks", **before, **seen})
             self.assertIn(goes, self.run_main("--test")[0])
@@ -173,6 +174,39 @@ class EmailSetupTests(unittest.TestCase):
             email_setup.turn_on()
             self.assertEqual(send_email.get_password("me@example.org", "new.example.org"), "fresh")
         self.assertEqual(sorted(service for service, _ in store), [email_setup.SERVICE, email_setup.SERVICE + "-server"])
+
+    def test_remove_finds_the_passwords_of_earlier_addresses(self):
+        store = {}
+        fake = mock.Mock(get_password=lambda service, name: store.get((service, name)), set_password=lambda service, name, pw: store.__setitem__((service, name), pw),
+                         delete_password=lambda service, name: store.pop((service, name)))
+        said = io.StringIO()
+        with mock.patch.dict(sys.modules, keyring=fake), mock.patch.object(email_setup, "ensure_keyring", lambda: fake), mock.patch.object(email_setup, "password_box", lambda sender: "abcdefgh"), \
+                mock.patch.object(email_setup, "gui_available", lambda: True), redirect_stdout(said):
+            for sender, on in (("one@gmail.com", True), ("two@gmail.com", False), ("three@gmail.com", True), ("four@gmail.com", False)):
+                with mock.patch.object(sys, "argv", ["email_setup.py", "--configure", "--from", sender]):
+                    email_setup.main()
+                email_setup.save_password()
+                if on:
+                    email_setup.turn_on()
+            self.assertEqual({name for _, name in store}, {f"{n}@gmail.com" for n in ("one", "two", "three", "four")})
+            email_setup.remove()
+        self.assertEqual(store, {})
+        self.assertIn("Saved password removed: four@gmail.com, one@gmail.com, three@gmail.com, two@gmail.com.", said.getvalue())
+
+    def test_an_address_from_before_the_update_is_found_too(self):
+        store = {(email_setup.SERVICE, f"{n}@gmail.com"): "abcdefgh" for n in ("old", "new")}
+        fake = mock.Mock(get_password=lambda service, name: store.get((service, name)), delete_password=lambda service, name: store.pop((service, name)))
+        live = {"mode": "smtp", "from": "old@gmail.com", "to": "old@gmail.com", "smtp_host": "smtp.gmail.com", "smtp_port": 465}
+        self.cfg.write_text(json.dumps({"email": {**live, "new": {**live, "from": "new@gmail.com"}}}), encoding="utf-8")         # as 2.2.2 wrote it
+        with mock.patch.dict(sys.modules, keyring=fake), mock.patch.object(email_setup, "ensure_keyring", lambda: fake), redirect_stdout(io.StringIO()):
+            email_setup.turn_on()
+            email_setup.remove()
+        self.assertEqual(store, {})
+
+    def test_the_commands_it_prints_can_be_pasted(self):
+        for python, start in (("/opt/python3", "/opt/python3 tools"), ("/My Apps/python3", ("& " if os.name == "nt" else "") + '"/My Apps/python3" tools')):
+            with mock.patch.object(sys, "executable", python):
+                self.assertEqual(email_setup.command("--password"), start + "/email_setup.py --password")
 
     def test_the_password_goes_to_no_other_server(self):
         store = {(email_setup.SERVICE, "me@gmail.com"): "abcdefgh", (email_setup.SERVICE + "-server", "me@gmail.com"): "smtp.gmail.com"}

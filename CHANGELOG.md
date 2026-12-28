@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.2.3 (December 2026)
+
+AI readers who had never seen the project read it a second time, and others compared [SECURITY.md](SECURITY.md) with the code, sentence by sentence. This is what they found.
+
+- **Passwords:** `tools/email_setup.py --remove` also takes out the app passwords of addresses that you used before the current one, if you changed the address with this version
+  or later. Did you change it earlier? Then delete the old entry in your computer's password store, or the app password at your mail provider.
+- **How long things are kept:** each search also wrote a complete list of all jobs that it saw, and that one stayed for good. Now these lists and the messages of the daily
+  run go after 30 days, also when nothing new was found. Your job lists stay.
+- **Ads and AI:** in the text of the search, in saved ads, in the question for an AI chat (menu 7) and for apps that use the search as a tool (MCP), each line of an ad's text is quoted
+  as a stranger's. So an ad can't pass its words off as ours. Files for other programs (JSON) say it once, at the top.
+- **Commands to copy:** the lines for the email password also work in PowerShell and with a space in a folder's name. In menu 9, the daily email of a very old setup is no longer shown as off.
+- Before you save the app password for the daily email, it says that this password opens your whole mailbox.
+- SECURITY.md now also names employers' own websites and job feeds, and says exactly what is left of LinkedIn when you switch its search off. A few sentences elsewhere that
+  promised too much now say what is true.
+
 ## 2.2.2 (December 2026)
 
 For everybody who wants to check it before trusting it.
@@ -7,11 +22,11 @@ For everybody who wants to check it before trusting it.
 - GitHub builds the ZIP from the public code and signs it, so you don't have to take our word for what is in it. [SECURITY.md](SECURITY.md) says how to check yours.
 - [SECURITY.md](SECURITY.md) also says how long everything is kept.
 - The add-ons of the resume builder and the daily email come in [exact versions](tools/constraints.txt) that were tried, and not in whatever is newest that day.
-  The same goes for the parts that GitHub builds and tests with.
+  The same goes for the ready-made steps (actions) that GitHub builds and tests with.
 
 ## 2.2.1 (December 2026)
 
-Mistakes that a blind read of the whole project found.
+Mistakes that AI readers found, who had never seen the project before.
 
 - Choose 9 in the menu: to remove everything, you look through your files first and delete the program after that. A very old copy keeps your files inside the
   program's folder, so the other order would have lost them.

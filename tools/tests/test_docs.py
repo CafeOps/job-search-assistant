@@ -1,4 +1,5 @@
 """The guides must not promise what the code doesn't do."""
+import inspect
 import re
 import sys
 import unittest
@@ -8,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scanner"), str(ROOT / "tools")]
 import jobscan  # noqa: E402
 import linkedin_jobs  # noqa: E402
-from engine.settings import KNOWN  # noqa: E402
+from engine import store  # noqa: E402
+from engine.settings import KNOWN, Settings  # noqa: E402
 
 GUIDES = [p for p in ROOT.rglob("*.md") if not {"profile", ".git"} & set(p.relative_to(ROOT).parts)]
 TEXT = {p: p.read_text(encoding="utf-8") for p in GUIDES}
@@ -51,6 +53,18 @@ class Guides(unittest.TestCase):
         single = {url.split("/")[5] for _, url in got if "raw.githubusercontent.com" in url}
         self.assertEqual(single, {f"v{number}"})
         self.assertTrue(TEXT[ROOT / "CHANGELOG.md"].split("\n## ")[1].startswith(number))
+
+    def test_how_long_things_are_kept(self):
+        """The table in SECURITY.md against the numbers in the code."""
+        part = TEXT[ROOT / "SECURITY.md"].split("## How long it keeps things")[1].split("\n## ")[0]
+        said = {what: days for what, days in re.findall(r"^\| (.+?) \| (?:about )?(\d+ \w+)", part, re.M)}
+        number = lambda start: next(v for k, v in said.items() if k.startswith(start))
+        s = Settings({})
+        self.assertEqual(number("The full text of ads"), f"{store.POSTING_DAYS} days")
+        self.assertEqual(store.READ_DAYS, store.POSTING_DAYS)
+        self.assertEqual(number("The log"), f"{round(s.log_days / 30)} months")
+        self.assertEqual(number("Jobs that wait"), f"{s.outbox_days} days")
+        self.assertEqual(number("Ads that it could not open"), f"{inspect.signature(store.Store.save_unread).parameters['days'].default} days")
 
     def test_the_parts_that_github_builds_with_are_exact(self):
         """A name like v4 can be moved to other code at any time, a commit can't."""

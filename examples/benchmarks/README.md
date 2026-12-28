@@ -1,6 +1,6 @@
 # Example resumes and letters: how good "finished" looks
 
-Four resumes and two cover letters for made-up people, built with this kit. Blind critics rated each of them higher than the ordinary pages next to it.
+Four resumes and two cover letters for made-up people, built with this kit. Blind critics (AI, with fresh eyes) rated each of them higher than the ordinary pages next to it.
 
 **Pick ONE, the closest, and open only that one:** its `resume.md` before you write, and `tools/compare.py` when the draft is built (`docs/03-resume-rules.md`).
 

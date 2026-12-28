@@ -223,7 +223,7 @@ def check(data, write=True):
     row("Word files (python-docx)", has_module("docx"), "importable" if has_module("docx") else "not installed",
         f"Needed only to build a resume. Everything for it in one go: {resume_tools}")
     row("Password store package (keyring)", has_module("keyring"), "importable" if has_module("keyring") else "not installed",
-        f"Needed only for the daily email (ask the user first): `\"{sys.executable}\" tools/email_setup.py --install-deps`")
+        f"Needed only for the daily email (ask the user first): `{paths.as_line(sys.executable, 'tools/email_setup.py', '--install-deps')}`")
     pdf_maker = paths.libre_office() or word_installed(os_name)
     row("PDF maker (Word or LibreOffice)", bool(pdf_maker), pdf_maker or "not found",
         "Needed only for the resume. Without it you get the Word file, and the user saves the PDF from Word online or Google Docs.")
@@ -297,7 +297,7 @@ def main(argv=None):
     elif not paths.is_chosen():
         print("No data folder chosen yet. Ask the user where to keep their job-hunt files (suggest "
               "\"Job Hunt\" in their home folder, outside OneDrive), then run: "
-              f"\"{sys.executable}\" tools/setup_check.py --data-dir <path>")
+              f"{paths.as_line(sys.executable, 'tools/setup_check.py', '--data-dir')} <path>")
         print(f"(Until then the old default is used: {paths.legacy_dir()})\n")
     data = paths.data_dir()
     print(f"Data folder: {data}")

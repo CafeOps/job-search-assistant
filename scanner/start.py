@@ -38,7 +38,7 @@ from engine.scan import Scan  # noqa: E402
 from engine.settings import AGENCIES, Settings, load_config, shown, with_short_forms, words  # noqa: E402
 from engine.sources import BOARDS, SourceError  # noqa: E402
 from engine.store import Busy, Store, load, write_json, write_text  # noqa: E402
-from linkedin_jobs import LinkedIn, PoliteClient, full_place, job_link, job_number  # noqa: E402
+from linkedin_jobs import LinkedIn, PoliteClient, full_place, job_link, job_number, quoted  # noqa: E402
 from rate_jobs import LocalModel, NoAnswer, on_this_computer  # noqa: E402
 
 CURRENCY = {"united states": "USD", "canada": "CAD", "united kingdom": "GBP", "australia": "AUD", "new zealand": "NZD", "singapore": "SGD",
@@ -488,7 +488,7 @@ class Talk:
             x, text = {**x, "salary_box": ad.get("salary_box")}, ad.get("desc", "")
         a = cfg.get("_answers") or answers_from(cfg)
         question = CHAT.format(about=self.about(a).read_text(encoding="utf-8").strip(), title=x["title"], company=x["company"], location=x["location"],
-                               pay=x.get("pay") or (f"the ad says {x['salary_box'][:80]}" if x.get("salary_box") else "none found in the ad"), link=x["link"], text=text or "(open the link and paste the ad here)")
+                               pay=x.get("pay") or (f"the ad says {x['salary_box'][:80]}" if x.get("salary_box") else "none found in the ad"), link=x["link"], text="\n".join(quoted(text)) or "(open the link and paste the ad here)")
         cfg["_answers"] = a         # with the experience, so it isn't asked again
         write_text(self.file, json.dumps(cfg, indent=1, ensure_ascii=False))
         file = self.store.folder.parent / "ask-an-ai.txt"
@@ -679,7 +679,8 @@ class Talk:
         """Where everything is, who else gets some of it, what is switched on, and how to get rid of it."""
         s, job, data, mail = Settings(cfg), jobscan.daily_job(), self.store.folder.parent, cfg.get("email") or {}
         daily = f"every day at {job['at']}" if job else "off" if sys.platform in ("win32", "darwin") else "off, unless you added the line to your crontab"
-        steps = ["Choose 5 here and type stop."] * bool(job or daily != "off") + [f"Take the email password out: {sys.executable} {paths.kit_root() / 'tools' / 'email_setup.py'} --remove"] * bool(mail.get("smtp_host"))
+        line = paths.as_line(sys.executable, paths.kit_root() / "tools" / "email_setup.py", "--remove")
+        steps = ["Choose 5 here and type stop."] * bool(job or daily != "off") + [f"Take the email password out{' (in PowerShell)' * line.startswith('&')}: {line}"] * bool(mail.get("smtp_host"))
         # the user's files first: an old copy keeps them inside the program's own folder
         steps += [f"Look through {data}, move out what you want to keep, and delete the rest.", f"Delete this program: {paths.kit_root()}", f"Delete this small file, which only knows that folder: {paths.config_path()}"]
         synced = ["  That folder syncs to a cloud service like OneDrive, so they are there too."] * paths.in_cloud_sync(data)
@@ -687,7 +688,7 @@ class Talk:
         local = "on, on this computer" if not ai or on_this_computer(ai) else f"on, at {ai}. That is not this computer: it gets the jobs and what you wrote about yourself"
         self.say("\n".join(["", f"Your answers and lists: {data}", "  They are on this computer. There is no account, and we never see them.", *synced,
                             "  An AI app that you use with them, like ChatGPT or Claude, sends what it reads to its company.", f"Daily search: {daily}",
-                            "Daily email: " + (f"to {mail.get('to')}, with the new jobs in it" if mail.get("mode", "none") != "none" else "off"), "Your mailbox: " + ("only LinkedIn's alert emails are read" if s.alerts_on else "not read"),
+                            "Daily email: " + (f"to {mail.get('to')}, with the new jobs in it" if mail.get("mode", "smtp" if mail.get("smtp_host") else "none") != "none" else "off"), "Your mailbox: " + ("only LinkedIn's alert emails are read" if s.alerts_on else "not read"),
                             "Local AI: " + (local if s.local_ai_on else "off"), "LinkedIn: gets your search words and the place, like from any visitor. It never uses your account",
                             "", "To remove everything:", *(f"  {n}. {step}" for n, step in enumerate(steps, 1))]))
 
