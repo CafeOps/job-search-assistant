@@ -58,7 +58,7 @@ _BASE_WORDS = r"salary|salaries|compensation|\bpay\b|pays|\bbase\b|\brate\b|wage
 _EXTRA_WORDS = (r"bonus|allowance|stipend|reimburse\w*|budget|tuition|sign(?:ing|-on)|referral|relocation|equity|"
                 r"rrsp|401\s*\(?k|pension|benefit|insurance|coverage|training|learning|wellness|commission|funding|"
                 r"differential|shift premium|salary packaging|repayment|forgiveness|on-call (?:pay|rate)|voucher|contribut\w+|"
-                r"raised|revenue|sales|grant|award|savings?|assets|portfolio|budgets?|deductible|discount|credit|zuschuss|zulage|pr\u00e4mie|umsatz|weiterbildung")
+                r"raised|revenue|sales|grant|award|savings?|assets|portfolio|budgets?|deductible|discount|credit|zuschuss|zulage|pr\u00e4mie|umsatz|weiterbildung|primes? (?:d[eu]\b|d['\u2019]|(?:mensuel|annuel|trimestriel|exceptionnel)le|variable|:)")
 _BASE = re.compile(_BASE_WORDS, re.I)
 _WORDS = re.compile(rf"(?P<extra>{_EXTRA_WORDS})|(?P<base>{_BASE_WORDS})", re.I)
 _EXTRA_AFTER = re.compile(r"^[\s,)]*(?:(?:/|per|an?)\s*(?:year|yr|annum|month|day|hour|hr|week)|annual(?:ly)?|yearly)?[\s,)]*"

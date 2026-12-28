@@ -60,6 +60,9 @@ degree, notice, pay). Say the true fact in two or three calm sentences, then sto
   about what happened, then what they want now.
 - **Why us?** One fact from the five lines or the posting, tied to work they have done.
 - **A weakness?** A real one that doesn't sink this job, one time it showed, and what they do about it. Never a hidden boast ("I work too hard").
+- **A mistake?** A small, true one, what it caused, and what they do differently since. It should not be about the main duty of the job.
+- **Why should we hire you?** The posting's top need, and where they already do that. Two sentences.
+- **Where do you see yourself in a few years?** The direction in TARGETS.md, as far as this employer can offer it.
 - **What pay do you expect?** Range not posted: "What range is set for this job? Then I can tell you right away if it fits." Posted, or asked
   again: the approved "Salary answers" in SCREEN.md, inside a posted range, then silence. Asked about present pay: "I'd rather talk about
   this job. I'm looking for <the same answer>." Never a false figure, and never the floor or the form minimum.

@@ -80,6 +80,8 @@ class OwnFolderTests(Temporary):
         self.assertEqual(self.typed(mine)[0], mine)
         full = self.folder("Work", *(f"{n}.docx" for n in range(6)))
         self.assertEqual(self.typed(full)[0], full / "Job Hunt")
+        other = self.folder("Projects", "SETUP.md")                                  # the setup would write over it
+        self.assertEqual(self.typed(other)[0], other / "Job Hunt")
         with_folders = self.folder("Family")
         (with_folders / "Photos").mkdir()
         self.assertEqual(self.typed(with_folders)[0], with_folders / "Job Hunt")

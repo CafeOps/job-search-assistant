@@ -146,7 +146,9 @@ def configure(a):
     new = {"from": a.sender, "to": a.to or a.sender, "smtp_host": host, "smtp_port": int(port)}
     if email.get("mode", "smtp") != "smtp":
         # The app password sends nothing yet. The job alert reader and the menu in start.py look for these two here.
+        # Without a port nothing is sent, also when an old schedule insists on the app password.
         email.update({"from": a.sender, "smtp_host": host})
+        email.pop("smtp_port", None)
     cfg["email"] = {"subject_prefix": "Job picks", **email, "new": new}
     write_text(CFG, json.dumps(cfg, indent=2))
     if "outlook" in host:
@@ -185,6 +187,16 @@ def clean_password(cfg, pw):
     return pw
 
 
+def keep_password(keyring, sender, pw, host):
+    """Saved with its server, because it goes to no other one. While the daily email works with this address on another server, the
+    new password waits beside the old one: only --test uses it, until --turn-on."""
+    live = block(load())
+    if live.get("mode", "smtp") == "smtp" and live.get("from") == sender and live.get("smtp_host") not in (None, host):
+        return keyring.set_password(SERVICE + "-new", sender, pw)
+    keyring.set_password(SERVICE, sender, pw)
+    keyring.set_password(SERVICE + "-server", sender, host)
+
+
 def save_password():
     cfg = {"email": newest(load())}
     sender = cfg["email"].get("from")
@@ -199,8 +211,7 @@ def save_password():
     if not pw:
         sys.exit("No password entered. Nothing saved.")
     try:
-        keyring.set_password(SERVICE, sender, clean_password(cfg, pw))
-        keyring.set_password(SERVICE + "-server", sender, cfg["email"].get("smtp_host") or "")      # the password goes to no other one
+        keep_password(keyring, sender, clean_password(cfg, pw), cfg["email"].get("smtp_host") or "")
     except Exception as e:  # never echo the password, only the store's error type
         sys.exit(f"The password store refused to save it ({type(e).__name__}). Nothing was saved.")
     print(f"Password for {sender} saved in the system password store. To revoke it completely, also delete the app "
@@ -232,6 +243,13 @@ def turn_on():
     email.pop("new", None)
     if not all(email.get(k) for k in ("from", "to", "smtp_host", "smtp_port")):
         sys.exit("Run --configure first.")
+    with contextlib.suppress(Exception):        # no password store, or nothing waits there
+        import keyring
+        waits = keyring.get_password(SERVICE + "-new", email["from"])
+        if waits:
+            keyring.set_password(SERVICE, email["from"], waits)
+            keyring.set_password(SERVICE + "-server", email["from"], email["smtp_host"])
+            keyring.delete_password(SERVICE + "-new", email["from"])
     cfg["email"] = {**email, "mode": "smtp"}
     write_text(CFG, json.dumps(cfg, indent=2))
     print(f"The daily email is on, to {email['to']}. Next: the daily search sends it. If none is scheduled yet, see "
@@ -245,7 +263,9 @@ def remove():
         with contextlib.suppress(Exception):
             keyring.delete_password(SERVICE, sender)
             removed = True
-            keyring.delete_password(SERVICE + "-server", sender)
+        for more in ("-server", "-new"):
+            with contextlib.suppress(Exception):
+                keyring.delete_password(SERVICE + more, sender)
     print("Saved password removed." if removed else "No saved password found.")
 
 

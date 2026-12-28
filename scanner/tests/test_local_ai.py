@@ -45,7 +45,8 @@ class App:
             def log_message(self, *args):
                 pass
 
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        with mock.patch("socket.getfqdn", lambda name="": name):        # a Mac can take half a minute to look up its own name
+            self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, args=(0.05,), daemon=True).start()
         test.addCleanup(self.close)

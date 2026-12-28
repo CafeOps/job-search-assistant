@@ -24,6 +24,7 @@ An outreach note usually does more (`../08-outreach.md`).
 ## The shape
 
 250 to 350 words, one page. Before you write, open the closest of the two letters in `../../examples/benchmarks/README.md`: that is the bar.
+A letter is one case with one or two deep proofs, each tied to this employer. It is not a list of small stories.
 
 1. **Opening**, two or three sentences: the job (title and req number), who they are (the one-liner), the
    one reason they fit. Never "I am writing to apply" or "I was excited to see".

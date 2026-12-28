@@ -64,6 +64,11 @@ class LinkTests(Base):
         self.assertIn("2 links that lead somewhere else were not followed", text)
         self.assertIn(str(self.src / "work"), text)
 
+    def test_the_cloud_folder_of_a_mac_can_be_a_link_that_leads_out(self):
+        (self.src / "Library").mkdir()
+        link_folder(self.elsewhere, self.src / "Library" / "CloudStorage")
+        self.assertEqual(self.names(self.scan()), [])
+
     def test_a_linked_file_that_leads_out_is_not_followed(self):
         try:
             os.symlink(str(self.work / "Documents" / "resume work.txt"), str(self.src / "resume.txt"))

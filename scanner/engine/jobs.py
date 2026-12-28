@@ -166,7 +166,7 @@ def old_key(j):
 def text_mark(desc):
     """A short mark for a posting's text. A repost keeps its text, another opening has its own, if only another ward number."""
     letters = re.sub(r"[\W_]+", "", (desc or "").lower())
-    return hashlib.sha1(letters[:2000].encode()).hexdigest()[:10] if len(letters) > 100 else ""
+    return hashlib.sha1(letters[:2000].encode()).hexdigest()[:10] if letters else ""
 
 
 def same_text(a, b):

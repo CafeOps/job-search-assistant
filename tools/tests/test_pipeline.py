@@ -113,10 +113,10 @@ class Pipeline(unittest.TestCase):
                                     ("Do the online assessment; applied 2026-12-20", "APPLIED", "Do the online assessment"),
                                     ("Call tomorrow. Start on 2027-02-01", "CALL", "Call tomorrow")):
             due = pipeline.look(rows(f"| 2026-12-20 | Acme | Clerk | | | {step} | {status} |"), dt.date(2026, 12, 27))[0]
-            self.assertIn(f'no day to act for "{named}"', "\n".join(due), step)
-        for step in ("Interview tomorrow", "Interview at 10 a.m. tomorrow"):
+            self.assertTrue(f'no day to act for "{named}"' in "\n".join(due) or 'which day is "tomorrow"' in "\n".join(due), (step, due))
+        for step in ("Interview tomorrow", "Interview at 10 a.m. tomorrow", "Interview tomorrow for a 2027-02-01 start."):
             due = pipeline.look(rows(f"| 2026-12-20 | Acme | Clerk | | | {step} | APPLIED |"), dt.date(2026, 12, 27))[0]
-            self.assertIn("no day to act", "\n".join(due), step)
+            self.assertIn('which day is "tomorrow"', "\n".join(due), step)
         for step, status in (("Interview on Tuesday, 2027-01-12", "INTERVIEW"), ("Recruiter interview 2027-01-12 at 12:00. Prepare two stories", "INTERVIEW"),
                              ("Reply by 5pm ET on 2027-01-12, start 2027-02-01", "OFFER"), ("Wait for an interview. Follow up 2027-01-12", "APPLIED"),
                              ("Call HR about the start on 2027-02-01", "OFFER accepted"),

@@ -488,8 +488,9 @@ KNOWN = re.compile(r"\b40[13]\s?\(?[kb]\b\)?|\b501\s?\(c\)(?:\s?\(\d+\))?|\b(?:1
 ESTIMATE_WORDS = re.compile(r"\b(?:estimated?|about|around|roughly|approximately|nearly|almost|up to|identified|potential|possible)\b|~", re.I)
 # Money that was found and never got back: the line says so.
 FOUND_WORDS = re.compile(r"\b(?:identif\w+|potential\w*|possible|found|flagged|spotted|uncovered|detected|discovered|could|proposed|recommended)\b", re.I)
-# "Confirmed by user" holds a yes or its date, maybe with who and how: "2026-12-15", "yes, by phone", "Confirmed by Ana 2026-12-15". Anything else is no yes.
-SAID_YES = re.compile(r"(?:[*_(\s]*(?:(?:yes|ok|okay|confirmed|approved|correct|right|\d{4}-\d\d-\d\d)\b|[\u2713\u2714\u2705]))(?:[^\w?\u2715-\u2718\u274c]|\d|\b(?:by \w+|in|on|via|the|chat|phone|call|email|user)\b)*", re.I)
+SAID_YES = re.compile(r"[*_(\s]*(?:(?:yes|ok|okay|confirmed|approved|correct|right)\b|[\u2713\u2714\u2705])", re.I)
+SAID_NO = re.compile(r"\?|[\u2715-\u2718\u274c]|n['\u2019]t\b|\b(?:no|not|never|nobody|none|but|except|unless|open|pending|wrong|incorrect|false|disputed|declined|withdrawn|rejected|"
+                     r"unconfirmed|unsure|maybe|waiting|change|to (?:confirm|check|ask|verify))\b", re.I)
 
 
 def locked_figures(numbers_md):
@@ -507,6 +508,15 @@ def locked_figures(numbers_md):
         figure = re.sub(r"^\s*[A-Z]\d+\s*:", "", row.get("figure", cells[0]))
         rows.append(({n.replace(",", "") for n in FIGURE.findall(figure)}, row))
     return rows
+
+
+def said_yes(cell):
+    """The "Confirmed by user" column: a yes or the date of one, and nothing that takes it back."""
+    day = re.match(r"[*_(\s]*(\d{4}-\d\d-\d\d)", cell)
+    with contextlib.suppress(ValueError):
+        if day and dt.date.fromisoformat(day[1]) or SAID_YES.match(cell):
+            return not SAID_NO.search(cell)
+    return False
 
 
 def check_numbers(lines, numbers_md):
@@ -530,7 +540,7 @@ def check_numbers(lines, numbers_md):
 
             def confirmed(row):
                 said = next((v for k, v in row.items() if "confirm" in k), "")
-                return bool(SAID_YES.fullmatch(said))
+                return said_yes(said)
             usable = [r for r in mine if "interview only" not in whole(r) and confirmed(r)]
             if not usable:
                 out.append(f"{n} {where} is " + ("for interviews only" if "interview only" in whole(mine[0])
@@ -590,7 +600,8 @@ def word_leftovers(path):
                                     ("keywords", "keywords"), ("Company", "company"), ("Manager", "manager"))
                  if local(e) == tag and (e.text or "").strip()]
         more = sum(local(e) == "property" for e in read("docProps/custom.xml"))
-        styles = {att(s, "styleId"): s for n in names if re.match(r"word/styles\d*\.xml$", n) for s in read(n) if local(s) == "style"}
+        looks = [e for n in names if re.match(r"word/styles\d*\.xml$", n) for e in read(n)]
+        styles = {att(s, "styleId"): s for s in looks if local(s) == "style"}
     if more:
         props.append(f"{more} more that a program added, often an employer's computer")
     changes = [e for e in page if local(e) in ("ins", "del", "moveFrom", "moveTo", "cellIns", "cellDel") or local(e).endswith("PrChange")]
@@ -613,7 +624,8 @@ def word_leftovers(path):
             mine = named(box, "pPr", "pStyle") + named(box, "tblPr", "tblStyle") or (usual if local(box) == "p" else [])
             for r in box.iter():
                 around.setdefault(r, []).extend(mine)
-    unseen = lambda r: any(says(r)) if says(r) else any(map(by_style, named(r, "rPr", "rStyle") + around.get(r, [])))
+    all_hidden = any(any(says(e)) for e in looks if local(e) == "rPrDefault")
+    unseen = lambda r: any(says(r)) if says(r) else all_hidden or any(map(by_style, named(r, "rPr", "rStyle") + around.get(r, [])))
     hidden = [words(r) for r in page if local(r) == "r" and unseen(r)]
     hidden = [t for t in hidden if t]
     inside = sum(n.startswith("word/embeddings/") for n in names)

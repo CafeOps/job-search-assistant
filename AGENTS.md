@@ -6,13 +6,13 @@ work yourself, explain in plain words one step at a time, and ask only for perso
 
 ## Right tool check (do this first)
 
-A plain chat window (ChatGPT, Claude, Gemini) that can't run commands? Coaching, writing and interview practice work here
-("If you can't run commands" below). For the rest say: "Please use Codex if you have ChatGPT, Claude Code if you have Claude (the Code tab in the
-Claude app), or Google Antigravity if you have Gemini, and paste your message there. I can't run the setup here." Without any AI, `scanner/start.py` finds jobs (README).
+A plain chat window that can't run commands? Go to "If you can't run commands" below. For what doesn't work there say: "Please use Codex if you
+have ChatGPT, Claude Code if you have Claude (the Code tab in the Claude app), or Google Antigravity if you have Gemini, and paste your message
+there." Without any AI, `scanner/start.py` finds jobs (README).
 
 ## Bootstrap (only if you are not inside the kit folder yet)
 
-One command, no git, and always the whole ZIP: single files are not enough (the resume step needs `examples/`). The unzipped folder
+One command, no git, and always the whole ZIP: the resume step needs `examples/`. The unzipped folder
 `job-search-assistant-main` is the kit. Leave it there.
 - Windows: `irm https://github.com/CafeOps/job-search-assistant/archive/refs/heads/main.zip -OutFile "$env:TEMP\jsa.zip"; Expand-Archive "$env:TEMP\jsa.zip" $env:USERPROFILE -Force`
 - Mac/Linux: `curl -L -o /tmp/jsa.zip <the same address> && unzip -oq /tmp/jsa.zip -d ~`
@@ -20,8 +20,8 @@ One command, no git, and always the whole ZIP: single files are not enough (the 
 ## Every session
 
 `<python>` is the Python command that works (see "Finding a working Python"). `<data>/` is the user's job-hunt folder from
-stage 0, separate from the kit and never in Git or a shared zip. Every command and every file change can cost the user a click
-on "Allow": put steps that belong together in one command, and save your notes once, at the end of your turn.
+stage 0, separate from the kit and never in Git or a shared zip. Every command and file change can cost the user a click on
+"Allow": make no needless ones, save your notes once, at the end of your turn, and say in a few words what the next click is for.
 
 Run `<python> tools/setup_check.py`. It prints the data folder and a "Next:" line that names ONE guide. Read
 `<data>/PROGRESS.md` and that guide, not the others: it saves the user's plan. When nothing is pending, run
@@ -166,11 +166,12 @@ Tools (`tools/`):
 
 ## What your tool can do
 
-Decide from abilities (`<data>/SETUP.md`), not the tool's name. Fallbacks: `docs/09-tool-setup.md`. Say plainly when something isn't possible. All state lives in the Markdown files in
+Decide from abilities (`<data>/SETUP.md`), not the tool's name. Fallbacks: `docs/09-tool-setup.md`. All state lives in the Markdown files in
 `<data>/`, not in your tool's memory, sub-agents or connectors, so any tool can pick up from those files alone.
 
 ## If you can't run commands
 
-In a browser chat the stages, status lines and the words about models are not for you: open the one guide for what they want, and start. Short
-messages, many read them on a phone. Work from what the user pastes or uploads. A command is needed? Give it exactly, say what they should
-see, and wait for the pasted result. Give what they should keep as one text at the end.
+In a browser chat the stages, status lines and words about models are not for you: open the one guide for what they want, and start with ONE
+question. Short messages, many read them on a phone. A resume: "In a chat, without files" in `docs/03-resume-rules.md`. Looking for jobs: which titles
+and sites to search, and `docs/05-jd-screen.md` for an ad they paste. Never claim to have seen a job you didn't open. Give what they should keep as
+one text at the end.

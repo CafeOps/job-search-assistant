@@ -19,6 +19,7 @@ The rest of this page is the exact list, for anyone who wants to check it agains
 | `storage.stapply.ai`, a public list of employers (21 MB) | when you name an employer, at most once a month | a download, not the name. LinkedIn is asked for the name too, to find its jobs there |
 | `raw.githubusercontent.com` | once a week | a visit: it reads the number of the newest version. `"check_updates": false` in the settings turns it off |
 | `pypi.org`, where Python gets its add-ons | only for the resume builder or the daily email, after your yes | a download of python-docx, pypdf, pypdfium2, Pillow or keyring |
+| LinkedIn, Greenhouse and `example.com` | when the setup checks your computer | three visits, to see if the internet works |
 | Your own mailbox | only if you turn on `job_alerts` | read only, and only mail from LinkedIn's alert addresses |
 | Your own mail server | only if you set up the daily email | the job list, sent to yourself |
 
@@ -30,16 +31,17 @@ A local AI model is asked only after you said yes, and only the one you said yes
 |---|---|
 | One folder that you choose, outside the kit: your answers, lists, letters, resumes and the scan's log | always |
 | A small settings file with the name of that folder | always |
-| Documents, Downloads, Desktop and your own cloud folders | only when an AI looks for old resumes with you (`tools/harvest.py`). It shows a list first and copies what you pick. It never opens a file whose name says pay, tax, bank, contract, medical or the like, and stays out of a company's OneDrive, Dropbox or shared Google drive |
+| Documents, Downloads, Desktop and your own cloud folders | only when an AI looks for old resumes with you (`tools/harvest.py`). To recognise an old resume it reads the beginning of PDF, Word and text files there, on your computer. Then it shows a list and copies what you pick. It never opens a file whose name says pay, tax, bank, contract, medical or the like, and stays out of a company's OneDrive, Dropbox or shared Google drive |
 | Your computer's password store (Windows Credential Manager, macOS Keychain) | only for the app password of the daily email |
 | One daily task | only if you switch the daily search on |
 
 ## LinkedIn
 
 LinkedIn offers no official way in for a small program, and its rules don't allow automatic reading. The kit opens only pages that need no login, one at a
-time and slowly, and it stops when LinkedIn says "too many requests". It sends the name of a normal browser along, like most programs that read web pages.
-What can happen: LinkedIn shows nothing for some hours. Your LinkedIn account is not involved, because the kit never uses it. You can leave LinkedIn out:
-`"linkedin": {"enabled": false}` in the settings.
+time and slowly. When LinkedIn says "too many requests", it waits, tries twice more, takes one longer break, and then gives up for that search. It names a
+normal browser as the visitor, because LinkedIn answers nothing else.
+What can happen to you: LinkedIn shows this computer no jobs for some hours. Your LinkedIn account has no part in it, because the kit never uses it. You can
+leave LinkedIn out: `"linkedin": {"enabled": false}` in the settings.
 
 ## When you use an AI assistant
 

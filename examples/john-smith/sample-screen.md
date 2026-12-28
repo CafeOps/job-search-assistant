@@ -17,4 +17,4 @@ What decides it:
 - Fit: Every must-have is met. QuickBooks is preferred: certified, but entering and checking only.
 - Level: Fits. About four years as an Office Administrator plus the front desk before that. No people to manage, no refused title.
 - Gates: None tripped. Office schedule, commute, benefits and hours meet SCREEN.md.
-- Next: The larger office team offers room to learn. Lead the resume with the two claims bullets, then the schedule, and the letter with the written procedures: few postings ask for them. Send application questions to recruiting@northwind-clinics.example.com. No separate outreach under the application authorization.
+- Next: The larger office team offers room to learn. Lead the resume with the two claims bullets, then the schedule, and the letter with the claims check, then the written procedures, which few postings ask for. Send application questions to recruiting@northwind-clinics.example.com. No separate outreach under the application authorization.

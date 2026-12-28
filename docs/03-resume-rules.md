@@ -185,6 +185,21 @@ words into `<data>/DECISIONS.md`:
 that a short page looks finished too. An answer to one narrow question ("no awards") is not that line. The critic still sees the page: that costs
 the user nothing.
 
+## In a chat, without files
+
+For a user in a normal chat, often on a phone. Everything above about truth and wording holds. The builder, the line widths, the page images and the critic
+don't apply here.
+1. Say: "About eight short questions. After four you see a first version." Then one question at a time, with three things to tick at most:
+   (1) the job, what kind of place, since when. (2) Which job next, and what must it not have? (3) The first three things of the tick list in Rule 4.
+   (4) What did they change or make better, and what came of it? (5) Three more of the tick list. (6) The job before, in one go. (7) Courses, licences,
+   school. (8) "Is that everything, or is there more?"
+2. After (4) show the first version, and again after (8). What is still open stands in [brackets]: name, phone, email, and an employer's name that they
+   would rather type in themselves. Never ask twice. Don't ask what the page doesn't need (who their boss is) or what nobody counts (customers a shift). "No idea" is an answer.
+3. The text: headline, a summary of two lines, experience (what they do, how much, what came of it), skills, education. Bullets of one or two lines, five to
+   seven for the newest job. In the UK, Ireland, the EU and Australia it is a CV on A4, and two pages are fine. In the US and Canada it is one page.
+   What they don't want (evenings, long ways) stays off the page and helps to choose ads.
+4. Then: "Copy this into Google Docs or Word, and make the headings bold." Offer one next step: a letter for an ad they paste, or interview practice.
+
 ## Using an existing resume (quick start)
 
 For a user on the quick start (AGENTS.md) who applies with the resume they uploaded. Rule 0 still holds: the file shows

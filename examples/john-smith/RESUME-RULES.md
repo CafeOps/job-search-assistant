@@ -1,7 +1,7 @@
 # Resume rules for this user
 
 Copied from docs/03-resume-rules.md on 2026-11-19, then filled in. This file wins over the doc.
-Last resume update: 2026-11-27. Staleness triggers: new cert, new title, project landed with a number, 8 weeks.
+Last resume update: 2026-12-11. Staleness triggers: new cert, new title, project landed with a number, 8 weeks.
 Settled by John: voice 2026-11-19, figures 2026-11-23, line width and bullet counts 2026-11-25, export 2026-11-27.
 
 - Line width band (Rule 1): 107 to 121 characters of bullet text in resume.md, without the Markdown marker. Calibri 10.5 pt. 121 is about the longest bullet that fits one line in the PDF from tools/build_resume.py. The page image, not the count, is the proof.

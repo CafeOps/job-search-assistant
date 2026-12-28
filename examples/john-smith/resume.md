@@ -19,11 +19,11 @@ One of 4 in the office behind 6 clinics and 60 staff, beside a bookkeeper and a 
 - Check about 70 claims each evening for missing codes, signatures and coverage: denials fell from **11% to 4%** in 2 years
 - Cut claims unpaid for over 60 days from **$52,000 to $17,000** in 2025, by going through the whole list every Friday
 - Plan the weekly shifts of 38 front-desk staff and assistants in an Excel workbook that I built, in **1.5 hours instead of 8**
-- Find cover for about 6 front-desk sick days a month from 3 stand-ins I trained, with only 4 shifts left open in 12 months
-- Rewrote the reminder texts so patients can answer: 212 missed visits in September 2024 became 141 in November
+- Cover about 6 front-desk sick days a month with 3 stand-ins I trained: only 4 shifts stayed empty in the last 12 months
+- Rewrote the text reminders for about 3,000 visits a month: the address is now clear, and patients can answer yes or no
 - Trained 9 new people with the 11 front-desk procedures I wrote, and they run a desk alone after **2 weeks instead of 5**
 - Check about 60 invoices a month against the orders in QuickBooks Online, and had 31 wrong ones fixed in 12 months
-- Built a monthly one-page report on 6 clinics. It showed 2 full every Friday, and the owners opened both on Saturdays
+- Built a monthly report on all 6 clinics that showed two of them full every Friday, and both now open on Saturdays
 
 ### Front Desk Coordinator | Jun 2021 to Feb 2023
 **Westbrook Physical Therapy** | Chicago, IL

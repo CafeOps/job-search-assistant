@@ -10,7 +10,7 @@ Source: user, 2026-11-16.
 - Phone: +1 312-555-0146
 - LinkedIn / GitHub / portfolio: https://linkedin.com/in/john-smith-example / none / none
 - Work authorization: United States, no sponsorship needed now or later.
-- Status and search visibility: Employed, quiet search. Personal devices and accounts only. Current employer must not be contacted. Current annual base $46,000 (confirmed), with no bonus.
+- Status and search visibility: Employed, quiet search. Personal devices and accounts only. Current employer must not be contacted. Current annual base $46,000 (confirmed), with no bonus. 18 paid days off a year, and nothing paid into a 401(k). Health insurance and the train cost John about $200 a month (2026-12-11).
 
 ## Work history (newest first)
 ### Lakeshore Dental Group, Chicago. Mar 2023 to present

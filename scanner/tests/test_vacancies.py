@@ -157,6 +157,21 @@ class TheCopyIsOpened(Case):
             body = self.scan_both(text, *employer, now=NEXT_DAY, dry=True)
             self.assertNotIn("Link: ", body, text)
 
+    def test_what_was_sent_hides_no_opening_in_another_town_or_weeks_later(self):
+        _, batch, _ = self.scan([ad(NIGHTS, location="Chicago, IL")])
+        self.store.mark_sent(batch, NOW)
+        self.opens_as(NIGHTS + " Day shift only at our West Chicago clinic. Requisition 234.")
+        for days in (1, 21):
+            later = NOW + dt.timedelta(days=days)
+            new = other_site(location="West Chicago, IL", published=(later - dt.timedelta(hours=9)).isoformat())
+            self.assertIn("Link: ", self.scan([new], now=later, dry=True)[0], days)
+
+    def test_two_short_ads_with_other_words_are_two_openings(self):
+        _, batch, _ = self.scan([ad("Night shift only. Grill Pastry Sauces.")])
+        self.store.mark_sent(batch, NOW)
+        self.opens_as("Day shift only. Grill Pastry Sauces.")
+        self.assertIn("Link: ", self.scan([other_site()], now=NEXT_DAY, dry=True)[0])
+
     def test_one_added_line_does_not_send_it_again_from_another_site(self):
         self.sent_the_day_before()
         self.opens_as("About the job. " + NIGHTS)

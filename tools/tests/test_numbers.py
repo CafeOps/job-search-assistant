@@ -27,11 +27,11 @@ class Confirmed(unittest.TestCase):
                      "not confirmed", "unconfirmed", "asked 2026-12-15", "pending 2026-12-15", "2026-12-15: wrong", "2026-12-15, rejected", "not ok", "to be confirmed",
                      "yes, but not this one", "he doesn't know", "incorrect", "2026-12-15: to confirm", "2026-12-15, change to 25",
                      "2027-01-17: incorrect", "2027-01-17: false", "2027-01-17: disputed", "2027-01-17: declined", "2027-01-17: withdrawn",
-                     "\u274c 2027-01-17", "\u2717 2027-01-17", "\u2718 2027-01-17", "haven\u2019t checked", "haven't checked", "n/a"):
+                     "\u274c 2027-01-17", "\u2717 2027-01-17", "\u2718 2027-01-17", "haven\u2019t checked", "haven't checked", "n/a", "confirmed by nobody", "2026-02-30"):
             with self.subTest(said):
                 self.assertIn("not confirmed", "; ".join(check("Raised sales by 30%.", row("30%", said))))
         for said in ("yes", "Yes", "**yes**", "ok", "OK, 2027-01-17", "okay", "confirmed", "Confirmed by John 2027-01-17", "2027-01-17", "2027-01-17 (by phone)",
-                     "yes (2027-01-17)", "approved", "correct", "right", "\u2713", "\u2705 2027-01-17"):
+                     "yes (2027-01-17)", "approved", "correct", "right", "Yes, confirmed by user", "yes, 2026-12-15 (in person)", "\u2713", "\u2705 2027-01-17"):
             with self.subTest(said):
                 self.assertEqual(check("Raised sales by 30%.", row("30%", said)), [])
 
@@ -138,6 +138,17 @@ class WordFile(unittest.TestCase):
         for words in ("1 comment", "Why was she dismissed?", "tracked change", "12 Home Road", "hidden text", "let go in May", "1 file packed inside", "Pat Boss", "Old Employer Ltd", "1 more that a program added"):
             self.assertIn(words, said)
         self.assertNotIn("shown", said)
+
+    def test_text_hidden_by_the_documents_defaults_is_named(self):
+        styles = ('<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:vanish/></w:rPr></w:rPrDefault>'
+                  "</w:docDefaults></w:styles>")
+        shown = '<w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t>seen</w:t></w:r>'
+        with tempfile.TemporaryDirectory() as t:
+            file = Path(t) / "Ana_Resume.docx"
+            word_file(file, "<w:p>" + shown + "</w:p><w:p>" + run("private note") + "</w:p>", word__styles=styles)
+            said = self.looked(file, 1)
+        self.assertIn("private note", said)
+        self.assertNotIn("seen", said)
 
     def test_text_hidden_by_a_style_is_named(self):
         style = lambda name, rpr="", more="": f'<w:style w:type="character" w:styleId="{name}">{more}<w:rPr>{rpr}</w:rPr></w:style>'

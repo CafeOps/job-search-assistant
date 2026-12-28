@@ -25,6 +25,6 @@ Show it at the start as "where we're headed". After each intake phase, compare t
 | scanner-config.json | Keywords, places, floors, excludes tuned to the person |
 | sample-digest.txt | One morning's email |
 | sample-screen.md | A pasted posting and its verdict |
-| sample-interview-prep.md | A practice sheet for one job: the employer, fit map, pitch, story map, three spoken stories, a short mock round |
-| messages.md | Five short messages: a referral, a LinkedIn note, a thank-you, a follow-up and an answer to an offer |
+| sample-interview-prep.md | A practice sheet for one job: the employer, fit map, pitch, story map, three spoken stories, a short mock round, the questions that always come |
+| messages.md | Five short messages: a referral, a LinkedIn note, a thank-you, a follow-up, and an offer compared with the job today and answered |
 | applications/ | A filled application handoff |

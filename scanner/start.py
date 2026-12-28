@@ -17,6 +17,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import textwrap
 import webbrowser
 from pathlib import Path
 
@@ -756,16 +757,26 @@ def data_folder(talk_once=input, say=print):
         say("  Not inside this kit, because a new download replaces it. Another folder?")
 
 
+def in_window(text, width):
+    """Long lines broken between words. The window itself would cut a word in two. A line with a path or a link stays whole: people copy it."""
+    out = []
+    for line in str(text).split("\n"):
+        whole = len(line) <= width or re.search(r"[\\/]\S*[\\/]", line)
+        out += [line] if whole else textwrap.wrap(line, width, subsequent_indent=re.match(r" *", line)[0], break_long_words=False, break_on_hyphens=False)
+    return "\n".join(out)
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         with contextlib.suppress(Exception):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    person = sys.stdin.isatty()         # not when a script types the answers
+    say = (lambda line="": print(in_window(line, max(40, shutil.get_terminal_size().columns - 1)))) if person and sys.stdout.isatty() else print
     try:
-        data = data_folder()
+        data = data_folder(say=say)
         store = Store(data / "scan")
-        person = sys.stdin.isatty()         # not when a script types the answers
         screen = sys.platform in ("win32", "darwin") or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
-        return Talk(store, PoliteClient(pace=1.0), open_page=webbrowser.open if person and screen else None,
+        return Talk(store, PoliteClient(pace=1.0), say=say, open_page=webbrowser.open if person and screen else None,
                     copy=to_clipboard if person else lambda text: False).menu(data / "scanner-config.json")
     except (KeyboardInterrupt, EOFError):
         print("\nBye.")

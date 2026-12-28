@@ -29,6 +29,7 @@ A round of hard questions: simulated readers (a skeptical engineer, a nervous jo
   which old work counts.
 - Resume numbers count only after your yes. A Word file you already have is checked for comments and tracked changes before an employer gets it.
 - A letter is judged as a letter, and nobody is stuck because a picture tool is missing.
+- A normal chat writes a CV too: a first version after four short questions.
 
 ## 2.1.0 (December 2026)
 

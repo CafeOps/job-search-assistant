@@ -55,6 +55,8 @@ READS = {
     "zwischen 55.000 \u20ac und 65.000 \u20ac brutto j\u00e4hrlich": ("EUR", "year", 55000, 65000), "18,50 \u20ac pro Stunde": ("EUR", "hour", 38480, 38480),
     "Salaire : 45 000 \u20ac brut par an": ("EUR", "year", 45000, 45000), "\u20ac3.500 per maand": ("EUR", "month", 42000, 42000),
     "Weiterbildungsbudget von 2.000 \u20ac pro Jahr": None, "Pr\u00e4mie von 1.000 \u20ac pro Jahr": None,
+    "Prime de nuit : 800 - 900 \u20ac par mois. Salaire : 3 000 \u20ac par mois.": ("EUR", "month", 36000, 36000),
+    "At Prime Healthcare we offer $28.50 to $35.10 an hour.": (None, "hour", 59280, 73008),
     "Supporting 50k to 100k users": None,
     "between 100 and 200 employees": None,
     "We raised $50 million": None,
@@ -180,6 +182,10 @@ class Floor(unittest.TestCase):
             self.assertEqual((why, j["pay"]), (None, "\u00a380.00 a day"), text)
             self.assertIn("how long a paid day is", " ".join(j["flags"]).lower(), text)
             self.assertIsNone(rules.recheck_queued(j, settings(currency="GBP", pay_floor=yearly, contracts={"hourly_floor": 18})), text)
+
+    def test_a_french_night_bonus_is_not_the_salary(self):
+        ad = job(desc="Grill Pastry Sauces. Prime de nuit : 800 - 900 \u20ac par mois. Salaire : 3 000 \u20ac par mois.")
+        self.assertIsNone(rules.judge(ad, settings(currency="EUR", pay_floor=30000)))
 
     def test_other_ways_to_say_how_long_a_day_is(self):
         for text in ("\u00a3100 per day (7.5 hour day).", "2 x 7.5-hour days a week at \u00a3100 per day.", "7.5hr day. \u00a3100 per day.",

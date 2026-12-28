@@ -21,7 +21,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: Appointment book of both months, old and new texts.
 - Who else was involved: Office manager (approved the wording), front-desk staff (told John what patients asked).
 - Lanes: patient contact / writing / scheduling
-- Use on resume: yes. Approved wording: "Rewrote the reminder texts so patients can answer: 212 missed visits in September 2024 became 141 in November"
+- Use on resume: yes. Approved wording: "Rewrote the text reminders for about 3,000 visits a month: the address is now clear, and patients can answer yes or no". The count stays off the page and is for an interview, because of the season
 
 ## Front-desk procedures
 - When / where: Lakeshore Dental Group, May 2025.
@@ -61,6 +61,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Result: Denied or returned claims fell from 11% in spring 2024 to 4% in spring 2026 (N14 and N15, measured).
 - Proof: The billing company's quarterly reports, the list with John's notes.
 - Who else was involved: Clinic leads fix what John finds. The billing company sends the claims and shared its list of usual reasons.
+- Added 2026-12-11: "A call fixes one claim. A week later the same desk forgets the same thing. So one of the 11 procedures says what a claim needs before it leaves."
 - Lanes: insurance claims / accuracy / work across clinics
 - Use on resume: yes. Approved wording: "Check about 70 claims each evening for missing codes, signatures and coverage: denials fell from 11% to 4% in 2 years"
 
@@ -133,7 +134,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The schedule workbook with the changes marked.
 - Who else was involved: The stand-ins, and the office manager, who pays them extra hours.
 - Lanes: scheduling / people / work across clinics
-- Use on resume: yes. Approved wording: "Find cover for about 6 front-desk sick days a month from 3 stand-ins I trained, with only 4 shifts left open in 12 months"
+- Use on resume: yes. Approved wording: "Cover about 6 front-desk sick days a month with 3 stand-ins I trained: only 4 shifts stayed empty in the last 12 months"
 
 ## Questions about bills
 - When / where: Lakeshore Dental Group, since Mar 2023.
@@ -155,7 +156,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The pages of 2025 and 2026.
 - Who else was involved: Office manager (reads it first).
 - Lanes: Excel / reports / work across clinics
-- Use on resume: yes. Approved wording: "Built a monthly one-page report on 6 clinics. It showed 2 full every Friday, and the owners opened both on Saturdays"
+- Use on resume: yes. Approved wording: "Built a monthly report on all 6 clinics that showed two of them full every Friday, and both now open on Saturdays"
 
 ## Co-pays
 - When / where: Westbrook Physical Therapy, Jun 2021 to Feb 2023.
@@ -176,7 +177,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The system's import list, the colleague's list and John's own.
 - Who else was involved: Colleague at the desk (checked every tenth file).
 - Lanes: records / accuracy / software
-- Use on resume: yes. Approved wording: "Entered 1,900 paper files into the new booking system in 4 months, in the gaps between patients at the front desk". The mistakes are for an interview
+- Use on resume: yes. Approved wording: "Entered 1,900 paper files into the new booking system in 4 months, in the gaps between patients at the front desk". The mistakes are for an interview, and only when somebody asks how exact the typing was: records are the main duty of the jobs John wants
 
 ## Invoices
 - When / where: Lakeshore Dental Group, since Apr 2025.
@@ -187,6 +188,28 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Who else was involved: The bookkeeper (signs off and pays).
 - Lanes: QuickBooks / supplies / accuracy
 - Use on resume: yes. Approved wording: "Check about 60 invoices a month against the orders in QuickBooks Online, and had 31 wrong ones fixed in 12 months"
+
+## The gloves that tore
+- Added 2026-12-11, for the interview practice.
+- When / where: Lakeshore Dental Group, Feb 2025, before the one supply list.
+- Situation: John wanted the cheapest gloves for all six clinics. The lead of one clinic said that they tear.
+- Their part: "I thought it was habit, and I told her so. Then I ordered a few boxes, and her clinic tried both kinds for two weeks. She was right. I said that too, and all six got the better ones."
+- Result: The better gloves are on the list. Nobody counted the torn ones. "Now I ask the people who use a thing before I compare prices."
+- Proof: The order list, John's account.
+- Who else was involved: The clinic lead and her team (tried both kinds).
+- Lanes: people / supplies / work across clinics
+- Use on resume: interview only, for a question about a disagreement
+
+## The closed parking lot
+- Added 2026-12-11, for the interview practice.
+- When / where: Lakeshore Dental Group, Oct 2025.
+- Situation: The parking lot of one clinic was closed for a day, and John had to tell the staff.
+- Their part: "I sent one email, the afternoon before. Two dental assistants never saw it. They are with patients all day, and I should have thought of that. I told the clinic lead that it was my mistake, and I apologized to both."
+- Result: Both came late, and their first patients waited. "Now I send such news three days ahead, by text too, and the clinic lead tells me once everybody has seen it."
+- Proof: The email, John's account.
+- Who else was involved: The clinic lead (called the two assistants).
+- Lanes: people / work across clinics
+- Use on resume: interview only, for a question about a mistake
 
 ## Double supplier charges
 - When / where: Lakeshore Dental Group, Aug 2026.

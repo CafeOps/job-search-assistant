@@ -104,6 +104,19 @@ class Folders(unittest.TestCase):
         self.assertIn(" 31 wrong ", line)        # N31 counts invoices, and one invoice can hold two errors
         self.assertIn(f"\n- {line}\n", self.read("john-smith/resume.md"))
 
+    def test_every_resume_line_is_the_approved_one(self):
+        stories = self.read("john-smith/STORIES.md")
+        for line in re.findall(r"^- (?!\*\*)(.+)$", self.read("john-smith/resume.md").replace("**", "").partition("## Experience")[2], re.M):
+            self.assertIn(f'"{line}"', stories)
+        updated = re.search(r"Last resume update: (\S+)\.", self.read("john-smith/RESUME-RULES.md"))[1]
+        approved = re.search(r"^- resume: approved .+$", self.read("john-smith/PROGRESS.md"), re.M)[0]
+        self.assertEqual(max(re.findall(r"\d{4}-\d\d-\d\d", approved)), updated)
+
+    def test_john_is_they(self):
+        self.assertIn("Pronouns: they/them", self.read("john-smith/PROFILE.md"))
+        for file in JOHN.rglob("*.md"):
+            self.assertNotRegex(file.read_text(encoding="utf-8"), r"\b([Hh]e|[Hh]is|[Hh]im|[Hh]imself)\b", file.name)
+
     def test_the_screen_lists_the_must_haves(self):
         for must in ("Scheduling", "Insurance claims", "Excel", "Supplies", "Written procedures"):
             self.assertIn(f"\n- {must}: met (", self.read("john-smith/sample-screen.md"))
@@ -129,8 +142,12 @@ class Folders(unittest.TestCase):
         sheet = self.read("john-smith/sample-interview-prep.md")
         pay = re.search(r"expectation \$([\d,]+)", self.read("john-smith/SCREEN.md"))[1]
         self.assertIn(f"I'm looking for {pay}, depending", sheet)
-        for text in (sheet, self.read("john-smith/STORIES.md"), self.read("john-smith/NUMBERS.md")):
-            self.assertIn("the birth dates of all 1,900", text)      # not the whole files
+        for name in ("STORIES.md", "NUMBERS.md"):
+            self.assertIn("the birth dates of all 1,900", self.read(f"john-smith/{name}"), name)      # not the whole files
+        mistake = re.search(r"\*\*A mistake\?\*\* (.+)", sheet)[1]
+        self.assertNotRegex(mistake, "claim|file|record|birth date|schedule|invoice")      # not about the main duty of the job
+        self.assertIn(re.search(r"Now I send .+", mistake)[0], self.read("john-smith/STORIES.md"))
+        self.assertLess(len(sheet.split()), 1600)
 
     def test_the_messages_belong_to_his_pipeline(self):
         text, rows = self.read("john-smith/messages.md"), self.read("john-smith/PIPELINE.md")
@@ -139,6 +156,12 @@ class Folders(unittest.TestCase):
         for company, role, number in jobs:
             self.assertIn(f"| {company} | {role} / {number} |", rows)
         self.assertLess(len(re.search(r"^## 2\..*?^> (.+?)$", text, re.M | re.S)[1]), 200)      # LinkedIn's limit
+        offer = text.partition("## 5. ")[2]
+        named = re.search(r"expectation (\$[\d,]+)", self.read("john-smith/SCREEN.md"))[1]
+        self.assertIn(f"Offered: {named} ", offer)      # John named it, so the answer leaves the pay alone (docs/10-offers.md)
+        self.assertNotIn("$", offer.partition("\n> ")[2])
+        today = re.search(r"^\| Base pay.*\| (\$[\d,]+) \|$", offer, re.M)
+        self.assertTrue(today and f"base {today[1]} " in self.read("john-smith/PROFILE.md"))
 
     def test_certificates_are_newest_first(self):
         for resume in JOHN.parent.rglob("resume.md"):

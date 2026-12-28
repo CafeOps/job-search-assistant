@@ -33,18 +33,21 @@ def load_email_config(test=False):
         sys.exit(f"No scanner-config.json in {cfg_path.parent} yet. Run the intake first.")
     email = json.loads(cfg_path.read_text(encoding="utf-8-sig")).get("email", {})
     if test:
-        email = {**email, **email.get("new", {})}       # what tools/email_setup.py --configure wrote down, not turned on yet
+        email = {**email, **email.get("new", {}), "test": True}       # what tools/email_setup.py --configure wrote down, not turned on yet
     for key in ("to", "from", "smtp_host", "smtp_port"):
         if not email.get(key):
             sys.exit(f"Email is not set up (missing email.{key}). Run: python tools/email_setup.py")
     return email
 
 
-def get_password(sender, host):
+def get_password(sender, host, test=False):
     try:
         import keyring
     except ImportError:
         sys.exit("The 'keyring' package is missing. Run: python tools/email_setup.py")
+    waits = test and keyring.get_password(SERVICE + "-new", sender)
+    if waits:
+        return waits
     saved_for = other_server(sender, host)
     if saved_for:
         sys.exit(f"The settings name the mail server {host}, but the password was saved for {saved_for}. Nothing was sent. "
@@ -63,12 +66,12 @@ def send(email, subject, body):
     ctx = ssl.create_default_context()
     if port == 465:
         with smtplib.SMTP_SSL(host, port, context=ctx, timeout=60) as s:
-            s.login(email["from"], get_password(email["from"], host))
+            s.login(email["from"], get_password(email["from"], host, email.get("test")))
             s.send_message(msg)
     else:
         with smtplib.SMTP(host, port, timeout=60) as s:
             s.starttls(context=ctx)
-            s.login(email["from"], get_password(email["from"], host))
+            s.login(email["from"], get_password(email["from"], host, email.get("test")))
             s.send_message(msg)
 
 

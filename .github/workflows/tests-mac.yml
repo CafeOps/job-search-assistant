@@ -16,20 +16,22 @@ jobs:
   mac:
     runs-on: ${{ inputs.machine || 'macos-26-intel' }}
     timeout-minutes: 15
+    env:      # after five minutes a test that hangs says where, and ends. At the time limit above the log can be lost
+      TESTS: "import faulthandler, unittest; faulthandler.dump_traceback_later(300, exit=True); unittest.main(None)"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
       - name: Scanner tests (no network, nothing installed)
-        run: python -m unittest discover -s scanner/tests
+        run: python -c "$TESTS" discover -s scanner/tests
       - name: Tool tests
-        run: python -m unittest discover -s tools/tests
+        run: python -c "$TESTS" discover -s tools/tests
       - name: Both with the old Python that Apple gives away, and the scripts with its old bash
         run: |
           for f in scanner/*.sh tools/*.sh; do /bin/bash -n "$f"; done
-          /usr/bin/python3 -m unittest discover -s scanner/tests
-          /usr/bin/python3 -m unittest discover -s tools/tests
+          /usr/bin/python3 -c "$TESTS" discover -s scanner/tests
+          /usr/bin/python3 -c "$TESTS" discover -s tools/tests
       - name: The daily search with the real launchd, from the menu to the list on the screen
         shell: bash
         run: |

@@ -298,6 +298,17 @@ class Conversation(Case):
         for line in ("Where: Leeds, England, United Kingdom, up to 25 miles", "Pay: at least 24,000 GBP a year or 11.54 GBP an hour", "Left out: Acme Agency, titles with manager, internship jobs"):
             self.assertIn(line, after)
 
+    def test_no_word_is_cut_at_the_edge_of_the_window(self):
+        menu = "What now?\n  1 look for new jobs   2 show the last list   3 change my answers   4 how is my search doing?"
+        said = start.in_window(menu, 40)
+        self.assertLessEqual(max(map(len, said.split("\n"))), 40)
+        self.assertEqual(said.split(), menu.split())                                   # every word whole, none lost
+        self.assertTrue(all(line.startswith("  ") for line in said.split("\n")[1:]))    # and still under its question
+        link = "https://www.example.com/jobs/" + "x" * 60
+        self.assertEqual(start.in_window(link + "\n\nshort", 40), link + "\n\nshort")
+        for copied in ("  0 7 * * * bash /home/sam/Downloads/job-search-assistant-main/scanner/run.sh", r"  Password out: C:\Python\python.exe C:\kit\tools\email_setup.py --remove"):
+            self.assertEqual(start.in_window(copied, 40), copied)
+
     def test_only_a_clear_yes_is_a_yes(self):
         for typed in ("yes", "Y", "yes please", "ok", "Sure!", "of course", "ja", "Oui", "s\u00ed"):
             self.assertTrue(start.agreed(typed), typed)

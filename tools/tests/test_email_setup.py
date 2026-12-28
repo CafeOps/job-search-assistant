@@ -153,6 +153,27 @@ class EmailSetupTests(unittest.TestCase):
             self.assertIn("Password for me@gmail.com saved", said)
             self.assertEqual("run --configure with it first" in said, waits, said)
 
+    def test_a_schedule_with_a_fixed_mode_sends_nothing_with_settings_nobody_confirmed(self):
+        self.cfg.write_text(json.dumps({"email": {**WORKS, "mode": "none"}}), encoding="utf-8")
+        self.configure()
+        with mock.patch.object(send_email.paths, "data_dir", lambda: self.cfg.parent), self.assertRaises(SystemExit) as stop:
+            send_email.load_email_config()                  # what scanner/run.ps1 -Mail smtp starts
+        self.assertIn("not set up", str(stop.exception))
+
+    def test_a_new_password_waits_until_it_is_turned_on(self):
+        store = {(email_setup.SERVICE, "me@example.org"): "old", (email_setup.SERVICE + "-server", "me@example.org"): "old.example.org"}
+        fake = mock.Mock(get_password=lambda service, name: store.get((service, name)), set_password=lambda service, name, pw: store.__setitem__((service, name), pw),
+                         delete_password=lambda service, name: store.pop((service, name)))
+        live = {"mode": "smtp", "from": "me@example.org", "to": "me@example.org", "smtp_host": "old.example.org", "smtp_port": 465}
+        self.cfg.write_text(json.dumps({"email": {**live, "new": {**live, "smtp_host": "new.example.org"}}}), encoding="utf-8")
+        with mock.patch.dict(sys.modules, keyring=fake), redirect_stdout(io.StringIO()):
+            email_setup.keep_password(fake, "me@example.org", "fresh", "new.example.org")
+            self.assertEqual(send_email.get_password("me@example.org", "old.example.org"), "old")           # the daily email goes on
+            self.assertEqual(send_email.get_password("me@example.org", "new.example.org", test=True), "fresh")
+            email_setup.turn_on()
+            self.assertEqual(send_email.get_password("me@example.org", "new.example.org"), "fresh")
+        self.assertEqual(sorted(service for service, _ in store), [email_setup.SERVICE, email_setup.SERVICE + "-server"])
+
     def test_the_password_goes_to_no_other_server(self):
         store = {(email_setup.SERVICE, "me@gmail.com"): "abcdefgh", (email_setup.SERVICE + "-server", "me@gmail.com"): "smtp.gmail.com"}
         fake = mock.Mock(get_password=lambda service, name: store.get((service, name)))
@@ -165,6 +186,8 @@ class EmailSetupTests(unittest.TestCase):
             self.assertIn("Nothing was sent", str(stop.exception))
             with self.assertRaises(mailbox.MailError):
                 box("imap.example.net")
+            store[email_setup.SERVICE + "-server", "me@gmail.com"] = "posteo.example"
+            self.assertEqual((mailbox.other_server("me@gmail.com", "posteo.example"), mailbox.other_server("me@gmail.com", "evil.example")), ("", "posteo.example"))
             del store[email_setup.SERVICE + "-server", "me@gmail.com"]          # saved with an earlier version
             self.assertEqual(send_email.get_password("me@gmail.com", "smtp.example.net"), "abcdefgh")
 

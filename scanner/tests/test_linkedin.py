@@ -273,6 +273,22 @@ class LocalApps(unittest.TestCase):
         self.assertLess(clock.now, 25)      # apps give up after about 30 seconds
 
 
+    def test_it_gives_up_and_asks_again_after_ten_quiet_minutes(self):
+        web, clock, call = web_with([card(1)]), Clock(), {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search_jobs", "arguments": {"keyword": "nurse", "location": "Leeds"}}}
+        web.refuse(999)
+        li = lj.LinkedIn(client(web, clock, waits=(), give_up_after=5, long_break=0))
+        ask = lambda: lj.serve_mcp(li, io.BytesIO(json.dumps(call).encode() + b"\n"), io.BytesIO())
+        for _ in range(12):
+            ask()
+        asked = len(web.asked)
+        self.assertIn(asked, range(1, 24))
+        ask()
+        self.assertEqual(len(web.asked), asked)
+        clock.now += 700
+        ask()
+        self.assertGreater(len(web.asked), asked)
+
+
 class OnePosting(unittest.TestCase):
     def test_links(self):
         for link in ("4000000001", "https://www.linkedin.com/jobs/view/4000000001/?x=1", "https://ca.linkedin.com/jobs/view/analyst-at-acme-4000000001",

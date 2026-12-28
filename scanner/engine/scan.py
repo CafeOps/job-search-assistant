@@ -247,8 +247,9 @@ class Scan:
         A job that was left out or applied for hides none that passed."""
         left_out = [k for k in self.rows if k["reject"] not in (None, *ROUTINE)]
         dropped = {j["id"]: k["reject"] for j in picks for k in left_out if look_alike(j, k) and same_text(j["desc"], k["desc"])}
-        have = {*self.store.seen()["ids"], *self.queued}       # sent or waiting, also when it is not listed today
-        had = [{**p, "reject": "already sent"} for p in self.store.saved_postings() if p["id"] in have]
+        # What was sent or waits already counts too, but only for two weeks and in the very same town: later or elsewhere it is news.
+        have, here = {*self.store.seen()["ids"], *self.queued}, {job_key(j) for j in picks + unread}
+        had = [{**p, "reject": "already sent"} for p in self.store.saved_postings(days=14) if p["id"] in have and job_key(p) in here]
         had += [j for j in self.rows if j["reject"] in (None, "already sent", "already queued")]
         had.sort(key=lambda j: (j["reject"] is None, rank(j["source"])))        # what the user has comes first, then the best source
         missed = sorted((j for j in self.rows if j["reject"] and j.get("near_miss")), key=lambda j: rank(j["source"]))

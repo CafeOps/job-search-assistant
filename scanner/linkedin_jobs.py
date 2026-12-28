@@ -681,6 +681,10 @@ def serve_mcp(li, source, sink):
             message = json.loads(line.decode("utf-8", "replace"))
         except ValueError:
             continue
+        c = li.client
+        if c.given_up and c.clock() - max(c.last.values(), default=0) > 600:       # this can run for days, so ten quiet minutes later it may ask again
+            c.given_up.clear()
+            c.in_a_row.clear()
         reply = mcp_answer(li, message) if isinstance(message, dict) else None
         if reply:
             sink.write(json.dumps(reply).encode("ascii") + b"\n")
@@ -784,7 +788,7 @@ def main(argv=None):
     if args.mcp:
         # Apps wait about 30 seconds for an answer, so ask twice at most. sys.stdout belongs to the protocol.
         sink, sys.stdout = sys.stdout.buffer, sys.stderr
-        serve_mcp(LinkedIn(PoliteClient(pace=args.pace, waits=(4,), give_up_after=10**6)), sys.stdin.buffer, sink)
+        serve_mcp(LinkedIn(PoliteClient(pace=args.pace, waits=(4,), give_up_after=5, long_break=0)), sys.stdin.buffer, sink)
         return 0
     if not args.job and not args.keywords and not args.company:
         parser.error("Give at least one keyword, or --company, or --job.")

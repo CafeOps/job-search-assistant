@@ -136,6 +136,8 @@ def look(rows, today):
         step = r.get("next step", "")
         when, ask, firm, rest = dates_in(step)
         began = (dates_in(r.get("date", ""))[0] or [None])[0]
+        if not ask and pressing(r):         # in a file "tomorrow" means another day every day
+            ask = [m.group() for m in re.finditer(rf"\b(?:today|tonight|tomorrow)\b(?!{GAP}*\0)", rest, re.I)][:1]
         if ask:
             asked = '" and "'.join(ask)
             due.append((dt.date.min, f'{name}: which day is "{asked}"? Write it as YYYY-MM-DD in "Next step". {step}'))

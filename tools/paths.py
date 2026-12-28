@@ -78,7 +78,8 @@ def _for_everything(folder):
     if folder == Path.home().resolve() or folder == folder.parent:
         return True
     inside = [x for x in folder.iterdir() if not x.name.startswith(".") and x.name.lower() not in ("desktop.ini", "thumbs.db")]
-    return len(inside) > 5 or any(x.is_dir() for x in inside) or bool(inside) and folder.name.lower() in ("documents", "desktop", "downloads", "onedrive")
+    return (len(inside) > 5 or any(x.is_dir() or x.suffix.lower() not in (".docx", ".doc", ".pdf", ".txt", ".rtf", ".odt", ".pages", ".jpg", ".jpeg", ".png") for x in inside)
+            or bool(inside) and folder.name.lower() in ("documents", "desktop", "downloads", "onedrive"))
 
 
 def own_folder(path):

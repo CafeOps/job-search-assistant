@@ -412,7 +412,7 @@ def _walk(roots, visited, skipped, links, progress, exts=EXTS):
                     elif name == "Library":
                         for keep in LIBRARY_KEEP:
                             sub = Path(e.path) / keep
-                            if sub.is_dir():
+                            if sub.is_dir() and not _leads_out(sub, searched):
                                 stack.append(sub)
                     else:
                         stack.append(Path(e.path))
