@@ -61,10 +61,10 @@ def parse_answers(texts):
     return out
 
 
-def numbered_picks(lines, day=""):
-    """The picks of the newest digest that had any, or of the digest of one day ('2027-02-09') -> {number: job line}."""
+def numbered_picks(lines, day="", run=None):
+    """The picks of the newest digest that had any, of the digest of one day ('2027-02-09'), or of one batch -> {number: job line}."""
     local = lambda x: dt.datetime.fromisoformat(x["at"]).astimezone().date().isoformat()
-    runs = [x["run"] for x in lines if x["kind"] == "job" and x.get("number") and (not day or local(x) == day)]
+    runs = [x["run"] for x in lines if x["kind"] == "job" and x.get("number") and (not day or local(x) == day) and (run is None or x["run"] == run)]
     return {x["number"]: x for x in lines if x["kind"] == "job" and x.get("number") and x["run"] == max(runs)} if runs else {}
 
 

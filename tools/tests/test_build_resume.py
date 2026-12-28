@@ -157,6 +157,29 @@ class BuildResume(unittest.TestCase):
                 self.assertIn("John_Smith_Resume.pdf is open in another program", self.run_builder(t, code=1))
             self.assertEqual({f: f.read_bytes() for f in kept}, kept)
 
+    def test_an_old_letter_that_is_open_is_not_left_standing_without_a_word(self):
+        try:
+            import docx  # noqa: F401
+        except ImportError:
+            self.skipTest("python-docx not installed")
+        with tempfile.TemporaryDirectory() as t:
+            text = Path(t) / "cover-letters" / "acme.md"
+            text.parent.mkdir()
+            text.write_text("# Ana Lopez\nBristol\n\nDear Hiring Manager,\n\nI plan the week.\n", encoding="utf-8")
+            old = text.parent / "Ana_Lopez_Cover_Letter_acme.pdf"
+            old.write_bytes(b"old letter")
+
+            def locked(file, mode="r", *a, **k):
+                if str(file).endswith(".pdf") and mode == "ab":
+                    raise PermissionError(13, "in use", str(file))
+                return open(file, mode, *a, **k)
+            no_pdf = lambda *a: {"ok": False, "pages": None}          # what make_pdf says when it can't write over the old one
+            with mock.patch.object(build_resume, "open", locked, create=True), mock.patch.object(build_resume, "make_pdf", no_pdf), \
+                    mock.patch("builtins.print") as said, self.assertRaises(SystemExit):
+                build_resume.letter(text)
+            self.assertIn("Ana_Lopez_Cover_Letter_acme.pdf is open in another program", str(said.call_args_list))
+            self.assertEqual(sorted(f.name for f in text.parent.iterdir()), ["Ana_Lopez_Cover_Letter_acme.pdf", "acme.md"])
+
     def test_an_honest_short_resume_needs_the_users_word(self):
         doc = build_resume.parse("# Ana Lopez\nBristol | ana@example.com\n\n## Experience\n### Stylist | 2013 to Present\n- Cut and colour\n- Swept the floor\n### Junior | 2010 to 2013\n- Washed hair\n")
         prof = build_resume.read_profile(None)
@@ -172,7 +195,8 @@ class BuildResume(unittest.TestCase):
             agreed = lambda line, day=dt.date(2027, 2, 8): (Path(t) / "DECISIONS.md").write_text(line, encoding="utf-8") and build_resume.user_is_done([Path(t)], day)
             self.assertTrue(agreed('2027-02-01 | finished as it is, nothing more to add after the tick list: "that is all I did" | revisit when: a new job'))
             self.assertTrue(agreed('2027-02-01 | finished as it is, the user wants to stop: "ok enough" | revisit when: a new job'))
-            self.assertFalse(agreed('2027-02-01 | finished as it is, the user wants to stop: "ok enough" | revisit when: a new job', dt.date(2028, 2, 9)))       # a year later there is more
+            for later in (dt.date(2027, 2, 9), dt.date(2028, 2, 9)):          # their yes has no end date
+                self.assertTrue(agreed('2027-02-01 | finished as it is, the user wants to stop: "ok enough" | revisit when: a new job', later), later)
             self.assertFalse(agreed('2027-02-01 | finished as it is: "no awards" | revisit when: a new job'))       # an answer to something else
             self.assertFalse(agreed("2027-02-01 | finished as it is, nothing more to add after the tick list | revisit when: a new job"))       # not the user's words
             self.assertTrue(agreed('| 2027-02-08 | finished as it is, the user said to save it like this: "looks good, save it" | a new job |'))         # a table row
@@ -431,6 +455,90 @@ class BuildResume(unittest.TestCase):
             build_resume.main()
             pipe.flush()
         self.assertIn("\u0141\u00f3d\u017a", pipe.buffer.getvalue().decode("utf-8"))
+
+    def test_the_user_can_publish_without_the_critic(self):
+        with tempfile.TemporaryDirectory() as t:
+            live = Path(t) / "resume" / "live" / "John_Smith_Resume.pdf"
+            for flag in ("--skip-critic", "--user-approved"):
+                with self.subTest(flag):
+                    self.run_builder(t)
+                    self.assertIn("--skip-critic", self.run_builder(t, "--publish", code=1))          # the refusal says how
+                    with mock.patch.object(build_resume, "gate", lambda *a: [("Banned words", "FAIL", "synergy")]):
+                        self.assertIn("synergy", self.run_builder(t, "--publish", flag, code=1))          # the other checks stay
+                    said = self.run_builder(t, "--publish", flag)
+                    self.assertIn("WARNING: this page was not compared", said)
+                    self.assertEqual(live.read_bytes(), b"new")
+            self.run_builder(t)
+            self.compared(t, passed=False)
+            self.assertIn("WARNING: the comparison found gaps", self.run_builder(t, "--publish", "--skip-critic"))
+            self.run_builder(t)
+            self.compared(t)
+            self.assertNotIn("WARNING", self.run_builder(t, "--publish", "--skip-critic"))          # it was compared, so nothing to warn about
+
+    def test_a_wrapped_line_with_a_tab_is_noticed(self):
+        """Word hands back the tab between "Software:" and its tools, and resume.md has a space there."""
+        doc = build_resume.parse("# Ana Lopez\nBristol\n\n## Skills\n- **Software:** Excel, the booking system and the till of the salon\n")
+        word = {"pages": 1, "wraps": ["Software:\tExcel, the booking system and"]}
+        rows = {name: status for name, status, _ in build_resume.gate(doc, build_resume.read_profile(None), word, None, 0.9, 1)}
+        self.assertEqual(rows["Wrapped bullets"], "FAIL")
+
+    def test_libre_office_that_fails_does_not_stop_the_build(self):
+        for error in (subprocess.TimeoutExpired("soffice", 240), PermissionError(13, "not allowed"), FileNotFoundError(2, "gone")):
+            with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as t:
+                with mock.patch.object(sys, "platform", "linux"), mock.patch.object(build_resume.paths, "libre_office", return_value="soffice"), \
+                        mock.patch.object(subprocess, "run", side_effect=error):
+                    res = build_resume.make_pdf(Path(t) / "a.docx", Path(t) / "a.pdf")
+                self.assertEqual((res["ok"], res["pages"]), (False, None))
+
+    def test_pages_that_can_not_be_counted_are_not_a_failure(self):
+        """LibreOffice makes the PDF, and without pypdf, pypdfium2 or pdftoppm nothing here can open it."""
+        with tempfile.TemporaryDirectory() as t:
+            said = self.run_builder(t, pages=None)
+            self.assertRegex(said, r"LOOK +Page count +not counted")
+            self.compared(t)
+            self.run_builder(t, "--publish")
+
+    def test_pages_that_can_not_be_counted_fail_when_it_is_clearly_too_long(self):
+        many = "- Cut and coloured hair for the regulars of the salon\n" * 80
+        doc = build_resume.parse("# Ana Lopez\nBristol\n\n## Experience\n### Stylist | 2013 to Present\n" + many)
+        pages = build_resume.estimate(doc, "normal")[0]
+        self.assertGreater(pages, 1)
+        status = lambda allowed: build_resume.gate(doc, build_resume.read_profile(None), {"pages": None, "wraps": None}, None, None, allowed)[0][:2]
+        self.assertEqual(status(1), ("Page count", "FAIL"))
+        self.assertEqual(status(pages), ("Page count", "LOOK"))
+
+    def run_main(self, folder, *args):
+        """main() with these words after the script's name -> (exit code, what it printed)"""
+        with mock.patch.object(build_resume, "build_docx", lambda doc, path, *a: Path(path).write_bytes(b"new")), \
+                mock.patch.dict("os.environ", {"JOBHUNT_DATA_DIR": str(folder)}), mock.patch.object(sys, "argv", ["x", *args]), \
+                mock.patch("builtins.print") as said, mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+            try:
+                build_resume.main()
+                code = 0
+            except SystemExit as e:
+                code = e.code
+        return code, " ".join(str(c.args[0]) for c in said.call_args_list if c.args) + errors.getvalue()
+
+    def test_an_option_may_stand_in_front_of_the_file(self):
+        with tempfile.TemporaryDirectory() as t:
+            code, said = self.run_main(t, "--no-pdf", "--spacing", "snug", str(SAMPLE))
+            self.assertEqual(code, 0, said)
+            self.assertIn("Draft:", said)
+
+    def test_an_option_without_its_value_says_so(self):
+        with tempfile.TemporaryDirectory() as t:
+            wrong = (["--pages"], ["--pages", "--publish"], ["--pages", "two"], ["--out"], ["--spacing", "huge"], ["--paper", "a5"], ["--publsh"])
+            for more in wrong:
+                with self.subTest(more):
+                    code, said = self.run_main(t, str(SAMPLE), "--no-pdf", *more)
+                    self.assertEqual(code, 2, said)
+                    self.assertIn(more[0], said)
+            self.assertEqual(list(Path(t).iterdir()), [])          # nothing was built from a command that was not understood
+            missing = (["--letter"], "--letter needs"), (["--check-docx"], "--check-docx needs"), (["--publish"], "the resume's text file")
+            for args, words in missing:
+                code, said = self.run_main(t, *args)
+                self.assertEqual(code, 1, said)
+                self.assertIn(words, said)
 
 
 if __name__ == "__main__":

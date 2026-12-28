@@ -4,6 +4,8 @@ from __future__ import annotations
 import html
 import re
 
+from .digest import _address
+
 LOOK = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>%s</title>
 <style>
@@ -26,6 +28,11 @@ def _link(url, words):
     return f'<a href="{html.escape(url)}" target="_blank" rel="noreferrer">{html.escape(words)}</a>'
 
 
+def _may_link(url):
+    """The address at the end of a list line. One that closes more brackets than it opens has taken ours: a stranger wrote it."""
+    return bool(_address({"link": url})) and url.count(")") <= url.count("(")
+
+
 def _line(line, link):
     """One line of the digest. link: the address of the pick that starts on this line."""
     e, url, listed = html.escape, _URL.search(line), _LISTED.match(line)
@@ -35,7 +42,7 @@ def _line(line, link):
         return f"<h1>{e(line)}</h1>"
     if re.match(r"[A-Z][A-Z' ]{7,}(?=[(:]|$)", line):
         return f"<h3>{e(line)}</h3>"
-    if listed:
+    if listed and _may_link(listed.group(2)):
         return f"<p>&bull; {_link(listed.group(2), listed.group(1))} {e(line[listed.end():])}</p>"
     named = re.match(r"([A-Z][A-Za-z ]{1,16}): (.+)", line)
     if named:

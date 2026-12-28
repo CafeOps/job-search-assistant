@@ -4,7 +4,7 @@ Finds new postings, keeps the ones that fit the user's settings, and writes a pl
 public job pages (no login), the user's own LinkedIn job alert emails, and employers' own job systems.
 
   <python> scanner/jobscan.py                      scan, write the digest, queue the picks for the email
-  <python> scanner/jobscan.py --dry                show what a scan would find. Queues nothing, sends nothing
+  <python> scanner/jobscan.py --dry                show what a scan would find. Queues and sends nothing, writes only preview files
   <python> scanner/jobscan.py --quick              with or without --dry: a short test, 1 keyword and 15 postings
 
   <python> scanner/jobscan.py --check-config       look for mistakes in the settings

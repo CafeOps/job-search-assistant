@@ -82,6 +82,12 @@ DATA="$(cd "$DATA" && pwd)"
 PYBIN="${PYTHON:-}"
 if [ -z "$PYBIN" ] && [ -f "$DATA/SETUP.md" ]; then
   PYBIN="$(sed -n 's/.*Python command to use for every kit command: *`\([^`]*\)`.*/\1/p' "$DATA/SETUP.md" | head -n 1)"
+  # What this file names gets run, and an AI can write the file. So only a program that is there and is called like Python is taken.
+  PYTHON_NAME='^[Pp]ython3?(\.[0-9]+)*t?$'
+  if [ -n "$PYBIN" ] && ! { [ -f "$PYBIN" ] && [ -x "$PYBIN" ] && [[ "${PYBIN##*/}" =~ $PYTHON_NAME ]]; }; then
+    echo "SETUP.md names $PYBIN, which is not a Python that is there, so python3 is used." >&2
+    PYBIN=""
+  fi
 fi
 if [ -z "$PYBIN" ]; then PYBIN="$(command -v python3 || true)"; fi
 if [ -z "$PYBIN" ] || [ "$("$PYBIN" -c 'import sys; print(int(sys.version_info >= (3, 9)))' 2>/dev/null)" != "1" ]; then

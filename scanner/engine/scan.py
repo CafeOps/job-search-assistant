@@ -16,7 +16,7 @@ from .places import REMOTE_RE, area_of, mark_near
 from .report import Report
 from .runlog import RunLog
 from .sources import SOURCES, Context, SourceError, rank, source_for
-from .store import READ_DAYS, load, sent_note, write_json, write_text
+from .store import READ_DAYS, Store, sent_note, write_json, write_text
 
 ROUTINE = {"already sent", "already queued", "already applied", "found twice", "too old", "dropped from queue",
            "read before"}
@@ -132,7 +132,8 @@ def one_reason_dominates(counts, total, picks, wanted=0):
 
 class Scan:
     def __init__(self, settings, store, client, now=None, dry=False, progress=lambda line: None, people=None, ask_ai=None):
-        self.s, self.store, self.client, self.dry, self.progress = settings, store, client, dry, progress
+        self.s, self.client, self.dry, self.progress = settings, client, dry, progress
+        self.store = Store(store.folder, test_run=True) if dry else store        # a test run sets no damaged file aside
         self.people, self.ask_ai = people or {}, ask_ai     # employer -> who the user knows there (engine/network.py)
         self.now = now or dt.datetime.now(UTC)
         self.day = self.now.astimezone().date()
@@ -173,7 +174,7 @@ class Scan:
                 self.reject(j, why)
             else:
                 left.append(j)
-        firstseen, known, mark = load(self.store.firstseen_file, {}), load(self.store.read_file, {}), self.s.fingerprint()
+        firstseen, known, mark = self.store.load(self.store.firstseen_file, {}), self.store.load(self.store.read_file, {}), self.s.fingerprint()
         recent = []
         for j in left:              # age first: an old opening must not swallow a new one with the same title
             resolve_dates(j, self.now, firstseen)
@@ -321,7 +322,7 @@ class Scan:
         if failed:
             self.report.problem(f"The scan or email of {failed['at']} failed ({failed['reason']}). Any picks it had are in this one.",
                                 "the last run failed")
-        lookups = load(store.lookups_file, {})
+        lookups = store.load(store.lookups_file, {})
         box, carried = self.queue_left(moved=(lookups.get("near") or {}).get("area") not in (None, area_of(s)))
         ctx = Context(s, self.client, self.report, self.now, None, lookups, self.progress)
         ctx.alerts_folder = store.alerts
@@ -355,6 +356,8 @@ class Scan:
         tips = insights.weekly(history, store, s, self.now)
         update = newer.check(self.client, status, self.day) if s.check_updates and not self.dry else status.get("update")
         often = insights.near_titles(self.rows, s) if len(queue) < 5 else []
+        for name in sorted(store.broken or ()):
+            self.report.problem(f"{name} is broken, so this test run read it as empty. The file stays as it is.", "a broken file in a test run")
         body = digest(self.day.isoformat(), batch_id, batch, near, unread, self.counts, len(jobs), self.report, s, queue[len(batch):],
                       self.hours, tips, first=self.first, expired=box["expired"], update=newer.line(update), changed=changed, often=often, dry=self.dry)
         self.quiet = s.skip_empty and not (batch or near or self.report.problems or tips or self.first) and self.emailed_lately(status)
@@ -364,11 +367,15 @@ class Scan:
         write_text(path, body)
         write_text(path.with_suffix(".html"), page(body))
         write_json(store.out / f"{name}.json", [{k: v for k, v in j.items() if k != "desc"} for j in self.rows])
-        write_json(store.lookups_file, lookups)
-        store.save_postings(self.opened, self.day)      # after a preview too: --try works with them, and an AI reads the ads it recommends
-        store.save_picks([j for j in self.opened if j["reject"] is None], self.day)
-        store.clean_out(self.day)
-        if not self.dry:
+        opened_picks = [j for j in self.opened if j["reject"] is None]
+        if self.dry:
+            store.save_preview(name, self.opened, opened_picks)      # --try works with them, and an AI reads the ads it recommends
+        else:
+            # An empty answer can be a bad moment at LinkedIn. Written down, it would never be asked again.
+            write_json(store.lookups_file, {k: v for k, v in lookups.items() if v})
+            store.save_postings(self.opened, self.day)
+            store.save_picks(opened_picks, self.day)
+            store.clean_out(self.day)
             store.save_outbox(queue, {**box["batches"], batch_id: [j["id"] for j in batch]})
             self.remember(unread, len(jobs), batch, batch_id, status, self.client.clock() - started, windows)
             store.update_status(update=update, near_titles=often)
@@ -426,7 +433,7 @@ class Scan:
             for key, value in (("why", j["reject"] or j.get("uncertain")), ("also", j.get("also") if j["reject"] else None), ("close", j.get("near_miss")),
                                ("skills", j.get("stack_hits")), ("pay", j.get("pay")), ("notes", j.get("concerns")),
                                *((k, j.get(k)) for k in ("remote_search", "maybe_remote", "in_range", "country_hint", "extra_loc")),
-                               ("fit", (j.get("fit") or {}).get("fit")), ("number", number.get(j["id"]))):
+                               ("fit", (j.get("fit") or {}).get("fit")), ("number", number.get(j["id"])), ("no_link", j.get("no_link"))):
                 if value:
                     line[key] = value
             yield line
@@ -434,4 +441,4 @@ class Scan:
             if "reject" not in j or j not in self.rows:
                 yield {"kind": "job", "run": batch_id, "id": j["id"], "title": j["title"], "company": j["company"],
                        "location": j["location"], "source": j["source"], "found_by": j.get("found_by", ""), "link": j["link"],
-                       "result": "picked", "again": True, "number": number[j["id"]]}
+                       "result": "picked", "again": True, "number": number[j["id"]], **({"no_link": True} if j.get("no_link") else {})}

@@ -86,7 +86,8 @@ def as_before(email):
 
 
 def command(flag):
-    return paths.as_line(sys.executable, "tools/email_setup.py", flag)
+    """This tool with that flag, as a line that runs from any folder."""
+    return paths.as_line(sys.executable, ROOT / "tools" / "email_setup.py", flag)
 
 
 def ensure_keyring():
@@ -119,7 +120,7 @@ def install_deps():
         site.addsitedir(site.getusersitepackages())     # the first package makes that folder, and a running Python doesn't look again
     importlib.invalidate_caches()
     ensure_keyring()
-    print("keyring is installed and a secure password store is available. Next: python tools/email_setup.py --configure")
+    print(f"keyring is installed and a secure password store is available. Next: {command('--configure')}")
 
 
 def gui_available():
@@ -167,7 +168,7 @@ def configure(a):
         print(f"NOTE: {CFG} now holds ONLY the email settings. The scanner settings (keywords, places, pay) "
               "do not exist yet: the intake interview still has to create them before a scan can run.")
     print(f"Email configured: from {a.sender} to {new['to']} via {host}:{port}. Until --turn-on, the daily email "
-          f"{as_before(email)}. Next: python tools/email_setup.py --password (the user types the password).")
+          f"{as_before(email)}. Next: {command('--password')} (the user types the password).")
 
 
 def password_box(sender):
@@ -228,7 +229,7 @@ def save_password():
           "password in your email account's security settings.")
     if sender != block(load()).get("from"):
         print(f"{sender} is the new setup, not turned on yet. For another address, run --configure with it first.")
-    print("Next, with the user's yes, send one test email: python tools/email_setup.py --test")
+    print(f"Next, with the user's yes, send one test email: {command('--test')}")
 
 
 def send_test():
@@ -243,7 +244,7 @@ def send_test():
             then = (". If they want it sent with the app password from now on, run" if mode in CONNECTORS else
                     " until they say yes. Then run")
             print(f"Next: ask the user whether the test email arrived (spam folder too). The daily email {daily}{then}: "
-                  "python tools/email_setup.py --turn-on")
+                  f"{command('--turn-on')}")
     sys.exit(code)
 
 
@@ -256,12 +257,22 @@ def turn_on():
         email["earlier"] = sorted(earlier)      # also when an older version wrote these settings
     if not all(email.get(k) for k in ("from", "to", "smtp_host", "smtp_port")):
         sys.exit("Run --configure first.")
-    with contextlib.suppress(Exception):        # no password store, or nothing waits there
+    old_server = None
+    try:
         import keyring
         waits = keyring.get_password(SERVICE + "-new", email["from"])
-        if waits:
-            keyring.set_password(SERVICE, email["from"], waits)
+        if waits:       # the server first: should the second line fail, the old password still goes to no new server
+            old_server = keyring.get_password(SERVICE + "-server", email["from"])
             keyring.set_password(SERVICE + "-server", email["from"], email["smtp_host"])
+            keyring.set_password(SERVICE, email["from"], waits)
+    except Exception as e:      # never echo the password, only the store's error type
+        if old_server:
+            with contextlib.suppress(Exception):        # the email that works today goes on
+                keyring.set_password(SERVICE + "-server", email["from"], old_server)
+        sys.exit(f"The daily email is not turned on: the password store did not let the new password be looked up and moved ({type(e).__name__}). "
+                 f"Unlock the store, or run {command('--install-deps')} if the 'keyring' package is missing. Then run: {command('--turn-on')}")
+    if waits:
+        with contextlib.suppress(Exception):    # it is in place. A copy that stays behind is found by --remove
             keyring.delete_password(SERVICE + "-new", email["from"])
     cfg["email"] = {**email, "mode": "smtp"}
     write_text(CFG, json.dumps(cfg, indent=2))
@@ -271,15 +282,31 @@ def turn_on():
 
 def remove():
     keyring = ensure_keyring()
-    cfg, removed = load(), []
-    for sender in sorted(addresses(cfg)):
-        with contextlib.suppress(Exception):
-            keyring.delete_password(SERVICE, sender)
-            removed.append(sender)
-        for more in ("-server", "-new"):
-            with contextlib.suppress(Exception):
+    cfg, removed, kept = load(), [], []
+    alerts = cfg.get("job_alerts")
+    mailbox = alerts.get("address") if isinstance(alerts, dict) else None       # the job alerts can come to an address of their own
+    names = {str(x) for x in addresses(cfg)} | ({str(mailbox)} if mailbox else set())
+    for sender in sorted((names | {x.strip() for x in names}) - {""}):     # the mailbox reader looks a password up without the spaces around it
+        found = False
+        for more in ("", "-server", "-new"):
+            with contextlib.suppress(Exception):        # nothing is saved there, or the store says no: looked at next
                 keyring.delete_password(SERVICE + more, sender)
-    print(f"Saved password removed: {', '.join(removed)}." if removed else "No saved password found.")
+                found = True
+        try:
+            left = any(keyring.get_password(SERVICE + more, sender) is not None for more in ("", "-new"))
+        except Exception:       # a store that can't be looked into may still hold it
+            left = True
+        if left:
+            kept.append(sender)
+        elif found:
+            removed.append(sender)
+    if removed:
+        print(f"Saved password removed: {', '.join(removed)}.")
+    if kept:
+        sys.exit(f"NOT removed for sure: the password store refused, for {', '.join(kept)}. Delete it by hand (Windows: Credential Manager, "
+                 f"Mac: Keychain Access): look for {SERVICE}.")
+    if not removed:
+        print("No saved password found.")
 
 
 def main():

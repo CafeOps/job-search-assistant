@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.2.4 (December 2026)
+
+Another round of attacks by AI reviewers, on the places where a stranger's words, a stranger's address or a private file could do harm. Old settings and commands keep working.
+
+What you may notice:
+- The job list has one new line at the top: strangers wrote the titles and ads. In the text of the LinkedIn search, their words stand behind a `>`.
+- A test run (`--dry`) changes nothing any more but its own preview files. The full ads of its picks are in `scan/out/preview-<date>.ads.txt`, and `--try` works right after it.
+- The program says hello, and what it does, before it asks you about a folder.
+- The one-line PowerShell start is gone from the front page. It worked like the lines that cheats send people. The three steps do the same.
+
+Safer:
+- **Private files:** the search for old resumes no longer opens files whose names say licence, certificate, transcript, portfolio, investments, 401k or the like, and stays out of a company's OneDrive or Dropbox also inside your own folders. A copy is refused when the file or
+  its folder changed since the list. A PDF built to fill the memory can't do that any more.
+- **Addresses:** one that leads into your own computer or network is refused also in disguise, like `Localhost`, `%4Cocalhost` or an old address inside a new one. The name is looked up once, every answer
+  is checked, and only then does it connect. Words in an ad can't turn into a link of their own.
+- **Ads and AI:** title, employer, place and pay are quoted as a stranger's words too, also for your local AI and for apps that use the search as a tool (MCP).
+- **Daily email with Claude:** only a real mail tool and model name is accepted, and only that one tool is approved. A list counts as sent only when "SENT" is the last word of the answer. A stopped run
+  leaves no copy of the email behind.
+- **Passwords:** taking the email password out also removes the one of a separate mailbox for job alerts, looks if it is really gone, and says so when your computer refused. Menu 9 shows how, also when the
+  daily email isn't on yet.
+- **Your applications:** "1 applied" always means the list that you see, also when the daily search has made a newer one meanwhile.
+- The daily run on a Mac no longer asks LinkedIn if the network is back, and the check of your computer leaves LinkedIn alone when you switched it off.
+
+Your word counts:
+- You can publish a resume that you approve without the blind comparison (`--user-approved`): it warns, and doesn't refuse. Your "finished as it is" no longer runs out after a week.
+- The privacy page has two parts now: what the job search touches, and what an AI assistant touches.
+
+Repaired: old resumes in PDF are recognised more often without extra programs. A place or employer that LinkedIn gave no answer for is asked again next time. Commands to paste work with `$`, `&`, brackets and quotes in a folder's name. A LibreOffice that hangs no longer stops the
+resume builder, and a mistyped option is named instead of ignored.
+
 ## 2.2.3 (December 2026)
 
 AI readers who had never seen the project read it a second time, and others compared [SECURITY.md](SECURITY.md) with the code, sentence by sentence. This is what they found.

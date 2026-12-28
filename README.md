@@ -118,23 +118,15 @@ Start Ollama, LM Studio, Jan or llama.cpp with a model (in LM Studio also switch
 which model it found, and asks if that one may read each job and say why it fits you. A bigger model judges better.
 What it knows about you is in `about.txt`, on your computer.
 
-On Windows, one line does steps 2 and 3 for you. Open PowerShell and paste it:
-
-```powershell
-irm https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip -OutFile jobs.zip; Expand-Archive jobs.zip . -Force; .\job-search-assistant-main\start.bat
-```
-
-It needs Python (step 1) and tells you when that is missing. Next time, double-click **start.bat** in the folder `job-search-assistant-main` that it made.
-
 **Can your AI run commands?** Then it can also do the whole search itself, without the steps above. Paste this into it:
 
 ```text
 Help me find a job with this free tool: https://github.com/CafeOps/job-search-assistant
 
 First ask me which jobs I want, which city, and what experience I have. Then run these with my answers filled in
-(on a Mac or Linux: curl -O and python3):
+(on a Mac or Linux: curl and python3):
 
-irm https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.3/scanner/linkedin_jobs.py -OutFile linkedin_jobs.py
+curl.exe -LO https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.4/scanner/linkedin_jobs.py
 py linkedin_jobs.py "office administrator" --location "Chicago, Illinois, United States" --hours 336
 
 Pick the 5 titles that fit me best and open them (takes a minute):
@@ -156,7 +148,7 @@ skip steps. Google Antigravity (`agy`) is tested too. Other assistants that can 
 <summary><b>Only the LinkedIn search, and other commands</b></summary>
 
 **One file, no account, nothing to install but Python.** Save
-[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.3/scanner/linkedin_jobs.py) (right-click, Save link as) in your
+[linkedin_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.4/scanner/linkedin_jobs.py) (right-click, Save link as) in your
 Downloads folder. Windows: press Start, type `powershell`, press Enter, then type these two lines. On a Mac use Terminal and `python3` instead of `py`.
 
 ```
@@ -167,7 +159,7 @@ py linkedin_jobs.py nurse --location "Leeds, England" --read 5 --out jobs.txt
 Open `jobs.txt`, or paste it into any AI chat and ask which jobs fit you. `py linkedin_jobs.py --help` shows the rest, like `--company "Mayo Clinic"`,
 `--remote`, `--hours 336` (two weeks) and `--must forklift`.
 
-With a local AI, [rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.3/scanner/rate_jobs.py) asks it: it checks that the
+With a local AI, [rate_jobs.py](https://raw.githubusercontent.com/CafeOps/job-search-assistant/v2.2.4/scanner/rate_jobs.py) asks it: it checks that the
 words the model quotes are really in the posting.
 
 **Something broke?** In the folder you unzipped, `py scanner/jobscan.py --status` says what, and `py scanner/jobscan.py --bug-report` makes a report with

@@ -2,8 +2,8 @@
 
 **Only a letter wanted?** One message with four questions at most, then write. Show the resume facts that the letter will use in one line to
 confirm, not one question each. Then ask for one moment at work that shows what the ad asks for most, why this job, and what should stay out.
-Something the letter doesn't use needs no question. "Just the letter, please" is their word that this is all: add the "finished as it is" line with it
-(`../03-resume-rules.md`), and the critic's questions stay with you. This replaces PERSONA.md and the stories below.
+Something the letter doesn't use needs no question. "Just the letter, please" is their word that this is all for the letter, not for the resume: ask nothing more, and the
+critic's questions stay with you. This replaces PERSONA.md and the stories below.
 
 ## When to write one
 

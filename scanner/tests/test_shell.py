@@ -6,6 +6,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -60,6 +61,16 @@ if len(args) != 1 or not args[0].endswith("jobscan.py"):
 digest.write_text(os.environ.get("LIST") or "Batch: 1\\n", encoding="utf-8")
 print(os.environ["SCANNED"].replace("DIGEST", str(digest)), flush=True)
 print("a last word on the other channel", file=sys.stderr)
+"""
+
+# Stands for the Python of run.sh: it writes down how the network was asked for, and asks nothing.
+PROBE = """
+import os, subprocess, sys
+args = sys.argv[1:]
+if args[:1] == ["-c"] and "getaddrinfo" in args[1]:
+    open(os.environ["SEEN"], "w").write(args[1])
+    sys.exit(0)
+sys.exit(subprocess.run([sys.executable, *args]).returncode)
 """
 
 
@@ -148,7 +159,7 @@ class Shell(Case):
                 self.assertNotIn("--allowedTools", args)            # only the hook lets the call through
                 self.assertNotIn("--model", args)
                 self.assertNotIn("Job scan", " ".join(args) + seen["stdin"])
-                self.assertEqual((seen["matcher"], seen["hook"]["permissionDecision"]), (TOOL, "allow"))
+                self.assertEqual((seen["matcher"], seen["hook"]["permissionDecision"]), (f"^{TOOL}$", "allow"))
                 digest = next((data / "scan" / "out").glob("2*.txt")).read_text(encoding="utf-8")
                 call = seen["hook"]["updatedInput"]
                 self.assertEqual(call["body"].replace("\r\n", "\n"), digest)
@@ -252,6 +263,32 @@ class Shell(Case):
                 self.assertEqual(seen["hook"]["updatedInput"]["to"], ["sam@example.net", "kim@example.org"])
                 self.assertEqual(seen["args"][-2:], ["--model", "sonnet"])
 
+    def test_only_a_last_line_that_says_sent_counts(self):
+        for shell in self.scripts():
+            for i, (said, sent) in enumerate((("SENT\nDelivery was cancelled.", False), ("SENT\n\nIt went nowhere, sorry.\n", False),
+                                              ("One call made.\nSENT\n\n", True), ("**SENT**", True))):
+                with self.subTest(shell=shell, said=said):
+                    data = self.data(f"{shell}{i}", mode="claude")
+                    says = self.folder / f"{shell}{i}.txt"
+                    says.write_text(said, encoding="utf-8")
+                    ai = AI.replace('print(os.environ.get("REPLY") or "SENT")', "print(open(os.environ['SAYS']).read())")
+                    self.stand_in("claude", ai, "claude")
+                    r = self.run_it(shell, data, SAYS=str(says))
+                    self.assertEqual((r.returncode, "last_delivery" in self.status(data)), (0, True) if sent else (1, False), r.stdout + r.stderr)
+
+    def test_a_warning_after_the_answer_changes_nothing(self):
+        """The two streams of a program don't arrive in order. A delivered email that counts as failed would come again tomorrow."""
+        for shell in self.scripts():
+            for warning, sent in (("Warning: one server did not start", True), ("FAILED the send tool said no", False)):
+                with self.subTest(shell=shell, warning=warning):
+                    data = self.data(f"{shell}{sent}", mode="claude")
+                    ai = AI.replace('print(os.environ.get("REPLY") or "SENT")', "print('SENT', flush=True); print(os.environ['WARNING'], file=sys.stderr, flush=True)")
+                    self.stand_in("claude", ai, "claude")
+                    r = self.run_it(shell, data, WARNING=warning)
+                    self.assertEqual((r.returncode, "last_delivery" in self.status(data)), (0, True) if sent else (1, False), r.stdout + r.stderr)
+                    self.assertIn(warning, next((data / "scan" / "out").glob("*.log")).read_text(encoding="utf-8-sig"))
+                    self.assertEqual(list((data / "scan" / "out").glob("mail-*")), [])
+
     def test_codex_is_not_started_any_more(self):
         for shell in self.scripts():
             with self.subTest(shell):
@@ -301,6 +338,90 @@ class Shell(Case):
                     r = self.run_it(shell, data, python=python, SCANNED=said)
                     self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                     self.assertEqual("DIGEST " not in r.stdout, quiet, r.stdout)
+
+    def test_only_the_name_of_a_mail_tool_gets_the_hook(self):
+        """The hook reads it as a search pattern, where ".*" would be every tool there is."""
+        for shell in self.scripts():
+            for i, tool in enumerate((".*", "mcp__claude_ai_Gmail__send.message", "Bash", "mcp__a b", "mcp__a\n")):
+                with self.subTest(shell=shell, tool=tool):
+                    data = self.data(f"{shell}{i}", mode="claude", claude_tool=tool)
+                    r = self.run_it(shell, data)
+                    self.assertEqual((r.returncode, self.seen.exists()), (1, False), r.stdout + r.stderr)
+                    self.assertIn("claude_tool", self.status(data)["last_failure"]["reason"])
+
+    def test_the_name_of_a_model_is_taken_as_it_is_or_not_at_all(self):
+        models = ("sonnet[1m]", True), ("us.anthropic.claude-x-v1:0", True), ("sonnet --verbose", False), ("a;b", False)
+        for shell in self.scripts():
+            for i, (model, good) in enumerate(models):
+                with self.subTest(shell=shell, model=model):
+                    data = self.data(f"{shell}{i}", mode="claude", ai_model=model)
+                    r = self.run_it(shell, data)
+                    self.assertEqual((r.returncode, self.seen.exists()), (0, True) if good else (1, False), r.stdout + r.stderr)
+                    if good:
+                        self.assertEqual(json.loads(self.seen.read_text())["args"][-2:], ["--model", model])
+                    else:
+                        self.assertIn("ai_model", self.status(data)["last_failure"]["reason"])
+
+    def test_the_hook_approves_that_tool_and_no_longer_name(self):
+        tool = "mcp__my-mail__send"
+        for shell in self.scripts():
+            with self.subTest(shell):
+                r = self.run_it(shell, self.data(shell, mode="claude", claude_tool=tool))
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                matcher = json.loads(self.seen.read_text())["matcher"]
+                self.assertEqual([bool(re.search(matcher, x)) for x in (tool, tool + "_draft", "x" + tool)], [True, False, False], matcher)
+
+    def test_a_line_end_in_a_setting_does_not_shift_the_others(self):
+        for shell in self.scripts():
+            with self.subTest(shell):
+                data = self.data(shell, mode="claude", to="sam@example.net,\nkim@example.org", subject_prefix="Job\nnews")
+                r = self.run_it(shell, data)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                seen = json.loads(self.seen.read_text())
+                self.assertEqual(seen["hook"]["updatedInput"]["to"], ["sam@example.net", "kim@example.org"])
+                self.assertEqual(seen["matcher"], f"^{TOOL}$")
+
+    def test_a_reason_that_starts_with_a_dash_is_kept(self):
+        """A program that shows its help ends on a line like this, and it looks like an option."""
+        for shell in self.scripts():
+            with self.subTest(shell):
+                data = self.data(shell, mode="claude")
+                r = self.run_it(shell, data, REPLY="-h, --help  Display help for command")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("-h, --help", self.status(data).get("last_failure", {}).get("reason", ""))
+
+    @unittest.skipUnless(bash(), "needs bash")
+    def test_a_run_that_is_stopped_leaves_no_copy_of_the_email(self):
+        # This claude stops run.sh while it waits. The number in the name of the settings file is run.sh itself.
+        self.stand_in("claude", sh='for a in "$@"; do case "$a" in mail-settings-*) n="${a#mail-settings-}"; kill -TERM "${n%.json}" ;; esac; done')
+        data = self.data(mode="claude")
+        r = self.run_it("bash", data)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(list((data / "scan" / "out").glob("mail-*")), [])
+
+    @unittest.skipUnless(bash(), "needs bash")
+    def test_waiting_for_the_network_asks_no_job_site(self):
+        python = self.stand_in("probe", PROBE)
+        r = self.run_it("bash", self.data(mode="none"), python=python, JOBHUNT_SCHEDULED="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        asked = self.seen.read_text()
+        self.assertIn("example.com", asked)
+        self.assertNotIn("linkedin", asked)
+
+    def test_open_list_means_the_same_in_every_shell(self):
+        opened = self.folder / "opened"
+        for name in ("open", "xdg-open"):
+            self.stand_in(name, sh=f'echo x > "{opened.as_posix()}"')
+        quoted = str(opened).replace("'", "''")
+        no_browser = (f"function Start-Process {{ Set-Content -LiteralPath '{quoted}' x }}; "
+                      "if ((Get-Command Start-Process).CommandType -ne 'Function') { exit 9 }; ")
+        for shell in self.scripts():
+            for i, (value, yes) in enumerate(((True, True), ("yes", True), (1, True), ("false", False))):
+                with self.subTest(shell=shell, value=value):
+                    data = self.data(f"{shell}{i}", mode="none", open_list=value)
+                    opened.unlink(missing_ok=True)
+                    r = self.run_it(shell, data, first=no_browser, DISPLAY=":0")
+                    self.assertEqual((r.returncode, opened.exists()), (0, yes), r.stdout + r.stderr)
 
     @unittest.skipIf(WINDOWS or not bash(), "that is for macOS and Linux")
     def test_the_list_opens_with_open_only_on_a_mac(self):
@@ -436,6 +557,31 @@ class MacSchedule(Case):
         r = self.install("downloads/kit", "07:00")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("macOS blocks daily programs", r.stderr)
+
+    def program(self, folder, name, line):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(f"#!/bin/sh\n{line}\n".encode())
+        (folder / name).chmod(0o755)
+        return folder / name
+
+    def test_only_a_python_is_taken_from_the_setup_file(self):
+        """What SETUP.md names gets run, and SETUP.md is a file that an AI can write."""
+        real = f'exec "{Path(sys.executable).as_posix()}" "$@"'
+        usual = self.program(self.folder / "bin", "python3", real)
+        marker, data = self.folder / "ran", self.folder / "kit" / "profile"
+        data.mkdir(parents=True)
+        cases = [(self.program(self.folder / "tools", "tidy up", f'echo x > "{marker.as_posix()}"'), False),
+                 (self.folder / "gone" / "python3", False)]
+        cases += [(self.program(self.folder / "My Python", name, real), True) for name in ("python3.12", "python3.13t", "Python")]
+        for named, taken in cases:
+            with self.subTest(named.name, taken=taken):
+                line = f"Python command to use for every kit command: `{named.as_posix()}`\n"
+                (data / "SETUP.md").write_text(line, encoding="utf-8")
+                r = self.install("kit", "07:00", PYTHON="")
+                self.assertEqual((r.returncode, marker.exists()), (0, False), r.stdout + r.stderr)
+                used = next(x for x in r.stdout.splitlines() if x.startswith("Python:"))
+                self.assertTrue(used.endswith((named if taken else usual).name), used)
+                self.assertEqual("not a Python" in r.stderr, not taken, r.stderr)
 
     def test_codex_as_the_mail_method_is_warned_about(self):
         config = self.folder / "kit" / "profile" / "scanner-config.json"

@@ -1,7 +1,6 @@
 import argparse
 import io
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -75,7 +74,8 @@ class EmailSetupTests(unittest.TestCase):
                 mock.patch.object(email_setup.subprocess, "run", return_value=mock.Mock(returncode=code)), \
                 mock.patch.object(email_setup, "ensure_keyring", mock.Mock), \
                 mock.patch.object(email_setup, "gui_available", lambda: True), \
-                mock.patch.object(email_setup, "password_box", lambda sender: "abcd"):
+                mock.patch.object(email_setup, "password_box", lambda sender: "abcd"), \
+                mock.patch.dict(sys.modules, keyring=mock.Mock(get_password=lambda service, name: None)):
             try:
                 email_setup.main()
             except SystemExit as e:
@@ -203,10 +203,110 @@ class EmailSetupTests(unittest.TestCase):
             email_setup.remove()
         self.assertEqual(store, {})
 
-    def test_the_commands_it_prints_can_be_pasted(self):
-        for python, start in (("/opt/python3", "/opt/python3 tools"), ("/My Apps/python3", ("& " if os.name == "nt" else "") + '"/My Apps/python3" tools')):
-            with mock.patch.object(sys, "executable", python):
-                self.assertEqual(email_setup.command("--password"), start + "/email_setup.py --password")
+    def test_the_commands_it_prints_can_be_pasted(self):          # from any folder, also on a Mac, where there is no "python"
+        script = Path("/My Kit") / "tools" / "email_setup.py"
+        with mock.patch.object(sys, "executable", "/opt/python3"), mock.patch.object(email_setup, "ROOT", Path("/My Kit")):
+            self.assertEqual(email_setup.command("--password"), f'/opt/python3 "{script}" --password')
+            said = self.configure() + self.run_main("--password")[0] + self.run_main("--test")[0]
+            for flag in ("--password", "--test", "--turn-on"):
+                self.assertIn(email_setup.command(flag), said)
+            self.assertNotIn("python tools/", said)
+            out = io.StringIO()
+            with mock.patch.object(email_setup.subprocess, "run", return_value=mock.Mock(returncode=0)), \
+                    mock.patch.object(email_setup, "ensure_keyring", lambda: None), mock.patch.object(email_setup.importlib, "invalidate_caches"), \
+                    mock.patch.object(email_setup.site, "addsitedir"), redirect_stdout(out):
+                email_setup.install_deps()
+            self.assertIn(email_setup.command("--configure"), out.getvalue())
+
+    def remove_with(self, cfg, store):
+        """-> what --remove says. The password store is `store`."""
+        fake = mock.Mock(get_password=lambda service, name: store.get((service, name)),
+                         delete_password=lambda service, name: store.pop((service, name)))
+        self.cfg.write_text(json.dumps(cfg), encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(email_setup, "ensure_keyring", lambda: fake), redirect_stdout(out):
+            email_setup.remove()
+        return out.getvalue()
+
+    def test_remove_says_what_it_took_out(self):
+        for service in ("-new", "-server"):
+            store = {(email_setup.SERVICE + service, "me@example.org"): "x"}
+            said = self.remove_with({"email": {"from": "me@example.org"}}, store)
+            self.assertEqual((store, said), ({}, "Saved password removed: me@example.org.\n"), service)
+
+    def locked(self, store, *refuses):
+        """A password store that says no to some of its methods."""
+        def no(*args):
+            raise PermissionError("no")
+        ways = {"get_password": lambda service, name: store.get((service, name)), "delete_password": lambda service, name: store.pop((service, name)),
+                "set_password": lambda service, name, pw: store.__setitem__((service, name), pw)}
+        return mock.Mock(**{**ways, **dict.fromkeys(refuses, no)})
+
+    def test_remove_says_when_a_password_is_still_there(self):
+        self.cfg.write_text(json.dumps({"email": {"from": "me@example.org"}}), encoding="utf-8")
+        for service, refuses in (("", ("delete_password",)), ("-new", ("delete_password",)), ("", ("delete_password", "get_password"))):
+            store = {(email_setup.SERVICE + service, "me@example.org"): "x"}
+            out = io.StringIO()
+            with mock.patch.object(email_setup, "ensure_keyring", lambda: self.locked(store, *refuses)), redirect_stdout(out), \
+                    self.assertRaises(SystemExit) as stop:
+                email_setup.remove()
+            for words in ("me@example.org", "Credential Manager", "Keychain Access", email_setup.SERVICE):
+                self.assertIn(words, str(stop.exception))
+            self.assertNotIn("Saved password removed", out.getvalue())
+            self.assertNotIn("No saved password found", out.getvalue())
+
+    def test_an_empty_address_is_not_looked_up(self):
+        self.cfg.write_text(json.dumps({"email": {"from": ""}}), encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(email_setup, "ensure_keyring", lambda: self.locked({}, "get_password")), redirect_stdout(out):
+            email_setup.remove()
+        self.assertIn("No saved password found", out.getvalue())
+
+    def test_a_waiting_password_that_cant_be_moved_keeps_it_off(self):
+        live = {"mode": "smtp", "from": "me@example.org", "to": "me@example.org", "smtp_host": "old.example.org", "smtp_port": 465}
+        cfg = {"email": {**live, "new": {**live, "smtp_host": "new.example.org"}}}
+        store = {(email_setup.SERVICE, "me@example.org"): "old", (email_setup.SERVICE + "-server", "me@example.org"): "old.example.org",
+                 (email_setup.SERVICE + "-new", "me@example.org"): "fresh"}
+        before = dict(store)
+        for fake in (self.locked(store, "get_password"), self.locked(store, "set_password"), None):        # None: no keyring package
+            self.cfg.write_text(json.dumps(cfg), encoding="utf-8")
+            out = io.StringIO()
+            with mock.patch.dict(sys.modules, keyring=fake), redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+                email_setup.turn_on()
+            self.assertIn("not turned on", str(stop.exception))
+            self.assertIn(email_setup.command("--turn-on"), str(stop.exception))
+            self.assertEqual((out.getvalue(), json.loads(self.cfg.read_text(encoding="utf-8")), store), ("", cfg, before))
+
+    def test_a_store_that_refuses_half_way_leaves_the_old_email_working(self):
+        live = {"mode": "smtp", "from": "me@example.org", "to": "me@example.org", "smtp_host": "old.example.org", "smtp_port": 465}
+        self.cfg.write_text(json.dumps({"email": {**live, "new": {**live, "smtp_host": "new.example.org"}}}), encoding="utf-8")
+        store = {(email_setup.SERVICE, "me@example.org"): "old", (email_setup.SERVICE + "-server", "me@example.org"): "old.example.org",
+                 (email_setup.SERVICE + "-new", "me@example.org"): "fresh"}
+        before = dict(store)
+
+        def save(service, name, value):
+            if service == email_setup.SERVICE:
+                raise PermissionError
+            store[service, name] = value
+        fake = mock.Mock(get_password=lambda service, name: store.get((service, name)), set_password=save)
+        with mock.patch.dict(sys.modules, keyring=fake), self.assertRaises(SystemExit):
+            email_setup.turn_on()
+        self.assertEqual(store, before)
+
+    def test_remove_takes_the_password_of_the_alert_mailbox_too(self):
+        store = {(email_setup.SERVICE, "alerts@example.org"): "x"}
+        cfg = {"email": {"from": "me@example.org"}, "job_alerts": {"enabled": True, "address": "alerts@example.org"}}
+        self.assertIn("Saved password removed: alerts@example.org.", self.remove_with(cfg, store))
+        self.assertEqual(store, {})
+        for spaced in ({"job_alerts": {"address": "alerts@example.org "}}, {"email": {"from": " alerts@example.org"}}):
+            store = {(email_setup.SERVICE, "alerts@example.org"): "x"}      # the mailbox reader looks it up without the spaces
+            self.assertIn("Saved password removed: alerts@example.org.", self.remove_with(spaced, store), spaced)
+            self.assertEqual(store, {}, spaced)
+        store = {(email_setup.SERVICE, "me@example.org "): "x"}             # saved under the name as it is written
+        self.remove_with({"email": {"from": "me@example.org "}}, store)
+        self.assertEqual(store, {})
+        for alerts in ("yes", None, {"address": ""}):
+            self.assertIn("No saved password found", self.remove_with({"email": {"from": "me@example.org"}, "job_alerts": alerts}, {}))
 
     def test_the_password_goes_to_no_other_server(self):
         store = {(email_setup.SERVICE, "me@gmail.com"): "abcdefgh", (email_setup.SERVICE + "-server", "me@gmail.com"): "smtp.gmail.com"}
@@ -256,7 +356,7 @@ class EmailSetupTests(unittest.TestCase):
     def test_remove_takes_out_the_old_and_the_new_password(self):
         self.cfg.write_text(json.dumps({"email": WORKS}), encoding="utf-8")
         self.configure()
-        keyring = mock.Mock()
+        keyring = mock.Mock(get_password=lambda service, name: None)
         with mock.patch.object(email_setup, "ensure_keyring", lambda: keyring), redirect_stdout(io.StringIO()):
             email_setup.remove()
         self.assertEqual({c.args[1] for c in keyring.delete_password.call_args_list}, {"me@gmail.com", "old@example.com"})
@@ -332,7 +432,7 @@ class DepsAndRefusalTests(unittest.TestCase):
                     email_setup.save_password()
         self.assertFalse(box.called)
         self.assertIn("USER must run this command themselves", str(cm.exception))
-        self.assertIn("email_setup.py --password", str(cm.exception))
+        self.assertIn(email_setup.command("--password"), str(cm.exception))
         fake.set_password.assert_not_called()
 
     def test_no_secure_store_refused(self):

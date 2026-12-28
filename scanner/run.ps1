@@ -7,7 +7,7 @@
 #   codex   no longer sends: codex can't be limited to sending only the list. The run stops and says so.
 #   none    digest only: write the digest, print its path, do NOT acknowledge.
 # For claude, config email.ai_model picks the model; unset means the app's default.
-# For smtp and claude the batch is acknowledged only after exit code 0 AND an exact "SENT" line, with no
+# For smtp and claude the batch is acknowledged only after exit code 0 AND a last line that is exactly "SENT", with no
 # "FAILED" line next to it. Any failure is kept: jobscan.py --status and the next digest show it.
 # In digest-only mode the picks stay queued and come back in every scan until the user has read them. Then run
 #   <python> scanner/jobscan.py --mark-read-latest      (acknowledges the newest batch)
@@ -45,7 +45,7 @@ function Fail([string]$msg) {
   Log "STOP: $msg"
   # The message can hold words from a job ad or an AI. Windows PowerShell 5.1 and .cmd files read these as more than words.
   $plain = $msg -replace '\\', '/' -replace '[\x00-\x1f"%&|<>^]', ' '
-  if ($py) { & $py @pyArgs $scan --mark-failed $batch --reason $plain 2>&1 | Out-Null }
+  if ($py) { & $py @pyArgs $scan --mark-failed $batch "--reason=$plain" 2>&1 | Out-Null }   # in one piece: it may start with a dash
   exit 1
 }
 
@@ -93,7 +93,8 @@ if (-not $mode -and $cfg -and $cfg.email -and $cfg.email.mode) { $mode = "$($cfg
 if (-not $mode) { $mode = 'smtp' }
 if (@('smtp', 'claude', 'codex', 'none') -notcontains $mode) { Fail "unknown mail mode '$mode' (use smtp, claude, codex or none)" }
 # Digest-only mode: stop here. Nothing is emailed and nothing is acknowledged, so the picks stay queued.
-if ($mode -eq 'none' -and $cfg -and $cfg.email.open_list -eq $true) {     # set by scanner\start.py: the list opens on the screen
+$openList = "$($cfg.email.open_list)".Trim() -in 'true', 'yes', 'on', '1'   # the words for yes that the scan takes too
+if ($mode -eq 'none' -and $openList) {     # set by scanner\start.py: the list opens on the screen
   $page = [IO.Path]::ChangeExtension("$digest", 'html')
   try { Start-Process -FilePath $(if (Test-Path -LiteralPath $page) { $page } else { $digest }) -ErrorAction Stop }
   catch { Log "could not open $page. Its jobs stay queued and come again next time"; exit 0 }
@@ -107,7 +108,7 @@ if ($mode -eq 'none') {
   exit 0
 }
 
-# 3. Mail it. Needs exit code 0 AND a SENT line.
+# 3. Mail it. Needs exit code 0 AND SENT as the last line.
 $to = if ($cfg -and $cfg.email) { $cfg.email.to } else { $null }
 $prefix = if ($cfg -and $cfg.email -and $cfg.email.subject_prefix) { $cfg.email.subject_prefix } else { 'Job picks' }
 $model = if ($cfg -and $cfg.email -and $cfg.email.ai_model) { "$($cfg.email.ai_model)" } else { '' }
@@ -120,33 +121,36 @@ switch ($mode) {
   'claude' {
     if (-not $to) { Fail 'config email.to is missing; nothing was emailed' }
     $tool = if ($cfg.email.claude_tool) { "$($cfg.email.claude_tool)" } else { 'mcp__claude_ai_Gmail__send_message' }
-    # These two go on a command line, so they may only look like names.
-    if ($tool -notmatch '^mcp__[\w.-]+\z') { Fail 'config email.claude_tool is not the name of a mail tool; nothing was emailed' }
-    if ($model -and $model -notmatch '^[\w.:/@\[\]-]+\z') { Fail 'config email.ai_model is not the name of a model; nothing was emailed' }
+    # These two go on a command line and into the hook, so they may only look like names. A dot would stand for any letter there.
+    if ($tool -notmatch '^mcp__[A-Za-z0-9_-]+\z') { Fail 'config email.claude_tool is not the name of a mail tool; nothing was emailed' }
+    if ($model -and $model -notmatch '^[A-Za-z0-9_.:/@\[\]-]+\z') { Fail 'config email.ai_model is not the name of a model; nothing was emailed' }
     # An AI that reads job ads can be talked into things, so this one never sees the list. It only makes the call, and a
     # hook puts the address, subject and text into it. The kit allows nothing else. The user's own settings still load: their mail server is there.
     $call = @{ to = @("$to" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }); subject = "$prefix $today"; body = $body }
     $callFile, $hookFile = "mail-send-$PID.json", "mail-settings-$PID.json"     # this run's own: another one may be sending too
     Write-Json $callFile @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'allow'; updatedInput = $call } }
-    Write-Json $hookFile @{ disableAllHooks = $false; hooks = @{ PreToolUse = @(@{ matcher = $tool; hooks = @(@{ type = 'command'; command = "cat $callFile" }) }) } }
+    Write-Json $hookFile @{ disableAllHooks = $false; hooks = @{ PreToolUse = @(@{ matcher = "^$tool`$"; hooks = @(@{ type = 'command'; command = "cat $callFile" }) }) } }
     $ask = "Call the tool $tool once, with to [me@example.com], subject list and body list. Those are stand-ins: the real address, subject and text are put into the call for you. Do nothing else. Reply with the single word SENT when it went out, or FAILED and the reason."
     $cargs = @('-p', $ask, '--tools=', '--permission-mode', 'dontAsk', '--setting-sources=user', '--settings', $hookFile)
     if ($model) { $cargs += @('--model', $model) }   # only when the user set email.ai_model; else the app's default
     Push-Location -LiteralPath $out
-    try { $reply = '' | & claude @cargs 2>&1 | ForEach-Object { "$_" } }
+    try { $reply = '' | & claude @cargs 2>&1 }
     finally { Pop-Location; Remove-Item -LiteralPath (Join-Path $out $callFile), (Join-Path $out $hookFile) }
   }
   'codex' { Fail "codex can't be limited to sending only the list, so it no longer sends it; set up the app password with tools/email_setup.py (docs/09-tool-setup.md)" }
   'smtp' {
-    $reply = & $py @pyArgs $send --digest $digest --batch $batch 2>&1 | ForEach-Object { "$_" }
+    $reply = & $py @pyArgs $send --digest $digest --batch $batch 2>&1
   }
 }
 $mailCode = $LASTEXITCODE
-$reply | Out-File -LiteralPath $log -Append -Encoding utf8
-$said = @($reply | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-$sent = ($said -cmatch "^[*_ ]*SENT( $batch)?[.!*_ ]*$") -and -not ($said -cmatch '^FAILED')
+$reply | ForEach-Object { "$_" } | Out-File -LiteralPath $log -Append -Encoding utf8
+$all = @($reply | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+# Only the answer itself decides. A warning (an ErrorRecord) can come out after it, and the email went out all the same.
+$said = @($reply | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+$sent = ("$($said | Select-Object -Last 1)" -cmatch "^[*_ ]*SENT( $batch)?[.!*_ ]*$") -and -not ($all -cmatch '^FAILED')
 if ($mailCode -ne 0 -or -not $sent) {
-  Fail "$($said | Select-Object -Last 1) (exit $mailCode; batch $batch stays queued and comes back in the next scan)"
+  $why = if ($said) { $said[-1] } else { $all | Select-Object -Last 1 }
+  Fail "$why (exit $mailCode; batch $batch stays queued and comes back in the next scan)"
 }
 
 # 4. Acknowledge exactly this batch.

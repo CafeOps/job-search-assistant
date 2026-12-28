@@ -1,6 +1,10 @@
+import base64
 import json
 import os
 import re
+import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -92,6 +96,47 @@ class PathsTests(unittest.TestCase):
         self.assertTrue(paths.in_cloud_sync(Path("/Users/x/Library/Mobile Documents/com~apple~CloudDocs/a")))
         self.assertTrue(paths.in_cloud_sync(Path("/Users/x/Dropbox/a")))
         self.assertFalse(paths.in_cloud_sync(self.tmp / "Job Hunt"))
+
+
+class PastedLineTests(unittest.TestCase):
+    """A line that a person pastes into PowerShell on Windows, or into bash or zsh elsewhere."""
+
+    def test_powershell_gets_single_quotes_where_double_ones_are_not_enough(self):
+        with mock.patch.object(paths.os, "name", "nt"):
+            self.assertEqual(paths.as_line(r"C:\Py\python.exe", "--remove"), r"C:\Py\python.exe --remove")
+            wanted = r'& "C:\Jobs(1)\python.exe" "a;b&c" ' + '"O\'Brien"'
+            self.assertEqual(paths.as_line(r"C:\Jobs(1)\python.exe", "a;b&c", "O'Brien"), wanted)
+            self.assertEqual(paths.as_line("O'Brien $(calc) `n"), "& 'O''Brien $(calc) `n'")
+            self.assertEqual(paths.as_line("x", "a\u201d b"), "x 'a\u201d b'")            # to PowerShell this one ends a string too
+            self.assertEqual(paths.as_line("x", "O\u2019B$"), "x 'O\u2019\u2019B$'")        # and so does this one, between single quotes
+
+    def test_bash_and_zsh_get_every_part_back(self):
+        parts = ["/opt/python3", "/Jobs(1)/a;b", "/x&y/$(calc)", "/O'Brien/`id`", '/say "hi"', "/back\\slash", "/My Apps/x", "/hi!/x", ""]
+        with mock.patch.object(paths.os, "name", "posix"):
+            self.assertEqual(paths.as_line("/opt/python3", "--remove"), "/opt/python3 --remove")
+            self.assertEqual(paths.as_line("/My Kit (1)/x"), '"/My Kit (1)/x"')
+            self.assertEqual(paths.as_line("/$HOME/x y"), "'/$HOME/x y'")
+            self.assertEqual(shlex.split(paths.as_line(*parts)), parts)
+
+    def test_a_pasted_line_runs_with_any_folder_name(self):
+        """In the real shells of this computer. A part that isn't quoted right breaks the line, or runs something else."""
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "Sam's $HOME (1) & co; `x \u2019y\u201d"
+            folder.mkdir()
+            script = folder / "say.py"
+            script.write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\n", encoding="utf-8")
+            wanted = ["--remove", "a $(whoami) b", "c&d (1); e", "O'Brien & co", "x\u201d y"]
+            line = paths.as_line(sys.executable, script, *wanted)
+            if os.name == "nt":
+                encoded = base64.b64encode(line.encode("utf-16-le")).decode()
+                commands = [[x, "-NoProfile", "-EncodedCommand", encoded] for x in (shutil.which("powershell"), shutil.which("pwsh")) if x]
+            else:
+                commands = [[x, "-c", line] for x in (shutil.which("bash"), shutil.which("zsh")) if x]
+            for command in commands:
+                with self.subTest(Path(command[0]).stem):
+                    r = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=120)
+                    self.assertEqual(r.returncode, 0, line + r.stderr)
+                    self.assertEqual(json.loads(r.stdout.strip().splitlines()[-1]), wanted, line)
 
 
 if __name__ == "__main__":

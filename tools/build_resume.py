@@ -7,6 +7,7 @@ Usage:
            --out <folder> (write elsewhere, for samples and tests)   --no-pdf (Word file only, no gate)
            --paper a4|letter (default: the "Paper:" line in RESUME-RULES.md, else letter, for the US and Canada)
            --publish (the user has approved the draft: it becomes the live resume. Refused while a check fails)
+           --skip-critic (with --publish, when the user wants the page without the blind comparison of compare.py. It warns. Also --user-approved)
            --allow-short (a thin page or short lines may pass, only after the user said there is nothing more to tell: docs/03)
   <python> tools/build_resume.py --letter <data>/cover-letters/<company>.md     a one-page letter that matches the resume. The file holds
            only the letter's text, with an empty line between paragraphs. Name and contact line come from resume.md. Exits 1 while it has
@@ -28,6 +29,7 @@ What it does:
 Needs python-docx. Better with pypdf (text check) and pypdfium2 + pillow (page images). pdftoppm also works.
 The resume.md format is shown in examples/john-smith/resume.md.
 """
+import argparse
 import contextlib
 import datetime as dt
 import hashlib
@@ -364,13 +366,16 @@ def make_pdf(docx_path, pdf_path):
             pass
     soffice = paths.libre_office()
     if soffice:
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(docx_path)],
-                           capture_output=True, timeout=240)
-            made = Path(tmp) / (docx_path.stem + ".pdf")
-            if made.exists():
-                shutil.copy(made, pdf_path)
-                return dict(ok=True, pages=None, how="LibreOffice", wraps=None)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(docx_path)],
+                               capture_output=True, timeout=240)
+                made = Path(tmp) / (docx_path.stem + ".pdf")
+                if made.exists():
+                    shutil.copy(made, pdf_path)
+                    return dict(ok=True, pages=None, how="LibreOffice", wraps=None)
+        except (OSError, subprocess.SubprocessError):        # it hangs or does not start: there is still the Word file
+            pass
     return dict(ok=False, pages=None, how=None, wraps=None)
 
 
@@ -582,6 +587,13 @@ def has_word(word, text):
     return bool(re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", text))
 
 
+UNPACKED = 10 * 1024 * 1024      # of one part of a Word file. A resume needs far less, and a few kB can unpack to gigabytes
+
+
+class TooBig(ValueError):
+    pass
+
+
 def word_leftovers(path):
     """What goes out with a Word file besides what its page shows. -> (findings, names in its properties). The file is only read."""
     local = lambda e: e.tag.rsplit("}", 1)[-1]
@@ -589,8 +601,19 @@ def word_leftovers(path):
     words = lambda e: " ".join("".join(x.text or "" for x in e.iter() if local(x) in ("t", "delText")).split())
     shown = lambda texts: "".join(f", '{t[:60]}'" for t in [t for t in texts if t][:3])
     with zipfile.ZipFile(path) as z:
-        names = z.namelist()
-        read = lambda name: list(ElementTree.fromstring(z.read(name)).iter()) if name in names else []
+        names, sizes = z.namelist(), []
+
+        def read(name):
+            if name not in names:
+                return []
+            if z.getinfo(name).compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):          # before 3.13, Python unpacks
+                raise ValueError("packed in a way that Word never uses")                                  # all of a bzip2 or LZMA part at once
+            with z.open(name) as f:
+                data = f.read(UNPACKED + 1)          # never z.read(): the size that a file claims can be a lie
+            sizes.append(len(data))
+            if len(data) > UNPACKED or sum(sizes) > 3 * UNPACKED:          # many parts that are each small enough
+                raise TooBig
+            return list(ElementTree.fromstring(data).iter())
         if not any(re.match(r"word/document\d*\.xml$", n) for n in names):
             raise ValueError("not a Word file")
         page = [e for n in names if re.match(r"word/(document\d*|header\d*|footer\d*|footnotes|endnotes)\.xml$", n) for e in read(n)]
@@ -646,6 +669,9 @@ def word_leftovers(path):
 def check_docx(path):
     try:
         found, props = word_leftovers(path)
+    except TooBig:
+        die(f"{path.name} was not looked into: what is inside unpacks to more than {UNPACKED >> 20} MB, far more than a resume holds. "
+            "Don't send it. Build a new one from resume.md.")
     except Exception:
         die(f"{path.name} could not be looked into. This reads Word files (.docx) without a password. Another kind? Save a copy as .docx and check that one.")
     if found:
@@ -795,8 +821,13 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
     bullets = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if counts_as_bullet(s, k)]
     lines = bullets + [f"{a} {b}" for s in doc["sections"] for k, a, b in s["items"] if k == "labelled" and not has_roles(s)]
 
-    least = least_fill(allowed)
-    add("Page count", res["pages"] == allowed, f"{res['pages']}, and {allowed} {'is' if allowed == 1 else 'are'} agreed")
+    least, agreed = least_fill(allowed), f"{allowed} {'is' if allowed == 1 else 'are'} agreed"
+    if res["pages"] is None:          # LibreOffice made the PDF, and no add-on is there to open it
+        worked_out = estimate(doc, tier, paper)[0]
+        status = "FAIL" if worked_out > allowed else "LOOK"
+        rows.append(("Page count", status, f"not counted. Open the PDF: {agreed}. By the letter widths it is {worked_out}"))
+    else:
+        add("Page count", res["pages"] == allowed, f"{res['pages']}, and {agreed}")
     if fill is None:
         rows.append(("Page fill", "LOOK", f"no pillow. By the letter widths about {estimate(doc, tier, paper)[1]:.0%}. At least {least:.0%} is needed"))
     else:
@@ -820,7 +851,8 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
         long = long_lines(doc, tier, paper)
         add("Wrapped bullets", not long, "; ".join(long) or "none, by the width of the letters. Check it in the image")
     else:
-        bad = [w for w in res["wraps"] if any(b.startswith(w[:40]) for b in lines)]
+        wraps = [w.replace("\t", " ") for w in res["wraps"]]          # Word has a tab after "Software:", resume.md a space
+        bad = [w for w in wraps if any(b.startswith(w[:40]) for b in lines)]
         add("Wrapped bullets", not bad, "; ".join(w[:45] + "..." for w in bad) or "none")
     if prof["band"]:
         lo, hi = prof["band"]
@@ -898,11 +930,11 @@ def copied(lines, src):
 
 def user_is_done(folders, today=None):
     """The user's own words in DECISIONS.md, the only thing that ends the questions early: nothing more to tell after the tick list, or they want to stop.
-    It counts for a week: a new job or course later is a new page."""
+    It has no end date: what the user said stays said until the line is taken out (docs/03)."""
     today, texts = today or dt.date.today(), [(f / "DECISIONS.md").read_text(encoding="utf-8", errors="replace") for f in folders if (f / "DECISIONS.md").exists()]
     for day in re.findall(r"^[-*|\s]*(\d{4}-\d\d-\d\d)\s*\|[^|\n]*finished as it is[^|\n]*(?:tick list|to stop|like this)[^|\n]*[\"\u201c](?!<)[^\"\u201d\n]{2,}[\"\u201d]", "\n".join(texts), re.I | re.M):
         with contextlib.suppress(ValueError):
-            if 0 <= (today - dt.date.fromisoformat(day)).days <= 7:
+            if dt.date.fromisoformat(day) <= today:
                 return True
     return False
 
@@ -976,6 +1008,7 @@ def letter(src, paper=None):
     doc, prof = {"name": clean(first[2:]), "contact": clean(contact), "headline": "", "sections": []}, read_profile(folder if (folder / "VOICE.md").exists() else None)
     paper = (paper or prof["paper"] or "letter").lower()
     out = src.parent / (file_name(doc["name"], "Cover Letter", src.stem) + ".docx")
+    free([out, out.with_suffix(".pdf")])          # an open PDF can't be written over, and the old letter would stay next to the new one
     build_docx(doc, out, "large", None, paper)
     import docx
     from docx.shared import Inches, Pt
@@ -1013,57 +1046,75 @@ def letter(src, paper=None):
           + f"\nThen compare it with an example: <python> tools/compare.py --with office (or new-field) --letter {src}\nThen show it to the user.")
 
 
+def build_parser():
+    """The options that the docstring explains. --help prints that, so no help texts here."""
+    p = argparse.ArgumentParser(prog="build_resume.py", add_help=False, allow_abbrev=False)
+    p.add_argument("source", nargs="?")
+    p.add_argument("-h", "--help", action="store_true")
+    p.add_argument("--pages", type=int, default=1)
+    p.add_argument("--spacing", choices=list(LAYOUTS))
+    p.add_argument("--paper", type=str.lower, choices=list(PAPER))
+    for name in ("--letter", "--check-docx"):
+        p.add_argument(name, nargs="?", const="")          # "" when the file is missing, to say which one is meant
+    for name in ("--suffix", "--profile", "--out", "--meta-date"):
+        p.add_argument(name)
+    for name in ("--no-pdf", "--publish", "--allow-short"):
+        p.add_argument(name, action="store_true")
+    p.add_argument("--skip-critic", "--user-approved", action="store_true")
+    return p
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    args = sys.argv[1:]
-    if not args or args[0] in ("-h", "--help"):
+    argv = sys.argv[1:]
+    args = build_parser().parse_args(argv)
+    if not argv or args.help:
         print(__doc__)
         return
-    opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else None
-    if (opt("--paper") or "a4").lower() not in PAPER:
-        die("--paper is a4 or letter")
-    if "--check-docx" in args:
-        if not Path(opt("--check-docx") or "").is_file():
+    if args.check_docx is not None:
+        if not Path(args.check_docx).is_file():
             die("--check-docx needs the Word file, like <data>/source/resume.docx")
-        return check_docx(Path(opt("--check-docx")))
-    if "--letter" in args:
-        if not Path(opt("--letter") or "").is_file():
+        return check_docx(Path(args.check_docx))
+    if args.letter is not None:
+        if not Path(args.letter).is_file():
             die("--letter needs the file with the letter's text, like <data>/cover-letters/acme.md")
-        return letter(Path(opt("--letter")).resolve(), opt("--paper"))
-    src = Path(args[0]).resolve()
+        return letter(Path(args.letter).resolve(), args.paper)
+    if not args.source:
+        die("Which resume? Give the resume's text file, like <data>/resume/resume.md")
+    src = Path(args.source).resolve()
     if not src.exists():
         die(f"Not found: {src}")
-    doc, allowed = parse(src.read_text(encoding="utf-8")), int(opt("--pages") or 1)
-    if opt("--out"):
-        live = Path(opt("--out")).resolve()
+    doc, allowed = parse(src.read_text(encoding="utf-8")), args.pages
+    if args.out:
+        live = Path(args.out).resolve()
         previews = live / "preview"
         if paths.inside(live, paths.data_dir() / "resume"):
             die("--out is for samples. The user's own resume is built without it, and becomes live with --publish.")
     else:
         live = paths.data_dir() / "resume" / "live"
         previews = live.parent / "preview"
-    draft = live.parent / "draft" if not opt("--out") else live / "draft"
+    draft = live / "draft" if args.out else live.parent / "draft"
     live.mkdir(parents=True, exist_ok=True)
-    candidates = [Path(opt("--profile")).resolve()] if opt("--profile") else [src.parent, src.parent.parent]
+    candidates = [Path(args.profile).resolve()] if args.profile else [src.parent, src.parent.parent]
     decisions = [*candidates, paths.data_dir()]
     prof_dir = next((c for c in candidates if (c / "RESUME-RULES.md").exists()), None)
     prof = read_profile(prof_dir)
     base = file_name(doc["name"], "Resume")
-    if opt("--suffix"):
-        base += "_" + re.sub(r"[^A-Za-z0-9]+", "_", opt("--suffix")).strip("_")
-    created = dt.datetime.strptime(opt("--meta-date"), "%Y-%m-%d") if opt("--meta-date") else None
-    if opt("--spacing") in OPEN and "--allow-short" not in args:
-        die(f"The layout {opt('--spacing')} is only for a short page that was agreed: --allow-short.")
-    keep_history = not opt("--out")
-    paper = (opt("--paper") or prof["paper"] or "letter").lower()
+    if args.suffix:
+        base += "_" + re.sub(r"[^A-Za-z0-9]+", "_", args.suffix).strip("_")
+    created = dt.datetime.strptime(args.meta_date, "%Y-%m-%d") if args.meta_date else None
+    if args.spacing in OPEN and not args.allow_short:
+        die(f"The layout {args.spacing} is only for a short page that was agreed: --allow-short.")
+    keep_history = not args.out
+    paper = (args.paper or prof["paper"] or "letter").lower()
 
-    short_ok = "--allow-short" in args
+    short_ok = args.allow_short
     if short_ok and not user_is_done(decisions):
         die("--allow-short is only for a page that holds every true fact. Ask the tick list first (docs/03, 'Lines that get a call') and write fuller lines from it. "
             "It brought nothing more, or the user wants to stop? Then add a line to DECISIONS.md with their words (\"..., the user wants to stop: ...\" works too):\n  " + FINISHED)
 
-    if "--publish" in args:
+    if args.publish:
         if not prof_dir:
             die("There is no RESUME-RULES.md next to the resume, so its numbers were not checked. Use --profile <data folder>.")
         word, pdf, note = ready_draft(draft, base, src)
@@ -1075,31 +1126,36 @@ def main():
         failed = [f"  {name}: {what}" for name, status, what in rows if status == "FAIL"]
         if failed:
             die("This draft does not pass the checks. Fix it in resume.md, build again, look at the page, then --publish.\n" + "\n".join(failed))
+        warning = None
         if keep_history:
             import compare
             problem, only_gaps = compare.still_open(live.parent, src, base)
-            if problem and not (only_gaps and user_is_done(decisions)):        # the user can end the questions, but not skip the critic
-                die(problem)
+            if problem and not (only_gaps and user_is_done(decisions)):        # their line excuses gaps, --skip-critic the critic
+                if not args.skip_critic:
+                    die(problem + "\nThe user has seen the page and wants it live as it is, without that? The same command with --skip-critic.")
+                warning = "the comparison found gaps that are still open" if only_gaps else "this page was not compared with an example"
             free([live / f.name for f in ready])
         moved = publish(ready, live, base, keep_history)
         for f in [*ready, draft / f"{base}.check"]:
             with contextlib.suppress(PermissionError):      # still open on the user's screen
                 f.unlink()
         print(f"Live now: {', '.join(f.name for f in ready)}" + (f"\nThe previous version is in {moved}" if moved else ""))
+        if warning:
+            print(f"WARNING: {warning}. It is live because of --skip-critic, which is for when the user asked for that. Tell them in plain words.")
         return
 
     record = {"source": fingerprint(src), "text": str(src), "passed": False, "paper": paper, "pages": allowed, "short": short_ok}
-    if "--no-pdf" in args:
+    if args.no_pdf:
         with tempfile.TemporaryDirectory() as tmp:
             tdocx = Path(tmp) / f"{base}.docx"
-            tier = opt("--spacing") or "normal"
+            tier = args.spacing or "normal"
             build_docx(doc, tdocx, tier, created, paper)
             made, = to_draft([tdocx], draft, base, {**record, "layout": tier})
         print(f"Draft: {made}\nNo PDF and no quality gate. Build again without --no-pdf before calling it done.")
         return
 
     value = lambda pages, fill, tier: worth(doc, pages, fill, tier, paper, allowed, short_ok)
-    order = [opt("--spacing")] if opt("--spacing") else sorted(LAYOUTS if short_ok else TIERS, key=lambda t: value(*estimate(doc, t, paper), t), reverse=True)[:3]      # Word is slow, so the likely ones only
+    order = [args.spacing] if args.spacing else sorted(LAYOUTS if short_ok else TIERS, key=lambda t: value(*estimate(doc, t, paper), t), reverse=True)[:3]      # Word is slow, so the likely ones only
     best = None  # (value, tier, result, text, fill)
     with tempfile.TemporaryDirectory() as tmp:
         for tier in order:
@@ -1137,7 +1193,7 @@ def main():
         built, moved = sorted((Path(tmp) / "best").iterdir()), None
         if created:
             scrub_pdf(Path(tmp) / "best" / f"{base}.pdf", doc, created)
-        if opt("--out"):
+        if args.out:
             moved, files = publish(built, live, base, keep_history), [live / f.name for f in built]
         else:
             files = to_draft(built, draft, base, {**record, "layout": tier, "count": res["pages"], "wraps": res["wraps"], "passed": not fails and bool(prof_dir)})
@@ -1178,7 +1234,7 @@ def main():
               "again, or open the PDF on screen, take a screenshot and look at it.")
     print("2. Read each line and ask \"so what?\". A half sentence that adds no fact goes (\"alongside leading the team\"). A short true line is better.\n"
           "3. Compare it with the closest example: <python> tools/compare.py --with first-job, hands-on, office or new-field. Then show the page to the user."
-          + ("" if opt("--out") else " This is a draft: the live resume only changes when the user approves it and you run this again with --publish."))
+          + ("" if args.out else " This is a draft: the live resume only changes when the user approves it and you run this again with --publish."))
     sys.exit(0)
 
 

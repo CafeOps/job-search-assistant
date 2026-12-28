@@ -29,7 +29,7 @@ go-ahead, ask again.
    your answers, and I start filling it in." Answers without a yes are not a yes.
    For a manual packet, put those answers at the top and say that many forms save as you go.
 5. Save the posting's full text next to the handoff, as `<company>-<req>-posting.md`. Pages disappear before interviews. For a job
-   from the digest the text is already in `<data>/scan/picks/`.
+   from the digest the text is already in `<data>/scan/picks/`, for one from a test run (`--dry`) in `<data>/scan/out/preview-<date>.ads.txt`.
 
 ## Browser readiness (first time only)
 

@@ -14,7 +14,7 @@ there." Without any AI, `scanner/start.py` finds jobs (README).
 
 One command, no git, and always the whole ZIP: the resume step needs `examples/`. The unzipped folder
 `job-search-assistant-main` is the kit. Leave it there.
-- Windows: `irm https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip -OutFile "$env:TEMP\jsa.zip"; Expand-Archive "$env:TEMP\jsa.zip" $env:USERPROFILE -Force`
+- Windows: `curl.exe -L https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip -o "$env:TEMP\jsa.zip"; Expand-Archive "$env:TEMP\jsa.zip" $env:USERPROFILE -Force`
 - Mac/Linux: `curl -L -o /tmp/jsa.zip <the same address> && unzip -oq /tmp/jsa.zip -d ~`
 
 ## Every session
@@ -62,7 +62,7 @@ Only one part wanted ("just my cover letter")? Go straight there. Otherwise ask 
    questions)` and `rules: deferred`.
 4. Draft `<data>/scanner-config.json` from the closest file in `examples/searches/` (`docs/06-daily-scan.md`). Look up the employers they'd love:
    `--find-employer "<name>"`. Run `--check-config`, and when it is fine `--dry` (5 to 15 minutes). Read the ads you want to recommend in
-   `<data>/scan/picks/`, then go through the results together and tune once. A list with fewer than five good jobs isn't done: widen the titles or the distance with the user.
+   `<data>/scan/out/preview-<date>.ads.txt`, then review the results together and tune once. Under five good jobs isn't done: widen the titles or the distance with the user.
 5. Finish intake phases 1, 3 and 4 (`docs/01-intake-interview.md`) with what is still open. Record `intake: quick start (phases 1, 3,
    4) YYYY-MM-DD` and `rules: deferred`. Then the daily email (stage 6).
 

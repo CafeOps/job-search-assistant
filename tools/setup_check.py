@@ -7,9 +7,10 @@ CLAUDE.md and GEMINI.md there, so an assistant that opens that folder finds the 
 Usage:
   python tools/setup_check.py                      # check, and show which data folder is in use
   python tools/setup_check.py --data-dir <path>    # choose the data folder (created if missing), then check
-  python tools/setup_check.py --check              # read-only: print the same report, write NOTHING
+  python tools/setup_check.py --check              # read-only: print the same report, write NOTHING, leave LinkedIn alone
 """
 import importlib.util
+import json
 import os
 import platform
 import re
@@ -62,12 +63,21 @@ def writable_target(data):
 NET_PROBES = ["https://www.linkedin.com", "https://boards-api.greenhouse.io", "https://www.example.com"]
 
 
-def net_ok():
+def linkedin_off(data):
+    """True when the user left LinkedIn out of the search. The words for "off" are the ones that the scan takes."""
+    try:
+        cfg = json.loads((data / "scanner-config.json").read_text(encoding="utf-8-sig"))
+        return str(cfg["linkedin"]["enabled"]).strip().lower() in ("false", "no", "off", "0", "")
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def net_ok(probes=NET_PROBES):
     """True when any of the job sources the scan uses (or example.com) answers within 5 seconds.
     Testing the real sources avoids false 'no network' answers on networks that filter example.com."""
     import urllib.error
     import urllib.request
-    for url in NET_PROBES:
+    for url in probes:
         try:
             req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=5) as r:
@@ -135,14 +145,14 @@ def probably_own_computer(data):
     return home_ok and writable_target(data) and not in_sandbox, in_sandbox
 
 
-def abilities(data, os_name):
+def abilities(data, os_name, linkedin=True):
     """Probe what this environment can do. Returns rows of (ability, answer, detail). Writes nothing."""
     rows = []
     rows.append(("Local file write (data folder)", "yes" if writable_target(data) else "NO", str(data)))
     rows.append(("Terminal", "yes", "this script is running"))
-    net = net_ok()
-    rows.append(("Network", "yes" if net else "NO", "a job source answered within 5 seconds"
-                 if net else "LinkedIn, Greenhouse and example.com did not answer in 5 seconds"))
+    net = net_ok() if linkedin else net_ok(NET_PROBES[1:])      # the first one is LinkedIn
+    asked = "LinkedIn, Greenhouse and example.com" if linkedin else "Greenhouse and example.com"
+    rows.append(("Network", "yes" if net else "NO", "a job source answered within 5 seconds" if net else f"{asked} did not answer in 5 seconds"))
     tty = sys.stdin is not None and sys.stdin.isatty()
     rows.append(("Interactive input", "yes" if tty else "NO",
                  "a person can type in this terminal" if tty else "no interactive terminal here"))
@@ -304,7 +314,8 @@ def main(argv=None):
     if not paths.is_chosen() and not data.exists():
         read_only = True        # nothing is written before the user has picked a folder
     os_name, rows, fixes = check(data, write=not read_only)
-    out = report(data, os_name, rows, fixes, abilities(data, os_name))
+    linkedin = "--check" not in argv and not linkedin_off(data)      # a look without writing, or LinkedIn left out: it isn't visited
+    out = report(data, os_name, rows, fixes, abilities(data, os_name, linkedin))
     if read_only:
         out += "\n(--check: read-only run. Nothing was written, no folder was created, SETUP.md was not updated.)\n"
     else:

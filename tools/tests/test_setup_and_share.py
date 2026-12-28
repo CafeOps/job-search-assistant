@@ -1,4 +1,6 @@
+import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -15,7 +17,7 @@ class SetupCheckTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             data = Path(d) / "not" / "yet"
             with mock.patch.dict(os.environ, {paths.ENV_VAR: str(data)}), \
-                    mock.patch.object(setup_check, "net_ok", lambda: False):
+                    mock.patch.object(setup_check, "net_ok", lambda *a: False):
                 setup_check.main(["--check"])
             self.assertFalse(data.exists())
             self.assertFalse((Path(d) / "not").exists())
@@ -95,6 +97,28 @@ class SetupCheckTests(unittest.TestCase):
                     mock.patch.object(setup_check, "word_installed", lambda name: None):
                 self.assertEqual([x for x in setup_check.check(home / "Documents", write=False)[2] if "daily programs" in x], [])
 
+    def test_linkedin_is_not_asked_with_check_or_when_it_is_off(self):
+        asked = []
+
+        def no_internet(request, timeout):
+            asked.append(request.full_url)
+            raise OSError("no internet in a test")
+
+        cases = (({}, [], True), ({}, ["--check"], False), ({"linkedin": {"enabled": False}}, [], False),
+                 ({"linkedin": {"enabled": "no"}}, [], False), ({"linkedin": {"enabled": True}}, [], True), ({"linkedin": None}, [], True))
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {paths.ENV_VAR: d}), \
+                mock.patch("urllib.request.urlopen", no_internet), mock.patch("builtins.print") as said:
+            for settings, words, linkedin in cases:
+                with self.subTest(settings=settings, words=words):
+                    (Path(d) / "scanner-config.json").write_text(json.dumps(settings), encoding="utf-8-sig")
+                    asked.clear()
+                    setup_check.main(words)
+                    self.assertEqual(any("linkedin.com" in url for url in asked), linkedin, asked)
+                    self.assertIn("https://www.example.com", asked)
+                    report = "\n".join(str(c.args[0]) for c in said.call_args_list if c.args)
+                    self.assertEqual("LinkedIn, Greenhouse and example.com did not answer" in report, linkedin)
+                    said.reset_mock()
+
     def test_check_with_data_dir_refused(self):
         with self.assertRaises(SystemExit):
             setup_check.main(["--check", "--data-dir", "x"])
@@ -140,6 +164,32 @@ class ShareTests(unittest.TestCase):
             self.skipTest("not a git checkout")
         r = subprocess.run(["git", "-C", str(share_kit.ROOT), "ls-files"], capture_output=True, text=True)
         self.assertEqual(sorted(share_kit.kit_files()), sorted(r.stdout.split("\n")[:-1]), "run: git ls-files > tools/kit_files.txt")
+
+
+class WorkflowTests(unittest.TestCase):
+    """What GitHub runs for the kit."""
+    WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+
+    def test_no_checkout_leaves_the_key_behind(self):
+        for file in sorted(self.WORKFLOWS.glob("*.yml")):
+            text = file.read_text(encoding="utf-8")
+            kept_off = re.findall(r"uses: actions/checkout@.*\n +with:\n +persist-credentials: false\n", text)
+            self.assertEqual(len(kept_off), text.count("uses: actions/checkout@"), file.name)
+
+    def test_a_release_waits_for_the_tests_with_the_add_ons(self):
+        jobs = (self.WORKFLOWS / "release.yml").read_text(encoding="utf-8").split("\njobs:\n")[1]
+        jobs = dict(zip(re.findall(r"^  (\w+):", jobs, re.M), re.split(r"^  \w+:.*\n", jobs, flags=re.M)[1:]))
+        needs = re.search(r"needs: \[?([\w, ]+)\]?", jobs["publish"]).group(1)
+        self.assertIn("addons", [name.strip() for name in needs.split(",")])
+        job = jobs["addons"]                    # this one job: the words of another one must not count for it
+        tests = re.search(r"^ +run: python -m unittest discover -s tools/tests$", job, re.M)
+        self.assertTrue(tests, "the job with the add-ons runs no tests")
+        for part in ("python-docx", "pypdf", "pypdfium2", "pillow"):
+            self.assertIn(f"'{part}'", job[:tests.start()])
+        self.assertIn("'keyring'", job)
+        for name, job in jobs.items():          # the job that makes the ZIP installs nothing from outside
+            if "make_release.sh" in job:
+                self.assertNotIn("pip_install", job, name)
 
 
 if __name__ == "__main__":

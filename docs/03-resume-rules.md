@@ -14,7 +14,7 @@ A resume is finished only when ALL of this is true. The builder checks what a sc
 - [ ] Every line fits (Rule 1), no word stands alone on a last line, no banned word (Rule 5).
 - [ ] The user confirmed every claim and every number (Rules 0 and 6). Nothing was added to fill the page.
 - [ ] You OPENED `preview/page-N.png` and went through the visual checklist.
-- [ ] A blind critic put the page next to the closest example, and no gap is left, or the user said that this is everything (step 5).
+- [ ] A blind critic put the page next to the closest example, and no gap is left, or the user said that this is everything (step 5), or asked for `--skip-critic` (step 7).
 - [ ] The user saw that page and approved it. Only then `--publish`.
 
 ## Rule 0. Source of truth
@@ -161,8 +161,10 @@ new lines to paste, and check the page with `tools/check_render.ps1` or `.sh`.
 6. **Show the user** the page image. Apply their corrections without re-arguing, then build again (the gate
    reruns).
 7. **Publish** what the user approved, with the same options as the last build: `<python> tools/build_resume.py <data>/resume/resume.md --publish`. The version before goes to `history/`.
+   The user has seen the page and wants it live without the comparison of step 5, or with its gaps? Add `--skip-critic` (also spelled `--user-approved`): it
+   warns and publishes. Only when they ask for that. Checks that FAIL still have to be fixed.
 8. **Record** in PROGRESS.md: `resume: approved YYYY-MM-DD (gate: automatic PASS, visual PASS, user approved): <paths>`. After `--allow-short`:
-   `(gate: short page agreed, visual PASS, user approved)`.
+   `(gate: short page agreed, visual PASS, user approved)`. After `--skip-critic`, when it warned: `(gate: automatic PASS, comparison skipped on the user's wish, visual PASS, user approved)`.
 
 No Word and no LibreOffice? The Word file is in `draft/`. The user opens it in Word, Google Docs or Pages and saves it as a PDF with the same name next to
 it. Do steps 4 and 5 on that, and when the user approves: `<python> tools/build_resume.py <data>/resume/resume.md --publish`.
@@ -183,7 +185,7 @@ words into `<data>/DECISIONS.md`:
 `YYYY-MM-DD | finished as it is, nothing more to add after the tick list: "<what they said>" | revisit when: a new job, course or project`
 (or `finished as it is, the user wants to stop: "..."`). Page under 85%, or lines too short? Build with `--allow-short`: it takes a roomier layout, so
 that a short page looks finished too. An answer to one narrow question ("no awards") is not that line. The critic still sees the page: that costs
-the user nothing.
+the user nothing. The line has no end date, so `--allow-short` keeps working with it. When a new job, course or project comes, ask again and take the old line out.
 
 ## In a chat, without files
 

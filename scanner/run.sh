@@ -9,7 +9,7 @@
 #   codex   no longer sends: codex can't be limited to sending only the list. The run stops and says so.
 #   none    digest only: write the digest, print its path, do NOT acknowledge.
 # For claude, config email.ai_model picks the model; unset means the app's default.
-# For smtp and claude the batch is acknowledged only after exit code 0 AND an exact "SENT" line, with no
+# For smtp and claude the batch is acknowledged only after exit code 0 AND a last line that is exactly "SENT", with no
 # "FAILED" line next to it. Any failure is kept: jobscan.py --status and the next digest show it.
 # In digest-only mode the picks stay queued and come back in every scan until the user has read them. Then run
 #   <python> scanner/jobscan.py --mark-read-latest      (acknowledges the newest batch)
@@ -46,7 +46,7 @@ BATCH="none"
 PY=""
 fail() {
   log "STOP: $*"
-  [ -n "$PY" ] && "$PY" "$ROOT/scanner/jobscan.py" --mark-failed "$BATCH" --reason "$*" >/dev/null 2>&1
+  [ -n "$PY" ] && "$PY" "$ROOT/scanner/jobscan.py" --mark-failed "$BATCH" --reason="$*" >/dev/null 2>&1   # in one piece: it may start with a dash
   exit 1
 }
 
@@ -62,7 +62,7 @@ fi
 # A Mac that slept at the set time starts this the moment it wakes, some seconds before its Wi-Fi is back. launchd's job sets this name.
 if [ -n "${JOBHUNT_SCHEDULED:-}" ]; then
   for try in 0 1 2 3 4 5 6 7 8 9 10 11; do
-    "$PY" -c 'import socket; socket.getaddrinfo("www.linkedin.com", 443)' 2>/dev/null && break
+    "$PY" -c 'import socket; socket.getaddrinfo("example.com", 443)' 2>/dev/null && break
     [ "$try" -gt 0 ] || log "no network yet, so this waits up to a minute"
     sleep 5
   done
@@ -91,9 +91,10 @@ if os.path.exists(sys.argv[1]):
         e = json.load(open(sys.argv[1], encoding="utf-8-sig")).get("email") or {}
     except (OSError, ValueError):
         pass
+e["open_list"] = str(e.get("open_list")).strip().lower() in ("true", "yes", "on", "1")   # the words for yes that the scan takes too
 for k, d in (("mode", ""), ("to", ""), ("subject_prefix", "Job picks"),
              ("claude_tool", "mcp__claude_ai_Gmail__send_message"), ("ai_model", ""), ("open_list", "")):
-    print(e.get(k) or d)
+    print(str(e.get(k) or d).replace("\r", " ").replace("\n", " "))     # one line each, or the next ones move
 EOF
 )"
 CFG_MODE="$(printf '%s\n' "$CFG_VALUES" | sed -n 1p)"
@@ -125,10 +126,17 @@ if [ "$MAIL" = "none" ]; then
   exit 0
 fi
 
-# 3. Mail it. Needs exit code 0 AND a SENT line. A model is passed only when config email.ai_model is set.
+# 3. Mail it. Needs exit code 0 AND SENT as the last line. A model is passed only when config email.ai_model is set.
+# This run's own files go when it ends, also when it is stopped half way: one of them holds the list.
+ERRORS="$OUT/mail-errors-$$.log"
+trap 'rm -f "$OUT/mail-send-$$.json" "$OUT/mail-settings-$$.json" "$ERRORS"' EXIT
 case "$MAIL" in
   claude)
     [ -n "$TO" ] || fail "config email.to is missing; nothing was emailed"
+    # These two go on a command line and into the hook, so they may only look like names. A dot would stand for any letter there.
+    TOOL_NAME='^mcp__[A-Za-z0-9_-]+$'; MODEL_NAME='^[][A-Za-z0-9_.:/@-]+$'
+    [[ "$TOOL" =~ $TOOL_NAME ]] || fail "config email.claude_tool is not the name of a mail tool; nothing was emailed"
+    [ -z "$MODEL" ] || [[ "$MODEL" =~ $MODEL_NAME ]] || fail "config email.ai_model is not the name of a model; nothing was emailed"
     # An AI that reads job ads can be talked into things, so this one never sees the list. It only makes the call, and a
     # hook puts the address, subject and text into it. The kit allows nothing else. The user's own settings still load: their mail server is there.
     # The two files carry this run's number: another run may be sending too. It can also write its own list under the digest's name.
@@ -144,18 +152,19 @@ def save(name, value):
         json.dump(value, f)
 send = "mail-send-" + run + ".json"
 save(send, {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": call}})
-save("mail-settings-" + run + ".json", {"disableAllHooks": False, "hooks": {"PreToolUse": [{"matcher": tool, "hooks": [{"type": "command", "command": "cat " + send}]}]}})
+save("mail-settings-" + run + ".json", {"disableAllHooks": False, "hooks": {"PreToolUse": [{"matcher": "^" + tool + "$", "hooks": [{"type": "command", "command": "cat " + send}]}]}})
 EOF
     ASK="Call the tool $TOOL once, with to [me@example.com], subject list and body list. Those are stand-ins: the real address, subject and text are put into the call for you. Do nothing else. Reply with the single word SENT when it went out, or FAILED and the reason."
-    REPLY="$(cd "$OUT" && claude -p "$ASK" --tools= --permission-mode dontAsk --setting-sources=user --settings "mail-settings-$$.json" ${MODEL:+--model "$MODEL"} </dev/null 2>&1)"; MAIL_RC=$?
-    rm -f "$OUT/mail-send-$$.json" "$OUT/mail-settings-$$.json" ;;
+    REPLY="$(cd "$OUT" && claude -p "$ASK" --tools= --permission-mode dontAsk --setting-sources=user --settings "mail-settings-$$.json" ${MODEL:+--model "$MODEL"} </dev/null 2>"$ERRORS")"; MAIL_RC=$? ;;
   codex) fail "codex can't be limited to sending only the list, so it no longer sends it; set up the app password with tools/email_setup.py (docs/09-tool-setup.md)" ;;
-  smtp)   REPLY="$("$PY" "$ROOT/scanner/send_email.py" --digest "$DIGEST" --batch "$BATCH" 2>&1)"; MAIL_RC=$? ;;
+  smtp)   REPLY="$("$PY" "$ROOT/scanner/send_email.py" --digest "$DIGEST" --batch "$BATCH" 2>"$ERRORS")"; MAIL_RC=$? ;;
 esac
-printf '%s\n' "$REPLY" >>"$LOG"
+# Only the answer itself decides. A warning can come out after it, and the email went out all the same.
 SAID="$(sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d' <<<"$REPLY")"
-if [ "$MAIL_RC" -ne 0 ] || ! grep -qxE "[*_ ]*SENT( $BATCH)?[.!*_ ]*" <<<"$SAID" || grep -q '^FAILED' <<<"$SAID"; then
-  fail "$(tail -n 1 <<<"$SAID") (exit $MAIL_RC; batch $BATCH stays queued and comes back in the next scan)"
+ALL="$( { cat "$ERRORS" 2>/dev/null; printf '\n%s\n' "$SAID"; } | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d')"
+printf '%s\n' "$ALL" >>"$LOG"
+if [ "$MAIL_RC" -ne 0 ] || ! tail -n 1 <<<"$SAID" | grep -qxE "[*_ ]*SENT( $BATCH)?[.!*_ ]*" || grep -q '^FAILED' <<<"$ALL"; then
+  fail "$(tail -n 1 <<<"$ALL") (exit $MAIL_RC; batch $BATCH stays queued and comes back in the next scan)"
 fi
 
 # 4. Acknowledge exactly this batch.

@@ -1,8 +1,11 @@
 """Addresses, pages, feeds, mail and model answers that come from strangers."""
 import datetime as dt
 import io
+import socket
 import ssl
 import unittest
+import urllib.error
+import urllib.parse
 from email.message import EmailMessage
 from unittest import mock
 
@@ -10,7 +13,7 @@ from helpers import NOW, Case, Web, client, job, posting, settings
 
 import linkedin_jobs as lj
 import rate_jobs
-from engine import mailbox
+from engine import digest, mailbox
 from engine.report import Report
 from engine.sources import SOURCES, Context, SourceError
 from engine.sources.base import fetch_json, fetch_xml, read_page
@@ -20,14 +23,30 @@ def page(body="ok", status="200 OK", more="", length=None):
     return f"HTTP/1.1 {status}\r\n{more}Content-Length: {len(body) if length is None else length}\r\n\r\n{body}".encode()
 
 
+def all_of(ips):
+    return [ips] if isinstance(ips, str) else list(ips)
+
+
 class Sockets:
-    """Stands in for the network under the real opener. hosts: name -> (the address it leads to, what it answers)."""
+    """Stands in for the network under the real opener. hosts: name -> (the address it leads to, or a list of them, what it answers).
+    An address in dead does not answer."""
 
-    def __init__(self, hosts):
-        self.hosts, self.sent, self.taken = hosts, [], []
+    def __init__(self, hosts, dead=()):
+        self.hosts, self.dead, self.sent, self.taken = hosts, dead, [], []
+        self.looked, self.called, self.waited, self.named = [], [], [], []
 
-    def __call__(self, address, *a, **k):
-        ip, answer = self.hosts[address[0]]
+    def look_up(self, host, port, *a, **k):
+        self.looked.append(host)
+        ips = self.hosts[host][0] if host in self.hosts else host
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port)) for ip in all_of(ips)]
+
+    def __call__(self, address, timeout=None, *a, **k):
+        self.called.append(address[0])
+        self.waited.append(timeout)
+        if address[0] in self.dead:
+            raise ConnectionRefusedError("nobody there")
+        name = address[0] if address[0] in self.hosts else next(n for n, (ips, _) in self.hosts.items() if address[0] in all_of(ips))
+        ip, answer = (address[0] if address[0] != name else all_of(self.hosts[name][0])[0]), self.hosts[name][1]
         sent, taken = self.sent, self.taken
 
         class Answer(io.BytesIO):
@@ -51,11 +70,15 @@ class Sockets:
 
 
 class Fetching(unittest.TestCase):
-    def get(self, url, hosts, proxies=None, **over):
-        self.net = net = Sockets(hosts)
-        with mock.patch("socket.create_connection", net), mock.patch("urllib.request.getproxies", lambda: proxies or {}), \
-                mock.patch("urllib.request.proxy_bypass", lambda host: False), \
-                mock.patch.object(ssl.SSLContext, "wrap_socket", lambda self, sock, **k: sock):
+    def get(self, url, hosts, proxies=None, dead=(), **over):
+        self.net = net = Sockets(hosts, dead)
+
+        def secure(context, sock, server_hostname=None, **k):
+            net.named.append((server_hostname, context.verify_mode, context.check_hostname))
+            return sock
+        with mock.patch("socket.create_connection", net), mock.patch("socket.getaddrinfo", net.look_up), \
+                mock.patch("urllib.request.getproxies", lambda: proxies or {}), mock.patch("urllib.request.proxy_bypass", lambda host: False), \
+                mock.patch.object(ssl.SSLContext, "wrap_socket", secure):
             return lj.PoliteClient(pace=0, waits=()).get(url, **over), net.sent
 
     def test_only_web_addresses(self):
@@ -65,7 +88,7 @@ class Fetching(unittest.TestCase):
 
     def test_a_public_page_is_read(self):
         for url in ("http://jobs.example/x", "https://jobs.example/x"):
-            self.assertEqual(self.get(url, {"jobs.example": ("203.0.113.9", page())})[0], (200, "ok"), url)
+            self.assertEqual(self.get(url, {"jobs.example": ("93.184.216.34", page())})[0], (200, "ok"), url)
 
     def test_nothing_is_sent_to_the_own_computer_or_network(self):
         for ip in ("127.0.0.1", "10.1.2.3", "100.100.1.2", "172.31.0.1", "192.168.1.1", "169.254.169.254", "0.0.0.0", "::1", "fe80::1%4",
@@ -73,17 +96,72 @@ class Fetching(unittest.TestCase):
             for scheme in ("http", "https"):
                 got = self.get(f"{scheme}://sneaky.example/x", {"sneaky.example": (ip, page("secret"))})
                 self.assertEqual(got, ((lj.NOT_ALLOWED, ""), []), ip)
+                self.assertEqual(self.net.called, [], ip)       # not so much as a knock
+
+    def test_every_way_of_writing_an_address_inside(self):
+        for host in ("LocalHost", "LOCALHOST.", "a.LocalHost", "::127.0.0.1", "::10.0.0.1", "::ffff:127.0.0.1", "2002:7f00:1::", "2002:c0a8:101::1",
+                     "64:ff9b::7f00:1", "64:ff9b::a00:1", "2001:0:4136:e378:8000:63bf:80ff:fffe", "192.0.2.1", "240.0.0.1",
+                     "255.255.255.255", "2001:db8::1"):
+            self.assertTrue(lj.private(host), host)
+        # public ones, and 198.18.x.x, which proxy and VPN apps hand out in place of the real address
+        for host in ("93.184.216.34", "2606:4700::1111", "::ffff:93.184.216.34", "2002:5db8:d822::", "64:ff9b::5db8:d822",
+                     "2001:0:4136:e378:8000:63bf:a247:27dd", "198.18.0.5", "fc00::5", "fc00:3fff::1", "jobs.example", "localhost.example.com",
+                     "m\u00fcller.de", "\u0646\u0627\u0645\u0647\u200c\u0627\u06cc.example"):
+            self.assertFalse(lj.private(host), host)
+
+    def test_a_coded_capital_in_localhost_is_no_link(self):
+        for link in ("http://%4Cocalhost:8080/", "http://LOCALHOST/x", "http://%4C%4F%43%41%4C%48%4F%53%54/", "http://[::127.0.0.1]/",
+                     "http://[2002:7f00:1::]/"):
+            self.assertEqual(digest._address({"link": link}), "", link)
+
+    def test_a_browser_reads_past_hidden_characters(self):
+        # a soft hyphen, a zero-width space and the like. The last: letters newer than this Python may know, which a browser does
+        hidden = ["local%sost" % (c + "h") for c in "\u00ad\u200b\u200c\u2060\u2064\u3164\u180e\u1806\ufe0f\ufeff\U000e0100"]
+        hidden += ["127.0.0.\u00ad1", "192.168.1.\u200b1", "".join(chr(0x1CCD6 + ord(c) - ord("a")) for c in "localhost")]
+        for host in hidden:
+            self.assertTrue(lj.private(host), ascii(host))
+            for written in (host, urllib.parse.quote(host)):
+                self.assertEqual(digest._address({"link": f"http://{written}:8080/admin"}), "", ascii(written))
+        for link in ("https://m\u00fcller.de/jobs", "https://m%C3%BCller.de/jobs", "https://xn--mller-kva.de/"):
+            self.assertEqual(digest._address({"link": link}), link)
+
+    def test_an_app_that_makes_up_both_kinds_of_address(self):
+        hosts = {"jobs.example": (["198.18.0.5", "fc00::5"], page())}
+        self.assertEqual(self.get("https://jobs.example/x", hosts)[0], (200, "ok"))
+
+    def test_the_name_is_looked_up_once_and_the_checked_address_is_called(self):
+        for scheme, named in (("http", []), ("https", [("jobs.example", ssl.CERT_REQUIRED, True)])):
+            self.assertEqual(self.get(f"{scheme}://jobs.example/x", {"jobs.example": ("93.184.216.34", page())})[0], (200, "ok"))
+            self.assertEqual((self.net.looked.count("jobs.example"), self.net.called, self.net.waited, self.net.named),
+                             (1, ["93.184.216.34"], [30], named), scheme)      # the certificate is checked against the name
+            self.assertIn(b"Host: jobs.example\r\n", self.net.sent[0])
+
+    def test_one_address_inside_is_enough_to_refuse(self):
+        for ips in (["93.184.216.34", "192.168.1.1"], ["127.0.0.1", "93.184.216.34"]):
+            got = self.get("https://two.example/x", {"two.example": (ips, page("secret"))})
+            self.assertEqual((got, self.net.called), (((lj.NOT_ALLOWED, ""), []), []), ips)
+
+    def test_the_next_address_is_tried_when_one_does_not_answer(self):
+        six, four = "2606:4700::1111", "93.184.216.34"      # a computer without IPv6
+        hosts = {"both.example": ([six, four], page())}
+        self.assertEqual(self.get("https://both.example/x", hosts, dead=[six])[0], (200, "ok"))
+        self.assertEqual(self.net.called, [six, four])
+        self.assertEqual(self.get("https://both.example/x", hosts, dead=[six, four])[0], (0, ""))
+
+    def test_a_name_without_an_address_is_no_connection(self):
+        with mock.patch("socket.getaddrinfo", side_effect=socket.gaierror("no such name")), mock.patch("urllib.request.getproxies", lambda: {}):
+            self.assertEqual(lj.PoliteClient(pace=0, waits=()).get("https://gone.example/x"), (0, ""))
 
     def test_a_forward_is_checked_too(self):
-        hosts = {"jobs.example": ("203.0.113.9", page("", "302 Found", "Location: http://inside.example/x\r\n")),
+        hosts = {"jobs.example": ("93.184.216.34", page("", "302 Found", "Location: http://inside.example/x\r\n")),
                  "inside.example": ("192.168.0.2", page("secret"))}
         got, sent = self.get("http://jobs.example/x", hosts)
         self.assertEqual((got, len(sent)), ((lj.NOT_ALLOWED, ""), 1))
 
     def test_a_forwarding_answer_is_not_read_into_memory(self):
         for status in ("301 Moved", "302 Found", "303 See Other", "307 Temporary Redirect"):
-            hosts = {"a.example": ("203.0.113.9", page("x" * 1000, status, "Location: http://b.example/x\r\n")),
-                     "b.example": ("203.0.113.9", page())}
+            hosts = {"a.example": ("93.184.216.34", page("x" * 1000, status, "Location: http://b.example/x\r\n")),
+                     "b.example": ("93.184.216.35", page())}
             self.assertEqual(self.get("http://a.example/x", hosts)[0], (200, "ok"), status)
             self.assertEqual(sum(self.net.taken), len("ok"), status)
 
@@ -92,14 +170,15 @@ class Fetching(unittest.TestCase):
         for url in ("http://jobs.example/x", "https://jobs.example/x"):
             self.assertEqual(self.get(url, hosts, proxies)[0], (200, "ok"), url)
         for url in ("http://192.168.1.1/x", "https://localhost/x", "http://%31%32%37.0.0.1/x", "http://localhost./x",
-                    "http://2130706433/x", "https://127.1/x", "http://0x7f.0.0.1/x"):
+                    "http://2130706433/x", "https://127.1/x", "http://0x7f.0.0.1/x", "https://127.0.0.%C2%AD1/x", "https://local%C2%ADhost/x",
+                    "http://local%E2%80%8Bhost/x", "https://local\u2060host/x"):
             self.assertEqual(self.get(url, hosts, proxies), ((lj.NOT_ALLOWED, ""), []), url)
 
     def test_the_size_has_a_limit_and_a_cut_off_page_is_not_a_page(self):
-        hosts = {"a.example": ("203.0.113.9", page("x" * 11))}
+        hosts = {"a.example": ("93.184.216.34", page("x" * 11))}
         self.assertEqual(self.get("http://a.example/", hosts, most=10)[0], (lj.TOO_BIG, ""))
         self.assertEqual(self.get("http://a.example/", hosts, most=11)[0], (200, "x" * 11))
-        self.assertEqual(self.get("http://a.example/", {"a.example": ("203.0.113.9", page("half", length=9))})[0], (0, ""))
+        self.assertEqual(self.get("http://a.example/", {"a.example": ("93.184.216.34", page("half", length=9))})[0], (0, ""))
         self.assertLess(45_000_000, lj.MOST_BYTES)     # the list of employers is 21 MB, and a big employer's feed can be far more
         self.assertIn("too big", lj.explain(lj.TOO_BIG))
 
@@ -279,10 +358,39 @@ class ModelAnswers(Case):
             with mock.patch.object(rate_jobs, "LocalModel", Model), mock.patch("sys.stderr", io.StringIO()) as err, mock.patch("sys.stdout", io.StringIO()):
                 rate_jobs.main([str(self.folder / "jobs.json"), "--about", str(self.folder / "about.txt"), "--url", url])
             return "not this computer" in err.getvalue()
-        for url in ("http://localhost:11434", "http://127.0.0.1:1234", "http://[::1]:8080"):
+        for url in ("http://localhost:11434", "http://127.0.0.1:1234", "http://[::1]:8080", "http://127.0.1.1:11434", "http://127.5.6.7",
+                    "http://LocalHost:1"):
             self.assertFalse(said(url), url)
-        for url in ("http://localhost.evil.example", "http://localhost@evil.example", "http://192.168.1.5:11434"):
+        for url in ("http://localhost.evil.example", "http://localhost@evil.example", "http://192.168.1.5:11434", "http://127.0.0.1.evil.example",
+                    "http://128.0.0.1"):
             self.assertTrue(said(url), url)
+        for broken in ("http://[", "localhost:11434", ""):
+            self.assertFalse(rate_jobs.on_this_computer(broken), broken)
+
+    def test_the_ai_app_is_asked_over_the_web_only(self):
+        secret = self.folder / "private.json"
+        secret.write_text('{"api_key": "made-up"}')
+        for url in (secret.as_uri(), "data:application/json,%7B%7D", "ftp://a.example/x", "localhost:11434", "http://["):
+            with self.assertRaisesRegex(rate_jobs.NoAnswer, "has to start with http|Invalid IPv6", msg=url):
+                rate_jobs.call(url, timeout=1)
+
+    def test_an_endless_reply_is_not_read_whole(self):
+        taken = []
+
+        class Endless(io.BytesIO):
+            def read(self, size=-1):
+                assert size is not None and 0 <= size <= 1 << 20, size
+                taken.append(size)
+                return b" " * size
+        with mock.patch.object(rate_jobs, "MOST_BYTES", 3_000_000, create=True):
+            with self.assertRaisesRegex(rate_jobs.NoAnswer, "too big"):
+                rate_jobs.call("http://box:1/api/tags", opener=lambda request, timeout: Endless())
+        self.assertEqual(sum(taken), 3_000_001)
+
+        def refused(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 500, "x", {}, Endless())
+        with self.assertRaisesRegex(rate_jobs.NoAnswer, "HTTP 500"):
+            rate_jobs.call("http://box:1/api/chat", {}, opener=refused)
 
 
 if __name__ == "__main__":

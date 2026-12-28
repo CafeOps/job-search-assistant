@@ -48,12 +48,12 @@ connected in their app. Browser control needs the readiness test below.
    Job ads are written by strangers, so the AI never reads the list. It starts without tools for files or commands and
    only makes the send call. A hook (a fixed step that Claude Code runs before the call) puts the address from the
    settings, the subject and the list into it. The kit approves no other tool call. It uses the default model unless
-   `email.ai_model` is set. Picks count as sent only when the command exits cleanly and prints exactly `SENT`.
+   `email.ai_model` is set. Picks count as sent only when the command exits cleanly and the last line it prints is exactly `SENT`.
 
    Prove it once before you rely on it. Gmail working in the chat doesn't prove the command-line run has it.
    First, in a fresh PowerShell or Terminal, check that the command exists (`Get-Command claude`, Mac
    `which claude`): the scheduled task can only run what is on the PATH. Then do one approved real run
-   (`scanner\run.ps1 -Mail claude`) and look at the email. It fails safe: with no `SENT` line it stops with a
+   (`scanner\run.ps1 -Mail claude`) and look at the email. It fails safe: without `SENT` as the last line it stops with a
    failure that `--status` and the next digest show, and the picks stay queued. If it fails, use the app password.
 
    **ChatGPT (Codex) can't send the daily email.** `codex exec` can't be held to sending only this list, so words in

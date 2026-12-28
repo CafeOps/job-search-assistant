@@ -12,6 +12,8 @@ Set it once with:  python tools/setup_check.py --data-dir <path>
 """
 import json
 import os
+import re
+import shlex
 import shutil
 import sys
 import sysconfig
@@ -131,9 +133,22 @@ def pip_install(*names):
 
 
 def as_line(*parts):
-    """A command as a line to copy. PowerShell needs an & in front of a path in quotes."""
-    line = " ".join(f'"{x}"' if " " in str(x) else str(x) for x in parts)
-    return "& " + line if os.name == "nt" and line.startswith('"') else line
+    """A command as a line to paste into PowerShell (Windows) or bash and zsh (Mac, Linux). A part with a sign that means something to the
+    shell goes in quotes: double ones where they are enough, else single ones, in which nothing is run. PowerShell needs an & before a quote."""
+    windows = os.name == "nt"
+    line = " ".join(_quoted(str(x), windows) for x in parts)
+    return "& " + line if windows and line.startswith(('"', "'")) else line
+
+
+def _quoted(word, windows):
+    if re.fullmatch(r"[\w.:\\/=+-]+" if windows else r"[\w.:/=+-]+", word):
+        return word
+    # These are still read inside double quotes. PowerShell takes the curly quotes for quotes too.
+    if not re.search('[$`"\u201c\u201d\u201e]' if windows else r'[$`"\\!]', word):
+        return f'"{word}"'
+    if windows:
+        return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", word) + "'"
+    return shlex.quote(word)
 
 
 def pip_line(*names):

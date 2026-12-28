@@ -1,8 +1,10 @@
 """Tests for tools/compare.py and the example resumes it uses. No Word, no picture and no network needed."""
 import datetime as dt
+import io
 import json
 import os
 import re
+import shlex
 import sys
 import tempfile
 import unittest
@@ -317,6 +319,32 @@ class Verdict(unittest.TestCase):
         self.assertEqual(compare.scores("Page one (1-5): 4 3 4 5 5. Page two (1 to 5): 5 5 5 4 4."), [[4, 3, 4, 5, 5], [5, 5, 5, 4, 4]])
         for text in ("the first one is better", "one 5 5 5, two 4 4 4", "one 9 9 9 9 9, two 8 8 8 8 8"):
             self.assertEqual((self.scores(text)[0], compare.scores(text)), (1, None), text)
+
+    def test_an_option_that_is_not_known_says_so(self):
+        """A typo in --letter used to compare the resume instead, without a word."""
+        self.built()
+        with mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+            said = self.run_compare("--with", "office", "--leter", "acme.md")
+        self.assertNotIn("Give this brief", said)
+        self.assertIn("--leter", errors.getvalue())
+        self.assertIn("Two times five scores", self.scores_typed("--scores"))
+        self.assertIn("python tools/compare.py --with office", self.run_compare("--help"))
+
+    def scores_typed(self, *args):
+        (self.folder / "comparison.json").write_text(json.dumps({"mine": "one", "with": "office", "letter": "", "round": 1}), encoding="utf-8")
+        return self.run_compare(*args)
+
+    def test_the_commands_of_the_guides_are_understood(self):
+        """Every command of the two tools that a guide shows, word for word, with something typed for each <placeholder>."""
+        parsers = {"build_resume.py": builder.build_parser(), "compare.py": compare.build_parser()}
+        found = []
+        for file in [*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md"), *(ROOT / "examples").rglob("*.md")]:
+            for code in re.findall(r"`([^`\n]+)`", file.read_text(encoding="utf-8")):
+                for script, rest in re.findall(r"tools/(build_resume\.py|compare\.py)(.*)", code):
+                    with self.subTest(f"{file.name}: {code}"):
+                        parsers[script].parse_args(shlex.split(re.sub(r"<[^>]*>", "x", rest)))
+                    found.append(script)
+        self.assertTrue(found.count("build_resume.py") > 5 and found.count("compare.py") > 1, found)
 
     def test_the_brief_does_not_say_whose_page_it_is(self):
         words = (compare.BRIEF + str(compare.LETTER) + str(compare.POINTS) + str(compare.SHOWN) + str(compare.WORDS)).lower()

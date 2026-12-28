@@ -9,8 +9,10 @@ Usage:
 The examples: first-job, hands-on, office, new-field. examples/benchmarks/README.md says which one is the closest.
 It covers names and contact lines, calls the pages "one" and "two", and prints the brief for a critic who doesn't know which is which.
 Without the two picture add-ons (pypdfium2, pillow) it compares the words only.
-build_resume.py --publish needs a comparison of this page. Only the user's own words can end it with a gap left (docs/03, "Done when").
+build_resume.py --publish needs a comparison of this page. Only the user's own words can end it with a gap left (docs/03, "Done when"),
+and only their wish to publish without it skips it (build_resume.py --publish --skip-critic).
 """
+import argparse
 import json
 import random
 import re
@@ -267,20 +269,31 @@ def still_open(folder, resume, name):
     return None, False
 
 
+def build_parser():
+    """The options that the docstring explains. An option without its value becomes "", and main() says what is missing."""
+    p = argparse.ArgumentParser(prog="compare.py", add_help=False, allow_abbrev=False)
+    p.add_argument("-h", "--help", action="store_true")
+    p.add_argument("--with", dest="example", nargs="?")
+    for name in ("--letter", "--file", "--scores"):
+        p.add_argument(name, nargs="?", const="")
+    return p
+
+
 def main():
-    args = sys.argv[1:]
-    opt = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else None
-    letter = Path(opt("--letter") or "").resolve() if "--letter" in args else None
+    args = build_parser().parse_args(sys.argv[1:])
+    if args.help:
+        return print(__doc__)
+    letter = None if args.letter is None else Path(args.letter).resolve()
     if letter and not letter.is_file():
         builder.die("--letter needs the file with the letter's text, like <data>/cover-letters/acme.md")
-    file = Path(opt("--file") or "").resolve() if "--file" in args else None
+    file = None if args.file is None else Path(args.file).resolve()
     if file and not file.is_file():
         builder.die("--file needs the text of the resume you mean, like <data>/resume/resume-salon.md")
-    if opt("--scores"):
-        return verdict(opt("--scores"), letter)
-    if opt("--with") not in FOLDERS:
+    if args.scores is not None:
+        return verdict(args.scores, letter)
+    if args.example not in FOLDERS:
         builder.die("Which example is the closest? --with\n" + "\n".join(f"  {name:<11}{when}" for name, when in WHEN.items()))
-    compare(opt("--with"), letter, file)
+    compare(args.example, letter, file)
 
 
 if __name__ == "__main__":

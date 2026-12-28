@@ -1,6 +1,7 @@
 import hashlib
 import sys
 import tempfile
+import tracemalloc
 import unittest
 import zipfile
 from pathlib import Path
@@ -168,6 +169,49 @@ class WordFile(unittest.TestCase):
             word_file(file, '<w:tbl><w:tblPr><w:tblStyle w:val="Box"/></w:tblPr><w:tr><w:tc><w:p>' + run("home address") + "</w:p></w:tc></w:tr></w:tbl>", word__styles=styles)
             self.assertIn("home address", self.looked(file, 1))
             word_file(file, "<w:p>" + run("Ana Lopez") + "</w:p>", word__styles=styles)
+            self.looked(file, 0)
+
+    def test_a_small_file_that_unpacks_to_a_huge_one_is_not_opened_up(self):
+        w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+        part = lambda tag, megabytes: f"<w:{tag} {w}>" + " " * (megabytes * 1024 * 1024) + f"</w:{tag}>"
+        with tempfile.TemporaryDirectory() as t:
+            file = Path(t) / "Ana_Resume.docx"
+
+            def packed(**parts):
+                with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as z:
+                    z.writestr("word/document.xml", parts.pop("document", part("document", 0)))
+                    for name, text in parts.items():
+                        z.writestr(f"word/{name}.xml", text)
+            packed(document=part("document", 11))
+            self.assertLess(file.stat().st_size, 100_000)
+            self.assertIn("more than 10 MB", self.looked(file, 1))
+            packed(styles=part("styles", 11))
+            self.assertIn("more than 10 MB", self.looked(file, 1))
+            packed(**{f"header{n}": part("hdr", 9) for n in range(4)})          # each one is small enough, all of them are not
+            self.assertIn("more than 10 MB", self.looked(file, 1))
+            packed(document=part("document", 9))          # a very big file of an honest kind is still read
+            self.looked(file, 0)
+            with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as z, z.open("word/document.xml", "w") as f:
+                for _ in range(100):
+                    f.write(b" " * (1024 * 1024))
+            tracemalloc.start()
+            try:
+                self.looked(file, 1)
+                self.assertLess(tracemalloc.get_traced_memory()[1], 60 * 1024 * 1024)          # not all 100 MB were unpacked
+            finally:
+                tracemalloc.stop()
+
+    def test_a_part_that_is_packed_in_another_way_is_not_unpacked(self):
+        """Python before 3.13 unpacks all of a bzip2 or LZMA part at once, however little is asked for. Word writes neither."""
+        with tempfile.TemporaryDirectory() as t:
+            file = Path(t) / "Ana_Resume.docx"
+            for method in (zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA):
+                with self.subTest(method):
+                    with zipfile.ZipFile(file, "w", method) as z:
+                        z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>')
+                    self.assertIn("could not be looked into", self.looked(file, 1))
+            with zipfile.ZipFile(file, "w", zipfile.ZIP_STORED) as z:
+                z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>')
             self.looked(file, 0)
 
     def test_a_clean_file_and_a_file_that_is_no_word_file(self):
