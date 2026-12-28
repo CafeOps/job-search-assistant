@@ -47,8 +47,21 @@ jobs:
         run: python -m unittest discover -s tools/tests
       - name: The password store installs too
         run: python -c "import subprocess, sys; sys.path.insert(0, 'tools'); import paths; sys.exit(subprocess.call(paths.pip_install('keyring')) or subprocess.call([sys.executable, '-c', 'import keyring']))"
+  windows:                      # both suites where most people start it. One step each: PowerShell only reports the last command of a step
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Scanner tests
+        run: python -m unittest discover -s scanner/tests
+      - name: Tool tests
+        run: python -m unittest discover -s tools/tests
   publish:
-    needs: [build, addons]
+    needs: [build, addons, windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:                # only this job may sign and write, and it runs none of the code above

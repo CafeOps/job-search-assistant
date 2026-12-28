@@ -30,6 +30,8 @@ docs/architecture.md
 docs/assets/badge-license.svg
 docs/assets/badge-search.svg
 docs/assets/badge-systems.svg
+docs/assets/before-after-phone.png
+docs/assets/before-after.png
 docs/assets/jobs-dark.png
 docs/assets/jobs-light.png
 docs/assets/resume.png
@@ -45,10 +47,13 @@ docs/persona/7-interview-prep.md
 docs/persona/README.md
 docs/persona/work-assistant-prompts.md
 examples/benchmarks/README.md
+examples/benchmarks/first-job/NUMBERS.md
 examples/benchmarks/first-job/preview/page-1.png
 examples/benchmarks/first-job/resume.md
+examples/benchmarks/hands-on/NUMBERS.md
 examples/benchmarks/hands-on/preview/page-1.png
 examples/benchmarks/hands-on/resume.md
+examples/benchmarks/new-field/NUMBERS.md
 examples/benchmarks/new-field/cover-letter.md
 examples/benchmarks/new-field/preview/letter.png
 examples/benchmarks/new-field/preview/page-1.png
@@ -92,6 +97,11 @@ examples/searches/software-and-data-remote.json
 examples/searches/student-and-first-job.json
 examples/searches/teacher-england.json
 examples/searches/warehouse-and-driving-canada.json
+prompts/1-resume.md
+prompts/2-screen-job.md
+prompts/3-cover-letter.md
+prompts/4-interview-prep.md
+prompts/5-linkedin-and-messages.md
 scanner/config.example.json
 scanner/engine/__init__.py
 scanner/engine/contracts.py

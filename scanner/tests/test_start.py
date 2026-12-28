@@ -866,6 +866,7 @@ class Conversation(Case):
             return out.getvalue()
         before = said().split("WHICH FOLDER?")[0].strip().split("\n")
         self.assertEqual((before[0], len(before)), ("Hello! Let's find you some jobs.", 3))
+        self.assertIn("it asks LinkedIn about a place or employer you type", before[2])
         (self.folder / "scanner-config.json").write_text("{}", encoding="utf-8")        # not a new user any more
         self.assertNotIn("Hello", said())
 

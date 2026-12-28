@@ -37,6 +37,12 @@ A letter is one case with one or two deep proofs, each tied to this employer. It
 ## Rules
 
 - Every sentence traces to STORIES, NUMBERS or PROFILE (AGENTS.md rule 1). Numbers keep their status word.
+- Every number about the user has a confirmed row in `<data>/NUMBERS.md`, also one written as a word ("six clinics"). `--letter` refuses the letter
+  otherwise. Only a letter wanted? Write the numbers they confirm there first. Fine without a row: dates, "7 years' experience" when the resume's
+  dates show at least that (not "in 3 months": that is a result), the req number, the pay they ask for ("my expected salary is ..."), when they can
+  start ("I can start in 2 weeks"), and what the ad says, worded as theirs ("your 18 clinics", "you ask for 3 years"). Save the ad as
+  `<data>/applications/<company>-<req>-posting.md`, and the letter may name its numbers, with the same word after them ("18 clinics"), in a sentence
+  that doesn't say I, my or we. The `<company>` of the file's name is the employer, written out: `care-uk-4471.md` is Care UK.
 - Don't repeat resume bullets word for word. Add the how and why the bullet had no room for.
 - The same title layer and contact line as the resume.
 - Address a named person only if the posting names one. Otherwise "Dear Hiring Manager".
@@ -55,7 +61,7 @@ whole letter against the posting each time anyway.
 - Text: `<data>/cover-letters/<company>-<req>.md`.
 - A form's text box: plain text, no formatting. Check the character limit, paste, then re-read the breaks.
 - An upload: `<python> tools/build_resume.py --letter <data>/cover-letters/<company>-<req>.md` makes the Word file and the PDF in
-  the look of the resume, checks length and banned words, and renders the page. Look at it. No Python packages? Give the user the text
+  the look of the resume, checks length, numbers and banned words, and renders the page. Look at it. No Python packages? Give the user the text
   to paste into their word processor.
 - **Compare it before the user sees it as finished:** `<python> tools/compare.py --with office --letter <the same file>` (`new-field` when the letter
   explains a change). A blind critic scores it next to a proven letter, as for the resume (`../03-resume-rules.md`, step 5), until it holds up or the

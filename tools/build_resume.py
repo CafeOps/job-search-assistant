@@ -8,10 +8,11 @@ Usage:
            --paper a4|letter (default: the "Paper:" line in RESUME-RULES.md, else letter, for the US and Canada)
            --publish (the user has approved the draft: it becomes the live resume. Refused while a check fails)
            --skip-critic (with --publish, when the user wants the page without the blind comparison of compare.py. It warns. Also --user-approved)
-           --allow-short (a thin page or short lines may pass, only after the user said there is nothing more to tell: docs/03)
+           --allow-short (a thin page may pass, only after the user said there is nothing more to tell: docs/03)
   <python> tools/build_resume.py --letter <data>/cover-letters/<company>.md     a one-page letter that matches the resume. The file holds
            only the letter's text, with an empty line between paragraphs. Name and contact line come from resume.md. Exits 1 while it has
-           a banned word, an open [placeholder], a sentence from an example, more than 350 words or a second page.
+           a banned word, an open [placeholder], a number that isn't confirmed in NUMBERS.md, a sentence from an example, more than 350 words
+           or a second page.
   <python> tools/build_resume.py --check-docx <file.docx>     before a Word file the user made goes to an employer: comments, tracked
            changes, hidden text, files inside and the names in its properties. It only reads. Exits 1 when an employer could find something.
 
@@ -66,9 +67,9 @@ OPEN = {  # only with --allow-short: every true fact is on the page, and it shou
     "wide": dict(body=11.5, after=6.5, section=31, role=20, lr=0.6, tb=1, line=1.3, name=28),
 }
 LAYOUTS = {**TIERS, **OPEN}
-FULL, TOO_FULL, LINE = 0.85, 0.96, 0.75      # how much of the last page and of each line has to be used
+FULL, TOO_FULL = 0.85, 0.96                  # how much of the last page has to be used
 SECOND = 0.5                                  # the last page of a resume with two pages
-EDGE, GOOD_EDGE = 0.85, 0.9                   # how far the bullets run to the right on average: less than the first fails, less than the second is weak
+THIN_LINE = 0.5                               # a bullet shorter than half a line says little. It is only weak: nobody has to fill a line
 INDENT = 0.2
 # How wide each letter of the font is, in 1/2048 of its size. So a script can tell how much of a line a bullet fills, without Word.
 _WIDTHS = {452: "'", 463: " ", 470: "il", 490: "j", 511: ",\u2019", 516: "I", 517: ".", 548: ":;", 621: "()", 625: "f", 627: "-", 653: "J", 667: "!", 686: "t", 714: "r", 791: "/\\", 801: "s", 809: "z",
@@ -82,9 +83,12 @@ DEFAULT_BANNED = ["leveraged", "spearheaded", "streamlined", "seamless", "seamle
                   # words that fill a line and say nothing
                   "ensuring", "in a timely manner", "as needed", "on a daily basis", "a wide range of", "a variety of", "fast-paced", "successfully", "effectively",
                   "efficiently", "high-quality", "detail-oriented", "hardworking", "hard-working", "team player"]
-MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
-         r" \d{4}")
-DATE_RE = re.compile(rf"^(({MONTH}|\d{{4}}) to ({MONTH}|\d{{4}}|Present)|(?:Expected )?(?:{MONTH}|\d{{4}})|In progress|Paused)$", re.I)
+_MONTHS = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+MONTH = _MONTHS + r" \d{4}"
+SEASONS = {"spring": 2, "summer": 5, "autumn": 8, "fall": 8, "winter": 0}          # the first of its three months, January is 0
+_SEASON = rf"(?:{'|'.join(SEASONS)})s?"          # "Summers 2025 and 2026"
+_STINT = rf"(?:{_MONTHS} to {MONTH}|(?:{MONTH}|\d{{4}}) to (?:{MONTH}|\d{{4}}|Present))"          # "May to Sep 2025" is one summer
+DATE_RE = re.compile(rf"^({_STINT}(?:, {_STINT})*|{_SEASON} \d{{4}}(?:(?:, | and )\d{{4}})*|(?:Expected )?(?:{MONTH}|\d{{4}})|In progress|Paused)$", re.I)
 PAPER = {"letter": (8.5, 11), "a4": (8.27, 11.69)}       # inches
 
 
@@ -343,6 +347,12 @@ def build_docx(doc, path, tier="normal", created=None, paper="letter"):
 BLOCKED = " Word is on this computer? Then a sandbox may be blocking it: ask the user, and run the same command outside the sandbox." if sys.platform == "win32" else ""
 
 
+def wrapped(said):
+    """Word's "lines<tab>last line<tab>first words" -> [first words, lines, last line]"""
+    m = re.match(r"(\d+)\t([^\t]*)\t(.*)", said)
+    return [m[3], int(m[1]), m[2].strip()] if m else said
+
+
 def make_pdf(docx_path, pdf_path):
     """Returns dict(ok, pages, wraps, how). wraps lists paragraphs that run onto a second line (Word only)."""
     if sys.platform == "win32":
@@ -351,7 +361,10 @@ def make_pdf(docx_path, pdf_path):
               "foreach($p in $d.Paragraphs){$t=$p.Range.Text.Trim();if(!$t){continue};"
               "$a=$p.Range.Characters.First;$b=$p.Range.Characters.Last;"
               "if(($a.Information(10) -ne $b.Information(10)) -or ($a.Information(3) -ne $b.Information(3))){"
-              "Write-Output ('WRAP='+$t.Substring(0,[Math]::Min(70,$t.Length)))}};"
+              "$n=$p.Range.ComputeStatistics(1);$lo=$p.Range.Start;$e=$p.Range.End-1;$z=$d.Range($e-1,$e);$line=$z.Information(10);$page=$z.Information(3);$hi=$e-1;"
+              "while($lo -lt $hi){$m=[int][Math]::Floor(($lo+$hi)/2);$c=$d.Range($m,$m+1);if($c.Information(10) -eq $line -and $c.Information(3) -eq $page){$hi=$m}else{$lo=$m+1}};"
+              "$tail=$d.Range($lo,$e).Text -replace '\\s+',' ';"
+              "Write-Output ('WRAP='+$n+[char]9+$tail+[char]9+$t.Substring(0,[Math]::Min(70,$t.Length)))}};"
               "$d.ExportAsFixedFormat($env:JHA_PDF,17);Write-Output ('PAGES='+$d.ComputeStatistics(2))}"
               "catch{Write-Output ('ERR='+$_.Exception.Message)}"
               "finally{if($d){$d.Close(0)|Out-Null};if($w){$w.Quit()|Out-Null}}")
@@ -361,7 +374,7 @@ def make_pdf(docx_path, pdf_path):
             m = re.search(r"PAGES=(\d+)", out)
             if m and pdf_path.exists():
                 return dict(ok=True, pages=int(m.group(1)), how="Microsoft Word",
-                            wraps=[w.strip() for w in re.findall(r"WRAP=(.*)", out)])
+                            wraps=[wrapped(w.strip()) for w in re.findall(r"WRAP=(.*)", out)])
         except Exception:
             pass
     soffice = paths.libre_office()
@@ -483,19 +496,287 @@ def publish(built, live, base, archive=True):
 
 PERCENT = re.compile(r"\s?(?:%|per\s?cent\b)", re.I)
 MONEY = re.compile(r"[$\u00a3\u20ac\u00a5\u20b9]|\b(?:USD|CAD|AUD|NZD|GBP|EUR|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|INR|SGD|HKD|ZAR|JPY|kr|Rs)\b|\b(?:dollar|pound|euro|franc|rupee)", re.I)
-FIGURE = re.compile(r"(?<![\w./])\d[\d,]*(?:\.\d+)?(?![\d/]|[A-Za-z]{2})")        # not the 3 in "S3", not "24/7"
-# A number that belongs to a name: "I-9", "W-2s", "H-1B", "COVID-19", "ISO 9001:2015", "Microsoft 365", "Class 1 licence", "Tier 2". Not the first word: "Managed 14".
-NAMED = re.compile(r"(?<![\w-])(?:[A-Z]{1,6}-\d+[sAB]?(?![\w%]|,\d)|ISO(?:/IEC)?[ -]\d+)(?::\d{4})?|(?<=\s)[A-Z][\w+.-]*\s+\d[\d.]*(?![\d%]|,\d|\s*(?:percent|hours?|people|staff|employees|sites|days|weeks|months|years))")
-# Forms and plans that are called by a number, and a year that says when: "401(k) plans", "1099 forms", "the 2025 audit".
-KNOWN = re.compile(r"\b40[13]\s?\(?[kb]\b\)?|\b501\s?\(c\)(?:\s?\(\d+\))?|\b(?:1040|1099)s?\b(?=\s+(?:form|return|filing|contractor|statement)s?\b)|\bform\s+\d+\b|"
-                   r"\b(?:19|20)\d\d\s+to\s+(?:(?:19|20)\d\d|present)\b|"
-                   rf"(?:\b(?:in|since|during|throughout|before|until|after|by|the|early|late|spring|summer|fall|autumn|winter|season|(?:all|half|start|end|rest|spring|summer|fall|autumn|winter)\s+of)\s+|\(|,\s*|\b{MONTH[:-6]}\s+)(?:19|20)\d\d\b(?!\s+(?:people|staff|employees|customers|patients|hours|orders|units))", re.I)
+FIGURE = re.compile(r"(?<![\w./])\d[\d,]*(?:\.\d+)?(?![\d/]|(?!(?:yrs?|hrs?|mins?|bn|km)\b)[A-Za-z]{2})")    # not the 3 in "S3", not "24/7". "15yrs" counts
+_SMALL = "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBER_WORDS = {**{w: n for n, w in enumerate(_SMALL, 2)}, **{w: n * 10 for n, w in enumerate(_TENS, 2)}, "one": 1}
+_ONES = rf"(?:(?:{'|'.join(_TENS)})(?:[- ](?:one|{'|'.join(_SMALL[:8])}))?|{'|'.join(sorted(_SMALL, key=len, reverse=True))})"
+_BIG = r"(?:hundred|thousand|million)"
+# "six", "twenty-five", "a hundred", "forty thousand", "two hundred and fifty": one number each
+_LARGE = rf"(?:{_ONES}|one|a(?=[- ]{_BIG}))(?:[- ]{_BIG}\b)+(?:(?:[- ]and)?[- ](?:{_ONES}|one)(?![\w])(?:[- ]{_BIG}\b)*)?"
+WORD_NUMBER = rf"(?<![\w-])(?:{_LARGE}|{_ONES}(?![\w]))"
+UNIT = (r"(?:years?|yrs?|months?|weeks?|days?|hours?|minutes?|shifts?|evenings?|nights?|weekends?|people|persons?|staff|employees?|colleagues?|members?|hires?|starters?|"
+        r"trainees?|apprentices?|volunteers?|drivers?|nurses?|technicians?|engineers?|teachers?|students?|pupils?|children|residents?|patients?|clients?|customers?|guests?|"
+        r"tables?|orders?|calls?|tickets?|cases?|claims?|files?|stores?|shops?|sites?|locations?|clinics?|offices?|branch(?:es)?|depots?|warehouses?|schools?|wards?|"
+        r"kitchens?|teams?|crews?|lines?|departments?|count(?:y|ies)|countr(?:y|ies)|vans?|trucks?|vehicles?|beds?|rooms?|projects?|procedures?|suppliers?|per ?cent|"
+        r"stylists?|barbers?|cashiers?|cooks?|chefs?|baristas?|servers?|managers?|supervisors?|agents?|analysts?|developers?|assistants?|cleaners?|carers?|"
+        r"guards?|officers?|operators?|mechanics?|electricians?|welders?|porters?|interns?|contractors?|vendors?|users?|devices?|machines?|computers?|"
+        r"invoices?|reports?|pallets?|parcels?|deliveries|delivery|drops?|chairs?|units?|accounts?|languages?|awards?|dollars?|pounds?|euros?|covers?|meals?)")
+# More that is counted in words, like "nine hospitals". Not in UNIT: after a year they are no count ("led 2025 product launches")
+_THINGS = (r"(?:hospitals|hotels|restaurants|pharmacies|buildings|homes|houses|apartments|properties|factories|farms|salons|gyms|labs|libraries|companies|businesses|"
+           r"emails|messages|appointments|bookings|lessons|events|interviews|contracts|cars|buses|boxes|samples|prescriptions|families|babies|products|visits|routes|"
+           r"flights|animals|repairs|installations)")
+# "six dental clinics", "a fourteen-person team", "a team of six", and a hundred or more of anything. Not "two of our clinics"
+SPELLED = re.compile(rf"(?<![\w-]){_LARGE}|{WORD_NUMBER}(?=(?:[- ](?!(?:of|and|or|to|a|an|the|in|on|at|for|with)\b)[A-Za-z][\w'\u2019]*){{0,2}}?[- ](?:{UNIT}|{_THINGS})(?![A-Za-z]))|"
+                     rf"(?:(?<=team of )|(?<=crew of )|(?<=staff of )|(?<=group of )){WORD_NUMBER}", re.I)
+
+
+def _digits(m):
+    total = part = 0
+    for word in re.split(r"[- ]", m.group().lower()):
+        if word == "hundred":
+            part = (part or 1) * 100
+        elif word in ("thousand", "million"):
+            total, part = total + (part or 1) * (1000 if word == "thousand" else 1000000), 0
+        else:
+            part += 1 if word == "a" else NUMBER_WORDS.get(word, 0)          # "and" adds nothing
+    return str(total + part)
+
+
+# A number that belongs to a name: "I-9", "W-2s", "H-1B", "COVID-19", "ISO 9001:2015", "Microsoft 365", "Class 1 licence". Not the first word of a sentence: "Managed 14".
+NAMED = re.compile(r"(?<![\w-])(?:[A-Z]{1,6}-\d+[sAB]?(?![\w%]|,\d)|ISO(?:/IEC)?[ -]\d+)(?::\d{4})?|"
+                   r"(?<=\s)(?<![.!?;]\s)(?!(?<=[:|]\s)(?:[A-Za-z]{3,}(?:ed|ing)|Led|Ran|Runs?|Leads?|Manages?|Serves?|Covers?|Trains?|Built|Grew|Took|Made|Held|Won|Cut|Sold|Oversaw|Saw|Kept|Wrote|Drove|Taught|Spent|Brought|Met)\b)"   # "Head Chef | Ran 300"
+                   rf"(?!(?:{_MONTHS})\b)"
+                   r"(?!(?:With|Over|Under|About|For|Of|In|At|The|And|Than|To|From|By|Nearly|Almost|Around|Roughly|All|Our|My|Your|An?|Or)\b)"
+                   r"[A-Z][\w+.-]*\s+\d[\d.]*(?![\d%]|,\d|\s*(?i:percent|hours?|people|staff|employees|sites|days|weeks|months|years|clinics|stores|shops|locations)\b)")
+# Numbers that are no claim: forms, plans and levels that are called by a number, clock times, dates, phone numbers, postcodes, the number of a job,
+# and a year that says when: "401(k) plans", "1099 forms", "NVQ level 3", "24 hours a day", "req 4471", "the 2025 audit".
+_NOT_A_COUNT = r"(?!\s*(?:%|per ?cent|(?:people|staff(?!\s+(?:nurse|midwife|sergeant|officer|engineer|accountant))|employees|customers|patients|students|hours|days|orders|units|calls)\b))"
+# Things that are counted. After "2000" or "job 450" one of these makes it a count, not a year or the number of a job
+_PLURALS = (r"(?:people|staff|children|employees|customers|patients|students|hours|orders|units|calls|names|members|emails|sockets|tickets|cases|files|invoices|records|items|"
+            r"covers|meals|drops|deliveries|parcels|pallets|clients|guests|users|devices|accounts|claims|reports|contacts|subscribers|followers|entries|forms|boxes|samples|rooms|beds)")
+_COUNTED = rf"(?!\s+(?:(?!(?:the|a|an|our|my|his|her|their|its|as|and|in|of)\b)[a-z-]+\s+)?{_PLURALS}\b)"
+_YEAR = r"(?:19|20)\d\d\b"
+_HOUR = r"(?<![\d.,])(?:1[0-2]|0?[1-9])(?:[.:]\d\d)?\s?(?:-|to)\s?"          # the 6 of "from 6 to 9 p.m."
+CLOCK = re.compile(rf"(?:{_HOUR})?\b\d{{1,2}}(?:[.:]\d\d)?\s?[ap]\.?m\b\.?|\b\d{{1,2}}:\d\d", re.I)          # "9.30 am", "6 a.m.", "22:00"
+KNOWN = re.compile("|".join((
+    r"\b40[13]\s?\(?[kb]\b\)?", r"\b501\s?\(c\)(?:\s?\(\d+\))?", r"\b(?:1040|1099)s?\b(?=\s+(?:form|return|filing|contractor|statement)s?\b)", r"\b1099-(?:NEC|MISC|INT|DIV|K|R)\b", r"\bform\s+\d+\b",
+    rf"\b(?:level|class|tier|grades?|band|category|year|stage)\s+(?:\d\d?|K(?=-))(?:\s?(?:-|\u2013|to|and)\s?\d\d?)?\b{_NOT_A_COUNT}",
+    rf"\byears\s+\d\d?\s?(?:-|\u2013|to|and)\s?\d\d?\b{_NOT_A_COUNT}",          # "Years 7 to 11", a school's year groups
+    rf"(?:^\W*|[:|]\s+)(?:Windows|Microsoft|Office|Dynamics|Python|PowerShell|Java|AutoCAD|Excel|Android|iOS|SAP|Sage|OSHA|NFPA|NVQ|SVQ|HNC|HND|BTEC|GCSE)\s+\d+\b{_NOT_A_COUNT}",
+    r"\bOSHA[ -]?(?:10|30)\b(?!\s*(?:%|per ?cent))", r"\bNFPA\s?\d+[A-Z]?\b",
+    r"(?-i:\b(?:AS/NZS|BS EN|BS|AS)\s?\d{3,5}(?:[.-]\d+)*(?::(?:19|20)\d\d)?\b)",          # standards: "AS/NZS 3000", "BS 7671:2018"
+    r"(?-i:(?<![$\u00a3\u20ac\w.,])\d{3}[ACDST]\b)",          # a trade's code: "309A"
+    r"\b(?:5S|[23]D|4x4|[12]:[12]|360[- ](?:degree|feedback)|24x7|24[- ]?(?:hour|hr)(?!s))\b", r"\b24 hours a day\b", r"\b(?:7|seven) days a week\b", r"\b365 days a year\b",
+    r"\b(?:give|gives|giving|gave)\s+(?:it\s+)?100\s?(?:%|per ?cent)", r"\b100\s?(?:%|per ?cent)\s+(?:committed|sure|certain)\b",
+    r"\b(?:8|10|12)[- ]?(?:hour|hr) shifts?\b",
+    r"\b\d+[- ](?:hours?|days?|weeks?|months?|years?)\s+(?:[A-Za-z]+\s+){0,3}(?:certificate|course|diploma|apprenticeship|degree|program(?:me)?)\b",          # "a 120-hour certificate"
+    CLOCK.pattern,
+    r"\b\d{4}-\d\d-\d\d\b", rf"\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTHS}\b(?:,?\s+(?:19|20)\d\d\b)?",
+    rf"\b{_MONTHS}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b(?!\s*(?:%|per ?cent|[a-z]+s\b)|\s+(?:new|more|extra|other|busy)\s+[a-z]+s\b)(?:,?\s+(?:19|20)\d\d\b)?",
+    r"(?<![\w$\u00a3\u20ac.,])(?:\+\d{1,3}[ .-]?)?(?:\(\d{2,5}\)[ .-]?)?(?:\d{3}-\d{4}|\d{3}[.-]\d{3}[.-]\d{4}|0\d{2,4}(?:[ .-]\d{2,8}){1,3}|\d{3} \d{3} \d{4})(?![\w%])",
+    r"\(0\d{1,4}\)[ .-]?\d{3,4}[ .-]\d{3,4}(?![\w%])",          # "(02) 9374 4000"
+    r"\b1[38]00 \d{3} \d{3}\b", r"(?<=\+)\d[\d ().-]{7,}\d", r"\(\d{3}\)\s?\d{3}[ .-]\d{4}",
+    r"\b[A-Z]\d[A-Z]\s?\d[A-Z]\d\b",
+    rf"\b(?:req(?:uisition)?|ref(?:erence)?|job|vacancy|posting|position|competition)\b\.?(?:\s*(?:no|number|id|code)\b\.?)?\s*[:#]?\s*(?=[\w/-]*\d{{3}})[A-Z]{{0,4}}-?\d[\w/-]*(?![\w/-]|\s*(?:%|(?:per ?cent|times|{UNIT}|{_PLURALS})(?![A-Za-z])))",
+    rf"\b(?:19|20)\d\d(?:\s+to\s+|\s?[-\u2013]\s?)(?:{_YEAR}|present\b){_COUNTED}",          # "2012-2016"
+    # "valid to 2028", "My visa runs to 2030"
+    rf"\b(?:valid|good|renewed|expir\w+|runs?|visa|permit|licen[cs]\w*|certif\w+|card|registration|registered)\b[^\d.;]{{0,30}}?\b(?:to|through|thru|until)\s+{_YEAR}{_COUNTED}",
+    rf"(?:\b(?:through|thru|expires?|expiring|by|class of|graduating|graduation)\s+|^\W*from\s+|,\s*){_YEAR}{_COUNTED}",
+    rf"(?:\b(?:in|since|during|throughout|before|until|after|the|early|late|spring|summer|fall|autumn|winter|season|(?:all|half|start|end|rest|spring|summer|fall|autumn|winter)\s+of)\s+|\(|\b{_MONTHS}\s+)"
+    r"(?:19|20)\d\d\b(?!\s+(?:people|staff|employees|customers|patients|hours|orders|units))")), re.I)
 ESTIMATE_WORDS = re.compile(r"\b(?:estimated?|about|around|roughly|approximately|nearly|almost|up to|identified|potential|possible)\b|~", re.I)
 # Money that was found and never got back: the line says so.
 FOUND_WORDS = re.compile(r"\b(?:identif\w+|potential\w*|possible|found|flagged|spotted|uncovered|detected|discovered|could|proposed|recommended)\b", re.I)
 SAID_YES = re.compile(r"[*_(\s]*(?:(?:yes|ok|okay|confirmed|approved|correct|right)\b|[\u2713\u2714\u2705])", re.I)
 SAID_NO = re.compile(r"\?|[\u2715-\u2718\u274c]|n['\u2019]t\b|\b(?:no|not|never|nobody|none|but|except|unless|open|pending|wrong|incorrect|false|disputed|declined|withdrawn|rejected|"
                      r"unconfirmed|unsure|maybe|waiting|change|to (?:confirm|check|ask|verify))\b", re.I)
+
+
+def as_digits(text):
+    return SPELLED.sub(_digits, text)
+
+
+# Parts of the page where a number is a name or a date, not a claim about work
+NO_CLAIMS = re.compile(r"skill|educat|certif|licen|course|training|language|interest|hobb|reference", re.I)
+
+
+STUDY = re.compile(r"\b(?:stud\w+|degree|diploma|course|school|college|university|apprentic\w+)\b", re.I)
+
+
+def month_of(name):
+    return "jan feb mar apr may jun jul aug sep oct nov dec".split().index(name[:3].lower())
+
+
+def stints(when):
+    """The dates of a job -> [(first month, last month)], counted from year 0. "May to Sep 2025, May to Sep 2026" is two summers of
+    five months, not the whole year and more in between."""
+    now, out = dt.date.today(), []
+    season = re.match(rf"({'|'.join(SEASONS)})s? ", when, re.I)
+    if season:
+        first = SEASONS[season[1].lower()]
+        return [(int(y) * 12 + first, int(y) * 12 + first + 2) for y in re.findall(r"\b(?:19|20)\d\d\b", when)]
+    for part in when.split(","):
+        ends = re.findall(rf"(?:\b({_MONTHS}) )?\b((?:19|20)\d\d)\b|\b(Present)\b", part, re.I)
+        if not ends:
+            continue
+        span = []
+        for n, (month, year, today) in enumerate((ends[0], ends[-1])):
+            number = month_of(month) if month else 11 * n
+            span.append(now.year * 12 + now.month - 1 if today else int(year) * 12 + number)
+        short = re.match(rf"\W*({_MONTHS}) to ", part, re.I)          # "May to Sep 2025": one year for both
+        if short:
+            span[0] = span[1] - (span[1] - month_of(short[1])) % 12
+        out.append(tuple(span))
+    return out
+
+
+def dated(doc):
+    """What the dates on the page show. -> (months of work, without counting the same month twice, months with school too, and every year between a start and an end)"""
+    worked, studied, years = set(), set(), set()
+    for s in doc["sections"]:
+        for kind, _, when in s["items"]:
+            for first, last in stints(when) if kind == "role" else []:
+                years.update(str(m // 12) for m in range(first, last + 1))
+                studied.update(range(first, last + 1))
+                if not NO_CLAIMS.search(s["title"]):
+                    worked.update(range(first, last + 1))
+    return len(worked), len(studied), years
+
+
+# When and where they can work: "I am free to start in 2 weeks", "4 weeks' notice", "I live 20 minutes away". The number has to stand inside those words.
+_TIME = r"(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|shifts?|evenings?|nights?|weekends?)"
+_KEEN = r"(?:(?:able|free|ready|happy|available|keen|glad|willing|like|love|want|hope|looking) )"
+_SHIFTS = r"(?:\d+ [a-z-]+(?: (?:a|per) (?:week|month))?,? (?:and|plus|or) )"          # "3 evenings a week and 2 weekends a month"
+AVAILABLE_BEFORE = re.compile(
+    rf"(?:\bI(?: can| could| will| would|'d|\u2019d| am|'m|\u2019m)(?: also| be| only)* (?:{_KEEN}(?:to )?)?(?:start|begin|work|do|join|take on|cover)|"
+    rf"(?:^\W*|\bI(?: am|'m|\u2019m)(?: only)? |\bI |\band ){_KEEN}to (?:start|begin|work|do|join|cover)|\band (?:can|could)(?: also)? (?:start|begin|work|do|join|cover)|"
+    r"(?:^\W*|\bI(?: am|'m|\u2019m) |\band )available|\bavailability(?: is|:)?|\bnotice period(?: of| is|:)?|\bmy notice(?: is|:)?|"
+    r"(?:^\W*|\bI(?: am|'m|\u2019m) )(?:looking for|seeking)|\bI can offer|\bstart date(?: is|:)?|"
+    r"\bhear from you|(?:\bI(?: am|'m|\u2019m| will)?(?: be)? (?:moving|relocating|returning|return|move|relocate) (?:to|from|back)\b[^\d.;,]{0,30}?|"
+    r"\b(?:my|this) (?:course|contract|degree|studies|apprenticeship)(?: (?:ends|finishes))?|\bI will (?:call|follow up)))"
+    rf"(?: (?:{_SHIFTS}|work|shifts?|in|after|within|on|from|for|with|at|the|next|a|an|up to|about|around|roughly|only|just|at least|of|every|each|another|extra|part[- ]time|full[- ]time))*"
+    r"\s*(?:\d+\s?(?:to|-|or|and)\s?)?$", re.I)
+AVAILABLE_UNIT = re.compile(rf"\+?(?:\s?(?:to|-|or|and)\s?\d+)?[- ]?(?:[a-z]+ )?{_TIME}\b", re.I)
+# The words that make it availability can also come after the number
+AVAILABLE_AFTER = re.compile(rf"(?:\s?(?:to|-|or|and)\s?\d+)?[- ]?(?:[a-z]+ )?{_TIME}(?:['\u2019]s?)?(?:\s+(?:of\s+)?notice\b(?!\s+(?:letters?|boards?|of\b))|"
+                             r"(?:\s+(?:a|per|each)\s+(?:week|month))?(?:\s+(?:in|on|at|from)(?:\s+the)?\s+[\w-]+)?\s+(?:would\s+)?(?:suits?\s+me|works?\s+for\s+me)\b|"
+                             r"\s+(?:a|per|each)\s+(?:week|month)\s+(?:free|available)\b)", re.I)
+# "I need at least 30 hours a week"
+WANT_BEFORE = re.compile(r"\bI(?: would|'d|\u2019d)? (?:want|like|need|prefer)(?: at least| about| around| up to)*\s*(?:\d+\s?(?:to|-|or|and)\s?)?$", re.I)
+WANT_AFTER = re.compile(r"(?:\s?(?:to|-|or|and)\s?\d+)?\s?(?:hours|hrs|shifts|days|evenings|nights|weekends) (?:a|per|each) week\b", re.I)
+# "I live 20 minutes away", "I am 2 miles from the store"
+NEAR_BEFORE = re.compile(r"\bI(?: am|'m|\u2019m| live)(?: only| just| about| under| within| less than)*\s*$", re.I)
+NEAR_AFTER = re.compile(r"\s?(?:minutes?|mins?|hours?|miles?|km|kilometres?|kilometers?|blocks?)(?:['\u2019]s?)?(?: (?:drive|walk|ride))? (?:away|from)\b", re.I)
+# A letter may say what the ad says
+THEIRS_BEFORE = re.compile(r"\byour\s+(?:(?:current|existing|own|new|other|next|busy|growing)\s+)?(?:[\w-]+\s+of\s+|[\w-]+['\u2019]s\s+)?$|"
+                           r"\b(?:you|ad|advert|posting)(?:['\u2019]re| are)?\s+(?:run|have|operate|serve|open(?:ing)?|add(?:ing)?|employ|plan(?:ning)?|hir(?:e|ing)|ask(?:s|ing)? for|wants?|needs?|lists?|says?|mentions?|names?)\s+(?:(?:at least|about|over)\s+)?$", re.I)
+THEIRS_AFTER = re.compile(r"^\s+(?:[A-Za-z-]+\s+){0,2}(?:that |which )?you (?:run|have|operate|serve|open|list|manage)\b", re.I)
+MINE = re.compile(r"\bI\b|(?i:\b(?:my|me|we|our)\b)")
+# "Previously supervised 40 people": no "I", and still about the person who writes
+OWN_DEEDS = re.compile(r"\W*(?:(?:previously|recently|also|currently|then|and),?\s+)*(?!(?:based|founded|established|located|named|ranked|listed)\b)(?:[a-z]{3,}ed|ran|led|built|grew|took|made|held|won|cut|sold|oversaw|saw|kept|wrote|drove|taught|spent|brought|met)\b", re.I)
+# What the writer wants to be paid, and nothing else: "My expected salary is $60,000", "I am asking for $22 an hour"
+_PAID = r"(?:salary|pay|wage|rate|compensation)"
+_AMOUNT = r"[$\u00a3\u20ac]?\s?\d[\d,.]*k?"
+PAY_BEFORE = re.compile(
+    rf"(?:\b(?:expected|desired|target|current|posted|advertised|stated|listed|asking|minimum) (?:hourly |annual |base )?{_PAID}|\b{_PAID} (?:expectations?|requirements?|range|band)|"
+    rf"\b(?:my|your|the) (?:hourly |annual |day |base )?{_PAID}(?=\s*(?:is\b|would\b|of\b|:))|\bmy expectations?(?=\s*(?:is\b|are\b|:))|"
+    rf"\b(?:{_PAID}|range) you (?:list|post|give|state|offer|advertise)\w*,?|\bmy (?:asking price|fee)|\bI(?: am|'m|\u2019m) asking|^\W*asking|"
+    r"\bI(?: would|'d|\u2019d)? (?:expect|seek|want|like|accept)|\bI(?: would be|'d be|\u2019d be| am|'m|\u2019m) happy with|\bI(?: am|'m|\u2019m) (?:expecting|seeking|looking for|after))"
+    rf"(?:\s*[:~,]|\s+(?:is|are|of|would|be|for|about|around|roughly|approximately|at least|between|from|in|the|range|region|a|an|salary|raise|{_PAID})\b|\s*(?:CAD|USD|AUD|NZD|GBP|EUR)\b|"
+    rf"\s*{_AMOUNT}\s*(?:-|to\b|and\b))*\s*[$\u00a3\u20ac]?$", re.I)
+PAY_AFTER = re.compile(rf"k?(?:\s*(?:-|to|and)\s*{_AMOUNT})?(?:\s+(?:CAD|USD|AUD|NZD|GBP|EUR))?(?:\s+(?:a|an|per)\s+(?:year|hour|annum|week|day))?\s+(?:is|would be)\s+"
+                       rf"(?:my (?:{_PAID}|expect\w+|asking)|what I(?: am|'m|\u2019m)? (?:expect|ask|looking)\w*)", re.I)
+PAY_AGREED = re.compile(r"\b(?:works? for me|suits? me|happy with|is fine (?:for|with) me)\b", re.I)
+
+
+# A thing, a rate or money with a year makes it a count: "2017 orders", "2000 used bikes", "2000 a day", "2000 EUR"
+_JOINING = (r"(?:the|a|an|our|my|his|her|their|its|as|and|or|in|of|on|at|to|for|with|from|by|when|while|until|onwards|across|towards|unless|whereas|"
+            r"is|was|has|this|i|we|he|she|they)\b")
+_MODIFIER = rf"(?!{_JOINING})[a-z-]+\s+"
+COUNT_AFTER = re.compile(
+    rf"\s?(?:\+|[$\u00a3\u20ac]|(?:[kmx]|of|plus|or more|daily|weekly|monthly|(?:a|an|per|each|every) (?:day|week|month|year|shift|night|hour)|USD|CAD|AUD|NZD|GBP|EUR|CHF)\b)|"
+    rf"\s+(?:{_MODIFIER}){{0,2}}(?:{_PLURALS}|men|women|personnel|kg|km|kwh|ft|sq)\b|"
+    rf"\s+(?:(?![a-z-]+ing\b){_MODIFIER})?(?!{_JOINING})(?-i:[a-z]+(?<![su])s|[A-Z]{{2,}}s)(?![\w'\u2019])|"          # any other plural: "bikes", "PCs"
+    r"\s*(?:-|to|and|or)\s*\d[\d,]{3,}\s+[a-z]+s\b", re.I)          # "2000 to 2,500 guests"
+COUNT_BEFORE = re.compile(rf"(?:{MONEY.pattern})\s?$|\b(?:team|crew|staff|group) of $", re.I)
+
+
+def a_date(plain, m):
+    """A year from 1950 to next year that stands alone says when, whatever word stands before it."""
+    year = m.group().rstrip(",")          # FIGURE takes the comma of "from 2017, with" along
+    return bool(re.fullmatch(r"19[5-9]\d|20\d\d", year) and int(year) <= dt.date.today().year + 1 and is_count(plain, m)
+                and not COUNT_BEFORE.search(plain[:m.start()]) and not COUNT_AFTER.match(plain, m.start() + len(year)))
+
+
+def tenure(plain, m, months):
+    """"7 years" is fine when the dates on the page show at least that, and the words speak of experience. "Cleared an 18-month backlog",
+    "doubled it in 3 months" and a change ("from 3 years to 1", "saved 2 months") are claims of their own."""
+    unit = re.match(r"\+?[- ]?(years?|yrs?|months?)\b", plain[m.end():], re.I)
+    before = plain[:m.start()]
+    if not unit:
+        return False
+    after = plain[m.end() + unit.end():]
+    number = float(m.group().replace(",", ""))
+    if re.match(r"\s+(?:early|ahead|faster|sooner|quicker|less|shorter|late|later than|off|to spare|behind (?:schedule|target|plan))\b", after, re.I) or re.search(
+            r"(?:\b(?:from|to|by|sav\w+|cut\w*|reduc\w+|shorten\w*|clear\w*|caught up)\s+(?:(?:about|over|a|an|the)\s+)*|\b(?:backlog|arrears|delay|wait\w*|saving|reduction|gain) of\s+|[$\u00a3\u20ac])$", before, re.I):
+        return False
+    skilled = re.match(r"(?:['\u2019]s?)?\s+(?:[\w-]+\s+){0,2}?(?:experience|veteran|career)\b", after, re.I)
+    if (unit[0].startswith("-") or number > 1 and not unit[1].lower().endswith("s")) and not skilled:          # "an 18-month backlog"
+        return False
+    described = re.match(r"\s+(?:of|as|in|on|at|behind)\b", after, re.I)
+    if re.search(r"\b(?:in|within|inside|under|after)\s+(?:(?:just|only|about|around|under|less than|the first|an?)\s+)*$", before, re.I) \
+            and not (described and re.fullmatch(r"\W*(?:in|after)\s+", before, re.I)):          # "In 6 years as a chef" is experience
+        return False
+    said = skilled or plain[m.end():].startswith("+") or re.search(
+        r"(?:\b(?:with|for|over|than|past|last|spent|have|has|had|bring|brings|bringing|offer|offering|plus|of|my|these)\s+(?:(?:over|nearly|almost|about|around|roughly|some|the past|the last)\s+)*(?:an?\s+)?|\bexperience:\s*)$",
+        before, re.I) or re.match(r"(?:['\u2019]|\s*(?:[.,;:|)]|$)|\s+(?:of|as|in|into|on|at|with|behind|under|across|there|here|later|now|total|and|an?|full|part|[a-z]+ing)\b|"
+        r"\s+(?:retail|hospitality|care|sales|admin|service|security|logistics|management|childcare)\b)", after, re.I)
+    slack = 6 if re.search(r"\b(?:almost|nearly)\s+$", before, re.I) else 0
+    return bool(said) and number * (1 if unit[1][0].lower() == "m" else 12) <= months + slack
+
+
+def available(plain, m):
+    before, after = plain[:m.start()], plain[m.end():]
+    if not is_count(plain, m):          # "$30 an hour works for me" is about pay, not about time
+        return False
+    return bool(AVAILABLE_BEFORE.search(before) and AVAILABLE_UNIT.match(after) or AVAILABLE_AFTER.match(after)
+                or WANT_BEFORE.search(before) and WANT_AFTER.match(after) or NEAR_BEFORE.search(before) and NEAR_AFTER.match(after))
+
+
+def about_pay(plain, m):
+    if PERCENT.match(plain, m.end()) and not re.search(r"\b(?:raise|commission)\b", plain, re.I) or re.match(rf"\s+(?:[a-z-]+\s+)?{_PLURALS}\b", plain[m.end():], re.I):
+        return False          # "my pass rate is 98%", "I want 20 new clients"
+    return bool(PAY_BEFORE.search(plain[:m.start()]) or PAY_AFTER.match(plain, m.end()))
+
+
+def is_count(plain, m):
+    return not PERCENT.match(plain, m.end()) and not re.search(r"[$\u00a3\u20ac]$", plain[:m.start()])
+
+
+def employer_name(stem):
+    """"care-uk-4471" -> "care uk": the whole name of a letter's file, without the job's number. One word of it is not the employer."""
+    words = [w for w in re.split(r"[-_ ]+", stem) if w]
+    while words and (re.search(r"\d{3}", words[-1]) or words[-1].lower() == "req"):
+        words.pop()
+    return "" if not words or words[0].lower() in ("cover", "letter") else " ".join(words)
+
+
+def names(employer, plain):
+    """The line names the employer. A name has a capital: "dementia care" is not the firm Care."""
+    found = employer and re.search(r"\b" + r"[\W_]*".join(map(re.escape, employer.split())) + r"\b", plain, re.I)
+    return bool(found) and found[0] != found[0].lower()
+
+
+def counted(plain, m):
+    """What the number counts: the next words, or the words before it when nothing follows."""
+    small = {"a", "an", "the", "of", "and", "or", "in", "on", "at", "to", "for", "with", "per", "is", "are", "that", "you"}
+    for near, keep in ((plain[m.end():], slice(3)), (plain[:m.start()], slice(-2, None))):
+        words = [w for w in re.findall(r"[a-z]+", re.split(r"[.!?;]\s", near)[0 if keep.stop else -1].lower()) if w not in small][keep]
+        if words:
+            return {w.rstrip("s") for w in words}
+    return set()
+
+
+def ad_numbers(lines, posting, employer):
+    """The numbers of a letter that are about the employer: in the saved ad, or in a sentence that starts with "Your" or names them.
+    -> {number: what it counts there}"""
+    theirs = {}
+    about = [x for x in lines if not MINE.search(x) and not OWN_DEEDS.match(x) and (re.match(r"\W*your?\b", x, re.I) or names(employer, x) or re.search(r"\bthe (?:ad|advert|posting)\b", x, re.I))]
+    for plain in [*as_digits(posting).splitlines(), *about]:
+        for m in FIGURE.finditer(plain):
+            theirs.setdefault(m.group().replace(",", ""), set()).update(counted(plain, m))
+    return theirs
 
 
 def locked_figures(numbers_md):
@@ -511,6 +792,7 @@ def locked_figures(numbers_md):
             continue
         row = dict(zip(head, cells))
         figure = re.sub(r"^\s*[A-Z]\d+\s*:", "", row.get("figure", cells[0]))
+        figure = re.sub(WORD_NUMBER, _digits, figure, flags=re.I)          # "six clinics" in the table is 6
         rows.append(({n.replace(",", "") for n in FIGURE.findall(figure)}, row))
     return rows
 
@@ -524,13 +806,29 @@ def said_yes(cell):
     return False
 
 
-def check_numbers(lines, numbers_md):
-    """Every number in a bullet must be a locked, confirmed figure, used the way it was locked. -> list of problems."""
+TO_DO = ". Confirm it in NUMBERS.md (the figure, and the user's yes in 'Confirmed by user') or take it out"
+
+
+def check_numbers(lines, numbers_md, doc=None, ad=None):
+    """Every number must be a locked, confirmed figure, used the way it was locked. Numbers as words count too. -> list of problems.
+    doc: the resume, whose dates show years and how long the user has worked. ad: for a letter, (the saved posting, the employer's name)."""
     rows, out = locked_figures(numbers_md), []
-    for text in lines:
-        plain = NAMED.sub(" ", KNOWN.sub(" ", text))
+    work, school, years = dated(doc) if doc else (0, 0, set())
+    plains = [NAMED.sub(" ", KNOWN.sub(" ", as_digits(text))) for text in lines]
+    theirs = ad_numbers(plains, *ad) if ad else {}
+    posted = {n.replace(",", "") for n in FIGURE.findall(ad[0])} if ad else set()
+    for text, plain in zip(lines, plains):
         for m in FIGURE.finditer(plain):
             n, where = m.group().replace(",", ""), f"in '{text[:40]}...'"
+            after = plain[m.end():]
+            if m.group() in years and not re.match(rf"\s*{UNIT}(?![A-Za-z])", after, re.I) and is_count(plain, m) or tenure(plain, m, school if STUDY.search(plain) else work):
+                continue
+            if available(plain, m) or a_date(plain, m):
+                continue
+            if ad and (THEIRS_BEFORE.search(plain[:m.start()]) or THEIRS_AFTER.match(after) and is_count(plain, m)
+                       or theirs.get(n, set()) & counted(plain, m) and not MINE.search(plain) and not OWN_DEEDS.match(plain)
+                       or about_pay(plain, m) or n in posted and not is_count(plain, m) and PAY_AGREED.search(plain)):
+                continue
             mine = [row for figures, row in rows if n in figures]
             if not mine:
                 out.append(f"{n} {where} is not a locked figure")
@@ -558,14 +856,19 @@ def check_numbers(lines, numbers_md):
     return out
 
 
+def sentences(text):
+    return re.split(r"(?<=[.!?])\s+(?=[A-Z\"'\u201c])", text)          # not at "req. 4471"
+
+
 def number_meanings(lines, numbers_md):
     """Confirmed numbers in a line that shares no word with what they were confirmed for, like "14 depots" turned into "14 employees".
     A script can't judge meaning, so these are for the eye. -> list of notes."""
     rows, out = locked_figures(numbers_md), []
     stems = lambda s: {w[:5] for w in re.findall(r"[a-z]{4,}", s.lower())}
     for text in lines:
-        for m in FIGURE.finditer(text):
-            n, percent = m.group().replace(",", ""), text[m.end():m.end() + 1] == "%"
+        said = CLOCK.sub(" ", as_digits(text))
+        for m in FIGURE.finditer(said):
+            n, percent = m.group().replace(",", ""), said[m.end():m.end() + 1] == "%"
             mine = [f"{row.get('figure', '')} {row.get('meaning', '')}" for figures, row in rows if n in figures]
             mine = [r for r in mine if (f"{n}%" in r.replace(",", "")) == percent] if percent else mine
             if any(n in figures for figures, _ in rows) and not any(stems(text) & stems(r) for r in mine):
@@ -712,7 +1015,8 @@ def read_profile(folder):
             prof["banned"].append(w)
     allowed = section("## Allowed").partition("\n")[2].lower()
     prof["banned"] = [w for w in prof["banned"] if not has_word(w, allowed)]
-    prof["numbers"] = read("NUMBERS.md") or None
+    ours = any((folder / name).exists() for name in ("NUMBERS.md", "RESUME-RULES.md", "VOICE.md"))
+    prof["numbers"] = read("NUMBERS.md") if ours else None          # a user's folder without the table has no confirmed number
     return prof
 
 
@@ -738,43 +1042,60 @@ def cut(x, n=46):
     return f"'{x[:n]}{'...' if len(x) > n else ''}'"
 
 
+def rows_of(doc):
+    """-> (the bullets of every section, the rows of the skills)"""
+    bullets, skills = [], []
+    for s in doc["sections"]:
+        rows = skills if "skill" in s["title"].lower() else bullets
+        rows.extend((k, a, b) for k, a, b in s["items"] if k in ("bullet", "labelled"))
+    return [f"{a} {b}".strip() for _, a, b in bullets], skills
+
+
 def short_lines(doc, tier="normal", paper="letter"):
-    """Bullets that leave more than a quarter of their line empty. Two that say it all in fewer words are fine: a stretched line is worse."""
+    """Bullets under half a line say little. One or two that say it all are fine."""
     size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
-    short = [(inches(x, size) / room, x) for job in jobs_in(doc) for x in job if inches(x, size) < LINE * room]
+    short = [(inches(x, size) / room, x) for job in jobs_in(doc) for x in job if inches(x, size) < THIN_LINE * room]
     return [f"{cut(x)} fills {int(wide * 100)}%" for wide, x in short] if len(short) > 2 else []
 
 
-def held_back(doc, tier="normal", paper="letter"):
-    """Bullets that stop well before the right edge leave a white strip down the page. -> (how far they run on average, the shortest ones)"""
-    size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
-    runs = sorted((min(1, inches(x, size) / room), x) for job in jobs_in(doc) for x in job)
-    return (sum(w for w, _ in runs) / len(runs) if runs else 1), [f"{cut(x)} stops at {int(w * 100)}%" for w, x in runs[:6] if w < GOOD_EDGE]
-
-
-def long_lines(doc, tier="normal", paper="letter"):
-    size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
-    return [f"{cut(x)} is {inches(x, size) / room - 1:.0%} too long" for job in jobs_in(doc) for x in job if inches(x, size) > room]
-
-
-def lonely_words(doc, tier="normal", paper="letter"):
-    """A paragraph or a skills line whose last printed line holds only a word or two."""
-    size, room, out = LAYOUTS[tier]["body"], line_room(paper, tier) + INDENT, []
-    for s in doc["sections"]:
-        jobs = any(k == "role" for k, _, _ in s["items"])
-        column = skill_column([a for k, a, _ in s["items"] if k == "labelled"], size) if not jobs else 0
-        for kind, a, b in s["items"]:
-            text, wide = (a, room) if kind == "text" else (b, room - (column or INDENT)) if kind == "labelled" and not jobs else ("", room)
-            rows = broken(text, wide, size)
-            if len(rows) > 1 and (inches(rows[-1], size) < 0.15 * wide or len(rows[-1].split()) < 3):
-                out.append(f"'{rows[-1]}' stands alone under {cut(text, 30)}")
+def skill_rows(doc, tier="normal", paper="letter"):
+    """-> [(row, the room beside its label)]"""
+    size, room = LAYOUTS[tier]["body"], line_room(paper, tier) + INDENT
+    out = []
+    for s in (s for s in doc["sections"] if "skill" in s["title"].lower()):
+        column = skill_column([a for k, a, _ in s["items"] if k == "labelled"], size) if not any(k == "role" for k, _, _ in s["items"]) else 0
+        out += [(b if k == "labelled" else a, room - (column or INDENT)) for k, a, b in s["items"] if k in ("bullet", "labelled")]
     return out
 
 
-def worth(doc, pages, fill, tier, paper="letter", allowed=1, short_ok=True):
+def long_lines(doc, tier="normal", paper="letter"):
+    """A bullet takes one line or two, a skills row one."""
+    size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
+    bullets = [f"{cut(x)} takes {len(broken(x, room, size))} lines" for x in rows_of(doc)[0] if len(broken(x, room, size)) > 2]
+    return bullets + [f"{cut(x)} is too long for one line" for x, wide in skill_rows(doc, tier, paper) if len(broken(x, wide, size)) > 1]
+
+
+def stub(tail):
+    """A last line with only a word or two."""
+    return len(tail.split()) < 3
+
+
+def lonely_words(doc, tier="normal", paper="letter"):
+    """Anything that runs on and leaves only a word or two on its last line."""
+    size, room = LAYOUTS[tier]["body"], line_room(paper, tier)
+    texts = [(a, room + INDENT) for s in doc["sections"] for k, a, _ in s["items"] if k == "text"] + [(x, room) for x in rows_of(doc)[0]]
+    out = []
+    for text, wide in texts + skill_rows(doc, tier, paper):
+        rows = broken(text, wide, size)
+        if len(rows) > 1 and stub(rows[-1]):
+            out.append(f"'{rows[-1]}' stands alone under {cut(text, 30)}")
+    return out
+
+
+def worth(doc, pages, fill, tier, paper="letter", allowed=1):
     """Which layout suits this text best: the right page count, then one that passes, then full but not packed. A line that is a little too long doesn't make
     the whole page small: it gets shortened."""
-    faults = len(long_lines(doc, tier, paper)) + len(lonely_words(doc, tier, paper)) + (0 if short_ok else len(short_lines(doc, tier, paper)) + (held_back(doc, tier, paper)[0] < EDGE))
+    faults = len(long_lines(doc, tier, paper)) + len(lonely_words(doc, tier, paper))
     return pages == allowed, not faults and least_fill(allowed) <= fill <= TOO_FULL, (fill if fill <= 0.93 else 1.86 - fill) - 0.03 * faults
 
 
@@ -819,7 +1140,6 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
     has_roles = lambda s: any(k == "role" for k, _, _ in s["items"])
     counts_as_bullet = lambda s, k: k == "bullet" or (k == "labelled" and has_roles(s))      # "- **Scheduling:** moved 14 staff" under a job
     bullets = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if counts_as_bullet(s, k)]
-    lines = bullets + [f"{a} {b}" for s in doc["sections"] for k, a, b in s["items"] if k == "labelled" and not has_roles(s)]
 
     least, agreed = least_fill(allowed), f"{allowed} {'is' if allowed == 1 else 'are'} agreed"
     if res["pages"] is None:          # LibreOffice made the PDF, and no add-on is there to open it
@@ -835,29 +1155,37 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
         more = lambda goal: int(-(-(goal - fill) * PAPER[paper][1] * 72 // (t["body"] * 1.2207 * t["line"] + t["after"])))
         thin = fill < least and res["pages"] == allowed
         rows.append(("Page fill", "SHORT" if thin and short_ok else "FAIL" if thin or fill > TOO_FULL + 0.01 else "PASS", f"{int(fill * 100)}% of the last page, {least:.0%} to {TOO_FULL:.0%} is right" + (
-            f". Room for {max(1, more(least + 0.01))} to {max(1, more(0.95))} more full lines of true facts" if thin else "")))
-    short, alone = short_lines(doc, tier, paper), lonely_words(doc, tier, paper)
-    rows.append(("Short bullets", "PASS" if not short else "SHORT" if short_ok else "FAIL", ("; ".join(short[:8]) + (f"; and {len(short) - 8} more" if len(short) > 8 else "") + f". Each needs {LINE:.0%}")
-                 if short else f"every bullet fills at least {LINE:.0%} of its line, or no more than two are shorter"))
-    run, early = held_back(doc, tier, paper)
-    rows.append(("Right edge", "PASS" if run >= GOOD_EDGE else "SHORT" if short_ok else "FAIL" if run < EDGE else "WEAK", f"the bullets run to {int(run * 100)}% of the width on average" + (
-        "" if run >= GOOD_EDGE else f". {GOOD_EDGE:.0%} looks full, and under {EDGE:.0%} a white strip runs down the page. " + "; ".join(early) + ". Add the fact that is missing: with what, for whom, since when, what came of it")))
+            f". Room for {max(1, more(least + 0.01))} to {max(1, more(0.95))} more lines of true facts" if thin else "")))
+    short = short_lines(doc, tier, paper)
+    if short:
+        rows.append(("Thin lines", "WEAK", "; ".join(short[:6]) + (f"; and {len(short) - 6} more" if len(short) > 6 else "")
+                     + ". Ask with what, for whom or what came of it. Never add words to fill a line"))
+    if res["wraps"] is None:
+        long, alone = long_lines(doc, tier, paper), lonely_words(doc, tier, paper)
+    else:          # Word says where every line breaks: each wrap is [its first words, how many lines, what stands on the last one]
+        long, alone = [], []
+        texts, skills = rows_of(doc)
+        skills = [f"{a} {b}".strip() for _, a, b in skills]
+        paragraphs = [a for s in doc["sections"] for k, a, _ in s["items"] if k == "text"]
+        for wrap in res["wraps"]:
+            said, count, tail = (wrap, 2, "") if isinstance(wrap, str) else wrap          # a note of an older build has the words only
+            said = said.replace("\t", " ")          # Word has a tab after "Software:", resume.md a space
+            find = lambda among: next((x for x in among if x.startswith(said[:40])), None)
+            if find(skills) or find(texts) and count > 2:
+                long.append(f"{cut(said)} takes {count} lines")
+            if tail and stub(tail) and (find(texts) or find(paragraphs) or find(skills)):
+                alone.append(f"'{tail.strip()}' stands alone under {cut(said, 30)}")
     add("Lonely words", not alone, "; ".join(alone) or "none")
     same = copied(bullets + [a for s in doc["sections"] for k, a, _ in s["items"] if k == "text"], src) if src else []
     if same:
         add("Copied", False, "; ".join(same) + ". That is a sentence from an example. Say it in the user's own way, with their facts")
     rows += [(name, "WEAK", note) for name, note in weak_spots(doc)]
-    if res["wraps"] is None:
-        long = long_lines(doc, tier, paper)
-        add("Wrapped bullets", not long, "; ".join(long) or "none, by the width of the letters. Check it in the image")
-    else:
-        wraps = [w.replace("\t", " ") for w in res["wraps"]]          # Word has a tab after "Software:", resume.md a space
-        bad = [w for w in wraps if any(b.startswith(w[:40]) for b in lines)]
-        add("Wrapped bullets", not bad, "; ".join(w[:45] + "..." for w in bad) or "none")
+    add("Line count", not long, "; ".join(long) or "no bullet over two lines" + (", by the width of the letters. Check it in the image" if res["wraps"] is None else ""))
     if prof["band"]:
         lo, hi = prof["band"]
-        off = [f"{len(b)}: {b[:40]}..." for b in bullets if not lo <= len(b) <= hi]
-        rows.append((f"Width band {lo}-{hi}", "LOOK" if off else "PASS", "; ".join(off) or f"all {len(bullets)} bullets in band"))
+        off = [f"{len(b)}: {b[:40]}..." for b in bullets if not lo <= len(b) <= hi and len(broken(b, line_room(paper, tier), LAYOUTS[tier]["body"])) == 1]
+        rows.append((f"Width band {lo}-{hi}", "LOOK" if off else "PASS", "; ".join(off) + ". Shorter than the band is fine when it says it all" if off
+                     else f"every one-line bullet of the {len(bullets)} is in band"))
     if prof["per_role"]:
         counts = []
         for s in (s for s in doc["sections"] if s["title"].lower().endswith(("experience", "employment", "work history"))):
@@ -873,22 +1201,22 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
     hits = sorted(w for w in prof["banned"] if has_word(w, full))
     add("Banned words", not hits, ", ".join(hits) or f"none of {len(prof['banned'])}")
     add("No em or en dashes", "\u2014" not in full and "\u2013" not in full, "checked every line")
-    if prof["numbers"]:
-        wrong = check_numbers(bullets, prof["numbers"])
-        add("Numbers in NUMBERS.md", not wrong, "; ".join(wrong) or "every number in a bullet is a confirmed, locked figure")
-        odd = number_meanings(bullets, prof["numbers"])
+    if prof["numbers"] is not None:
+        other = lambda s, k: k in ("text", "labelled") and not counts_as_bullet(s, k)
+        claims = [doc["headline"]] + [f"{a} {b}".strip() for s in doc["sections"] if not NO_CLAIMS.search(s["title"]) for k, a, b in s["items"] if other(s, k)] + bullets
+        wrong = check_numbers(claims, prof["numbers"], doc)
+        add("Numbers in NUMBERS.md", not wrong, "; ".join(wrong) + (TO_DO if any(" not " in x or "interviews only" in x for x in wrong) else "") if wrong else "every number in the headline, summary, scope lines and bullets is confirmed, or is a date or a name")
+        odd = number_meanings([x for c in claims for x in ([c] if c in bullets else sentences(c))], prof["numbers"])
         if odd:
             rows.append(("What numbers mean", "LOOK", "; ".join(odd)))
-        named = [f"'{m.strip()}'" for b in bullets for m in NAMED.findall(b)]
+        named = [f"'{m.strip()}'" for b in claims for m in NAMED.findall(CLOCK.sub(" ", b))]
         if named:
             rows.append(("Numbers in names", "LOOK", "read as part of a name, like Windows 11. If one is a count, it belongs in NUMBERS.md: " + ", ".join(named)))
-        others = [f"{a} {b}".strip() for s in doc["sections"] for k, a, b in s["items"] if k in ("text", "labelled") and not counts_as_bullet(s, k)
-                  and s["title"].lower() in ("summary", "projects", "experience")]
-        loose = check_numbers(others, prof["numbers"])
+        loose = check_numbers([f"{a} {b}".strip() for s in doc["sections"] if "skill" in s["title"].lower() for k, a, b in s["items"] if other(s, k)], prof["numbers"], doc)
         if loose:
-            rows.append(("Other numbers", "LOOK", "not in NUMBERS.md, so check each against PROFILE.md: " + "; ".join(loose)))
+            rows.append(("Other numbers", "LOOK", "in the skills and not in NUMBERS.md, so check each against PROFILE.md: " + "; ".join(loose)))
     bad_dates = [b for s in doc["sections"] for k, _, b in s["items"] if k == "role" and b and not DATE_RE.match(b)]
-    add("One date format", not bad_dates, "; ".join(bad_dates) or "Mon YYYY or YYYY, to Mon YYYY, YYYY or Present")
+    add("One date format", not bad_dates, "; ".join(bad_dates) or "Mon YYYY or YYYY, to Mon YYYY, YYYY or Present. Seasons: May to Sep 2025, May to Sep 2026, or Summers 2025 and 2026")
     if text is None:
         rows.append(("ATS text order", "LOOK", "install pypdf to check"))
     else:
@@ -907,13 +1235,13 @@ def gate(doc, prof, res, text, fill, allowed, paper="letter", tier="normal", sho
     return rows
 
 
-THIN = """The page has too few lines, or lines that stop too early. A full page holds 41 to 45 lines, and they run to the right edge. Only true facts may do that, so now, in this order:
+THIN = """The page has too few lines. A full page holds 41 to 45. Only true facts may fill it, so now, in this order:
   1. Look for confirmed facts that are not on the page yet: PROFILE.md, STORIES.md, SKILLS.md, NUMBERS.md.
   2. Ask the user ONE tick list: eight things that people in exactly this job also do, "just the letters, and a number or a few words for each". From these
      corners: money and orders, stock, who does what, standing in for somebody, new people, complaints, records, machines, safety and first aid, events and social media, school or clubs.
      Talk about their work, never about percentages, builds or checks.
-  3. Write one full line for each new fact, in their words, not in the words of the list. A line is too short? Join it with another fact, or cut it.
-     A line that stops early lacks a fact: with what, for whom, how many, since when. Ask for that, never add words.
+  3. Write one bullet for each new fact, in their words, not in the words of the list: one line, or two. A bullet that says little lacks a fact:
+     with what, for whom, how many, since when. Ask for that. Never add words to reach the right edge.
   4. Build again and open the picture. "That is everything", from the user, ends the questions (docs/03, "When there is nothing more")."""
 FINISHED = 'YYYY-MM-DD | finished as it is, nothing more to add after the tick list: "<what they said>" | revisit when: a new job, course or project'
 
@@ -1005,7 +1333,9 @@ def letter(src, paper=None):
         text = f"# {head['name']}\n{head['contact']}\n\n{text}"
     first, _, rest = text.partition("\n")
     contact, _, body = rest.strip().partition("\n")
-    doc, prof = {"name": clean(first[2:]), "contact": clean(contact), "headline": "", "sections": []}, read_profile(folder if (folder / "VOICE.md").exists() else None)
+    doc, prof = {"name": clean(first[2:]), "contact": clean(contact), "headline": "", "sections": []}, read_profile(folder)
+    if prof["numbers"] is None and paths.inside(src, paths.data_dir()):
+        prof["numbers"] = ""
     paper = (paper or prof["paper"] or "letter").lower()
     out = src.parent / (file_name(doc["name"], "Cover Letter", src.stem) + ".docx")
     free([out, out.with_suffix(".pdf")])          # an open PDF can't be written over, and the old letter would stay next to the new one
@@ -1033,17 +1363,30 @@ def letter(src, paper=None):
     print(f"Word file: {out}\n" + (f"PDF: {out.with_suffix('.pdf')}" if res["ok"] else
           f"No Word or LibreOffice answered, so no PDF.{BLOCKED} Otherwise the user opens the Word file and saves it as a PDF."))
     print(f"Pages: {pages or '?'} (one is right). Words: {words} (more than 350 is too long). To take out: {', '.join(bad) or 'nothing'}.")
-    said = [x for p in parts for x in re.split(r"(?<=[.!?])\s+", p)]
+    said = [x for p in parts for x in sentences(p)]
     same = copied(said, src)
     if same:
         print("COPIED from an example letter, so say it in the user's own way: " + "; ".join(same))
-    loose = check_numbers(said, prof["numbers"]) if prof["numbers"] else []
+    loose = []
+    if prof["numbers"] is not None:
+        resumes = [s for f in sorted((folder / "resume").glob("*.md")) for s in parse_sections(f)]          # their dates show how long the user has worked
+        posting = folder / "applications" / f"{src.stem}-posting.md"          # docs/07 saves the ad there
+        if not posting.exists():          # northwind_clinics_4471.md finds northwind-clinics-4471-posting.md
+            posting = posting.with_name(posting.name.replace("_", "-"))
+        ad = (posting.read_text(encoding="utf-8", errors="replace")[:20000] if posting.exists() else "", employer_name(src.stem))          # "acme-4471.md": the employer
+        number = next(iter(re.findall(r"\d{3,}", src.stem)), None)          # acme-4471.md: the job's number
+        loose = check_numbers([re.sub(rf"\b{number}\b", " ", x) for x in said] if number else said, prof["numbers"], {"sections": resumes}, ad)
     if loose:
-        print("Check these numbers with the user's files, and ask when they are not there: " + "; ".join(loose))
-    if bad or same or words > 350 or (pages or 1) > 1:
+        print("Numbers that nobody confirmed: " + "; ".join(loose) + TO_DO + ". What the ad says is fine in words like \"your 18 clinics\".")
+    if bad or same or loose or words > 350 or (pages or 1) > 1:
         die("\nNOT DONE. Fix this in the letter's text and build it again. Too long? Cut the weakest sentence.")
     print("Now OPEN AND LOOK AT the page: " + (str(imgs[0]) if imgs else "no picture could be made, so open the PDF." if res["ok"] else "as soon as there is a PDF.")
           + f"\nThen compare it with an example: <python> tools/compare.py --with office (or new-field) --letter {src}\nThen show it to the user.")
+
+
+def parse_sections(resume):
+    text = resume.read_text(encoding="utf-8", errors="replace")
+    return parse(text)["sections"] if text.lstrip().startswith("# ") else []
 
 
 def build_parser():
@@ -1111,7 +1454,7 @@ def main():
 
     short_ok = args.allow_short
     if short_ok and not user_is_done(decisions):
-        die("--allow-short is only for a page that holds every true fact. Ask the tick list first (docs/03, 'Lines that get a call') and write fuller lines from it. "
+        die("--allow-short is only for a page that holds every true fact. Ask the tick list first (docs/03, 'Lines that get a call') and write more lines from it. "
             "It brought nothing more, or the user wants to stop? Then add a line to DECISIONS.md with their words (\"..., the user wants to stop: ...\" works too):\n  " + FINISHED)
 
     if args.publish:
@@ -1154,7 +1497,7 @@ def main():
         print(f"Draft: {made}\nNo PDF and no quality gate. Build again without --no-pdf before calling it done.")
         return
 
-    value = lambda pages, fill, tier: worth(doc, pages, fill, tier, paper, allowed, short_ok)
+    value = lambda pages, fill, tier: worth(doc, pages, fill, tier, paper, allowed)
     order = [args.spacing] if args.spacing else sorted(LAYOUTS if short_ok else TIERS, key=lambda t: value(*estimate(doc, t, paper), t), reverse=True)[:3]      # Word is slow, so the likely ones only
     best = None  # (value, tier, result, text, fill)
     with tempfile.TemporaryDirectory() as tmp:
@@ -1168,7 +1511,7 @@ def main():
                 made, = to_draft([tdocx], draft, base, {**record, "layout": tier})
                 print("\n".join(f"  {status:<5} {name}: {note}" for name, status, note in rows))
                 if any(r[1] == "FAIL" for r in rows):
-                    print(THIN if any(r[0] in ("Page fill", "Short bullets", "Right edge") for r in rows) else "Fix these in resume.md and build again.")
+                    print(THIN if any(r[0] == "Page fill" and r[1] == "FAIL" for r in rows) else "Fix these in resume.md and build again.")
                     sys.exit(1)
                 print(f"Draft: {made}\nNo Word or LibreOffice answered, so no PDF, and the page was only worked out.{BLOCKED} Otherwise open the .docx in Word, Google Docs or Pages, save "
                       "it as a PDF with the same name next to it, and go on with steps 4 and 5 in docs/03. --publish checks that PDF.")
@@ -1212,13 +1555,12 @@ def main():
     weak = [r[0] for r in rows if r[1] == "WEAK"]
     if fails:
         print(f"\nNOT DONE: {len(fails)} check{'' if len(fails) == 1 else 's'} failed ({', '.join(r[0] for r in fails)}). --publish is refused until all of them pass.")
-        if any(r[0] in ("Page fill", "Short bullets", "Right edge") for r in fails):
+        if any(r[0] == "Page fill" for r in fails):
             print(THIN)
         else:
             print("Fix it in resume.md and build again. Too long? Cut or join the weakest lines. Never squeeze.")
     elif any(r[1] == "SHORT" for r in rows):
-        empty = any(r[0] == "Page fill" and r[1] == "SHORT" for r in rows)
-        print(f"\nIt may go out like this, but {'the page is not full' if empty else 'some lines stop early'}. Tell the user so in plain words, and that new facts can go in at any time.")
+        print("\nIt may go out like this, but the page is not full. Tell the user so in plain words, and that new facts can go in at any time.")
     elif weak:
         print(f"\nThe checks pass, but a recruiter would stumble over: {', '.join(weak)} (WEAK above). Make these stronger with the user first. Never make up a number.")
     else:

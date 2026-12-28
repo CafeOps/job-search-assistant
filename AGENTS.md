@@ -12,10 +12,10 @@ there." Without any AI, `scanner/start.py` finds jobs (README).
 
 ## Bootstrap (only if you are not inside the kit folder yet)
 
-One command, no git, and always the whole ZIP: the resume step needs `examples/`. The unzipped folder
-`job-search-assistant-main` is the kit. Leave it there.
-- Windows: `curl.exe -L https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip -o "$env:TEMP\jsa.zip"; Expand-Archive "$env:TEMP\jsa.zip" $env:USERPROFILE -Force`
-- Mac/Linux: `curl -L -o /tmp/jsa.zip <the same address> && unzip -oq /tmp/jsa.zip -d ~`
+No git, the whole ZIP: resumes need `examples/`. Before unzipping, compare its SHA-256 with the file at its address + `.sha256`;
+stop if they differ. The folder `job-search-assistant-main` is the kit. Leave it there.
+- Windows: `curl.exe -L https://github.com/CafeOps/job-search-assistant/releases/latest/download/job-search-assistant.zip -o "$env:TEMP\jsa.zip"`, compare, `Expand-Archive "$env:TEMP\jsa.zip" $env:USERPROFILE -Force`
+- Mac/Linux: `curl -L -o /tmp/jsa.zip <the same address>`, compare, `unzip -oq /tmp/jsa.zip -d ~`
 
 ## Every session
 
@@ -171,7 +171,6 @@ Decide from abilities (`<data>/SETUP.md`), not the tool's name. Fallbacks: `docs
 
 ## If you can't run commands
 
-In a browser chat the stages, status lines and words about models are not for you: open the one guide for what they want, and start with ONE
-question. Short messages, many read them on a phone. A resume: "In a chat, without files" in `docs/03-resume-rules.md`. Looking for jobs: which titles
-and sites to search, and `docs/05-jd-screen.md` for an ad they paste. Never claim to have seen a job you didn't open. Give what they should keep as
-one text at the end.
+In a browser chat the stages, status lines and words about models are not for you. Open the one file in `prompts/` for what they want (a resume, an
+ad, a letter, an interview, LinkedIn and messages) and do what its text block says, as if they had pasted it. Many read you on a phone. Looking for
+jobs: which titles and sites to search. Never claim to have seen a job you didn't open. Give what they should keep as one text at the end.

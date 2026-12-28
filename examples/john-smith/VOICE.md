@@ -18,5 +18,7 @@ Punctuation: no em dashes. Avoid semicolons in bullets.
 
 ## How they write (from their own samples)
 - "The two clinics ordered the same gloves twice because each had its own list. I made one list and wrote down who orders."
-- "I can check the claims. I would want the billing company to confirm the codes."
+- "I can check the claims. I'd want the billing company to confirm the codes."
+- "When a claim bounces, the call comes to me."
+- Chicago words: call in sick, coverage, backups, copays, PTO, posting. A letter ends with "Thank you", a message with "Best" or "Thanks".
 - Short sentences. Explain the practical change. Share credit with the people who approved it or helped.

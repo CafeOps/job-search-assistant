@@ -231,7 +231,7 @@ def about_text(a):
 
 HELLO = """Hello! Let's find you some jobs.
 This runs on your own computer and only looks for jobs. It never applies for you and never writes to an employer.
-You answer a few plain questions, and then you get a first list."""
+You answer a few plain questions (it asks LinkedIn about a place or employer you type), then get a first list."""
 
 CHAT = """Help me decide about one job. Use only what is written here. If something isn't here, say so and ask me. Never make up experience, numbers or certificates.
 

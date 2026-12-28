@@ -16,6 +16,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_resume as builder  # noqa: E402
 import compare  # noqa: E402
 
+BENCHMARKS = {name: folder for name, folder in compare.FOLDERS.items() if folder.parent.name == "benchmarks"}
+
+
 class Examples(unittest.TestCase):
     def test_the_index_and_the_files(self):
         index = (ROOT / "examples" / "benchmarks" / "README.md").read_text(encoding="utf-8")
@@ -35,10 +38,69 @@ class Examples(unittest.TestCase):
                 self.assertEqual(builder.weak_spots(doc), [])
 
     def test_a_sentence_from_an_example_is_noticed(self):
-        line = "Closed alone three evenings a week in 2026: counted the cash, cleaned the fryer, set the alarm, locked up"
+        line = "Closed alone three evenings a week in 2026: fryer drained, cash counted, alarm set and the keys handed back"
         self.assertEqual(len(builder.copied([line, "Served about 90 orders on game days and counted the cash alone"], Path("resume.md"))), 1)
         self.assertEqual(builder.copied([line], compare.FOLDERS["first-job"] / "resume.md"), [])
 
+    def test_every_figure_of_the_benchmarks_is_confirmed(self):
+        """The same check as for a user: the headline, summary, scope lines, bullets and the letter, against the NUMBERS.md beside them."""
+        for name, folder in BENCHMARKS.items():
+            numbers, doc = (folder / "NUMBERS.md").read_text(encoding="utf-8"), builder.parse((folder / "resume.md").read_text(encoding="utf-8"))
+            said = [doc["headline"], *(a for s in doc["sections"] for k, a, _ in s["items"] if k == "text"), *builder.rows_of(doc)[0]]
+            letter = folder / "cover-letter.md"
+            with self.subTest(name):
+                self.assertEqual(builder.check_numbers(said, numbers, doc), [])
+                if letter.exists():
+                    body = re.split(r"\n\n|(?<=[.!?])\s", letter.read_text(encoding="utf-8").split("\n\n", 1)[1])
+                    self.assertEqual(builder.check_numbers(body, numbers, doc, ("", "")), [])
+
+    def test_the_benchmarks_are_different_people(self):
+        """Every AI compares its draft with these pages, so a phrase or a pattern that they share ends up on everybody's resume."""
+        orders, runs = [], {}
+        for name, folder in BENCHMARKS.items():
+            doc = builder.parse((folder / "resume.md").read_text(encoding="utf-8"))
+            bullets, scope = builder.rows_of(doc)[0], [a for s in doc["sections"] if s["title"] != "Summary" for k, a, _ in s["items"] if k == "text"]
+            summary = [a for s in doc["sections"] if s["title"] == "Summary" for k, a, _ in s["items"]]
+            orders.append([s["title"] for s in doc["sections"]])
+            words = [re.findall(r"[\w']+", x.lower()) for x in [doc["headline"], *summary, *bullets, *scope]]
+            runs[name] = {" ".join(w[i:i + 4]) for w in words for i in range(len(w) - 3)}
+            with self.subTest(name):
+                self.assertEqual([x for x in [*bullets, *scope] if re.search(r"\b(?:I(?!-9)|my|me|we|our)\b", x)], [])
+                self.assertEqual([x for x in scope if re.match(r"One of \d|.*\bReport(?:ed)? to\b", x)], [])
+                self.assertEqual([x for x in bullets if re.search(r"\bchecklist", x, re.I)], [])
+                measured = sum(bool(re.search(r"\d", builder.as_digits(x))) for x in bullets) / len(bullets)
+                self.assertTrue(0.55 <= measured <= 0.8, f"{measured:.0%} of the lines have a figure. Real people measure some things and just do others")
+        self.assertEqual(len({tuple(o) for o in orders}), len(orders))
+        for a, b in (("first-job", "hands-on"), ("first-job", "new-field"), ("hands-on", "new-field")):
+            self.assertEqual(runs[a] & runs[b], set(), f"{a} and {b}")
+
+    def test_the_two_letters_are_different_people(self):
+        """Only the greeting may be the same. A shared thank-you or closing sentence ends up in everybody's letter."""
+        runs = []
+        for name in ("office", "new-field"):
+            body = (compare.FOLDERS[name] / "cover-letter.md").read_text(encoding="utf-8").split("\n\n", 1)[1]
+            words = [re.findall(r"[\w']+", x.lower()) for x in re.split(r"\n\n|(?<=[.!?])\s", body)]
+            runs.append({" ".join(w[i:i + 5]) for w in words for i in range(len(w) - 4)})
+        self.assertEqual(runs[0] & runs[1], set())
+
+    def test_no_source_is_left_over(self):
+        """A row in NUMBERS.md whose figure is no longer on the page means that one of the two is out of date."""
+        words = {"one": "1", "twice": "2"} | {w: str(n) for n, w in enumerate("two three four five six seven eight nine ten".split(), 2)}
+        for name, folder in BENCHMARKS.items():
+            text = re.sub(r"[a-z]+", lambda m: words.get(m[0], m[0]), "\n".join((folder / f).read_text(encoding="utf-8") for f in ("resume.md", "cover-letter.md") if (folder / f).exists()))
+            said = set(re.findall(r"\d+(?:[.,]\d+)*", text))
+            for row in re.findall(r"^\| ([^|]*\d[^|]*) \|", (folder / "NUMBERS.md").read_text(encoding="utf-8"), re.M):
+                with self.subTest(name, row=row):
+                    self.assertEqual([n for n in re.findall(r"\d+(?:[.,]\d+)*", row) if n not in said], [])
+
+    def test_the_benchmarks_speak_like_their_country(self):
+        british = r"\b(?:till|CV|rota|fortnight\w*|redundan\w+|stand-ins?|paid days off|kind regards|whilst|holiday pay|leavers?|head office|programmes?|organis\w+)\b"
+        spelling = {"first-job": r"\b(?:neighborhood|honor|check|center|color)\b", "new-field": r"\b(?:neighbour\w*|honour\w*|cheque|centre|colour|labour)\b",
+                    "hands-on": r"\b(?:neighborhood|honor|center|color|driver's license|license|resume|vacation|schedules?|associates?)\b"}
+        for name, folder in BENCHMARKS.items():
+            text = "\n".join(f.read_text(encoding="utf-8") for f in folder.glob("*.md") if f.name != "NUMBERS.md")
+            with self.subTest(name):
+                self.assertEqual(re.findall(spelling[name] + ("" if name == "hands-on" else "|" + british), text, re.I), [])
 
     def gray_rows(self, width, tops, doc, letter=False, sign=()):
         """A drawn page with a line of text at every top. -> which of them got covered"""
@@ -110,11 +172,11 @@ class Verdict(unittest.TestCase):
     def still_open(self, name="Ana_Lopez_Resume"):
         return compare.still_open(self.data / "resume", self.resume, name)
 
-    def scores(self, text, mine="two", letter="", round_=1):
+    def scores(self, text, mine="two", letter="", round_=1, last=" Nothing gave it away"):
         (self.folder / "comparison.json").write_text(json.dumps({"mine": mine, "with": "hands-on", "file": "Ana_Lopez_Resume", "letter": letter, "round": round_, "lines": compare.wording(self.resume)}), encoding="utf-8")
         with mock.patch("builtins.print") as said:
             try:
-                compare.verdict(text, letter)
+                compare.verdict(text + last, letter)
                 code = 0
             except SystemExit as e:
                 code = e.code
@@ -190,7 +252,7 @@ class Verdict(unittest.TestCase):
         self.assertIn("## EXPERIENCE", theirs.upper())
         for gone in ("John Smith", "312-555", "example.com"):
             self.assertNotIn(gone, theirs)
-        self.run_compare("--scores", "one 4 4 4 4 4, two 4 4 4 4 4")
+        self.run_compare("--scores", "one 4 4 4 4 4, two 4 4 4 4 4 Nothing gave it away")
         self.assertEqual(self.still_open(), (None, False))
         self.assertIn("two text files", self.run_compare("--with", "office", pages=()))          # Pillow is there, but nothing that draws a PDF
 
@@ -199,8 +261,8 @@ class Verdict(unittest.TestCase):
         self.run_compare("--with", "office", "--letter", str(letter), pictures=False)
         both = [(letter.parent / "compare" / f"{n}.txt").read_text(encoding="utf-8") for n in ("one", "two")]
         for text in both:
-            self.assertIn("Dear Hiring Manager,", text)
-            self.assertIn("Kind regards,", text)
+            self.assertRegex(text, r"Dear (?:Hiring Manager|\[employer\] Hiring Team),")
+            self.assertRegex(text, r"(?m)^(?:Kind regards|Thank you),")
             for gone in ("Ana", "900123", "@", "John Smith"):
                 self.assertNotIn(gone, text)
 
@@ -236,12 +298,12 @@ class Verdict(unittest.TestCase):
             self.assertEqual((found[0][0], found[0][3], found[1]), (4, 5, [5, 5, 4, 5, 5]), text)
 
     def test_a_gap_sends_the_ai_back_to_the_user(self):
-        code, said = self.scores("one 5 5 5 5 5, two 4 4 2 5 5")
+        code, said = self.scores("one 5 5 4 5 5, two 4 5 3 5 5")
         self.assertEqual(code, 1)
-        self.assertRegex(said, r"proof +2  example 5 +GAP")
+        self.assertRegex(said, r"proof +3  example 4 +GAP")
         self.assertIn("word for word", said)
         self.assertNotIn("Your own work", said)
-        self.assertNotRegex(said, r"craft +4 +example 5 +GAP")          # one point less is a comparable bar
+        self.assertNotRegex(said, r"craft +4 +example 5 +GAP")          # one point less on one or two points is a comparable bar
         self.assertIn("finished as it is", said)
         self.assertEqual(self.still_open()[1], True)          # the user's word can excuse it
         self.assertIn('"that is all"', said)
@@ -302,7 +364,7 @@ class Verdict(unittest.TestCase):
         with mock.patch.multiple(builder, has_pillow=lambda: True, render_pages=lambda *a: ["page"]), mock.patch.object(compare, "one_picture", lambda pages: "picture"), \
                 mock.patch.object(compare, "covered"), mock.patch("builtins.print"):
             compare.compare("hands-on")
-            compare.verdict("one 5 5 5 5 5, two 5 5 5 5 5")
+            compare.verdict("one 5 5 5 5 5, two 5 5 5 5 5 Nothing gave it away")
         self.assertEqual(compare.still_open(self.folder, other, "Ana_Lopez_Resume_Salon"), (None, False))
 
     def test_scores_that_were_forgotten(self):
@@ -314,8 +376,60 @@ class Verdict(unittest.TestCase):
         self.assertEqual(self.scores("one 4 4 4 4 5, two 4 4 4 4 3")[0], 1)
         self.assertEqual(self.scores("one 2 2 2 2 2, two 2 2 2 2 2")[0], 1)        # two weak pages are not a pass
 
+    def test_a_little_behind_on_everything_is_a_gap(self):
+        code, said = self.scores("one 5 5 5 5 5, two 4 4 4 4 4")
+        self.assertEqual(code, 1)
+        for point in ("craft", "specific", "proof", "order"):          # the look is the builder's work, so there one point stays fine
+            self.assertRegex(said, rf"{point} +4 +example 5 +GAP")
+        self.assertIn("word for word", said)
+        self.assertEqual(self.still_open()[1], True)
+        self.assertEqual(self.scores("one 5 5 5 5 5, two 4 4 4 5 5")[0], 1)          # three points behind in all
+        self.assertEqual(self.scores("one 5 5 5 5 5, two 4 4 5 5 4")[0], 0)          # two, and the look is the builder's
+
+    def test_the_critic_has_to_say_that_nothing_gave_it_away(self):
+        for last in ("", " Nothing.", " I recognised one of the towns.", " Nothing gave it away except the employer on page two.", " Nothing gave it away, but I know that school."):
+            with self.subTest(last):
+                code, said = self.scores("one 5 5 5 5 5, two 5 5 5 5 5", last=last)
+                self.assertEqual(code, 1)
+                self.assertIn("Nothing gave it away", said)
+                self.assertIn("never entered", self.still_open()[0])
+        self.assertEqual(self.scores("one 5 5 5 5 5, two 5 5 5 5 5", last="\nNothing gave it away.")[0], 0)
+        self.built()
+        said = self.run_compare("--with", "office")
+        self.assertIn("write exactly this line: Nothing gave it away", said)
+        self.assertIn("<its first line> <its last line>", said)
+        self.assertIn("employers, schools and towns can still be read", said)          # what a picture still shows
+
+    def test_without_pictures_nothing_says_who_is_who(self):
+        self.resume.write_text("# Ana Lopez\nBristol, England | 07700 900123 | ana@example.com\nHeadline: Stylist at Fernhollow Salons\n\n## Summary\nAna has cut hair in Bristol and Bath.\n\n"
+                               "## Experience\n### Stylist | 2019 to Present\n**Fernhollow Salons** | Bath, England\n- Trained 3 juniors for the Fernhollow group, two of them from Ashgrove College\n"
+                               "### Junior, Willow Rooms, Wells | 2017 to 2019\n- Washed hair at Willow Rooms\n\n## Education\n### Diploma | 2017\n**Marlbrook Institute** | Wells\n\n"
+                               "## Certifications\n### Colour Certificate | 2018\n**Goldwell**\n", encoding="utf-8")
+        self.built()
+        self.run_compare("--with", "office", pictures=False)
+        key = compare.load(self.folder / "comparison.json")
+        mine, theirs = ((self.folder / "compare" / f"{side}.txt").read_text(encoding="utf-8") for side in (key["mine"], "two" if key["mine"] == "one" else "one"))
+        for gone in ("Ana", "Lopez", "Bristol", "Bath", "Wells", "England", "Fernhollow", "Willow", "Marlbrook", "Ashgrove"):
+            self.assertNotIn(gone, mine)
+        for kept in ("[name] has cut hair in [town]", "Stylist at [employer]", "**", "[school]", "Goldwell", "Trained 3 juniors"):
+            if kept != "**":
+                self.assertIn(kept, mine)
+        for gone in ("John Smith", "Lakeshore", "Westbrook", "Bramblewood", "Chicago"):          # the other side too
+            self.assertNotIn(gone, theirs)
+        self.assertIn("[employer]", theirs)
+        self.assertIn("[school]", theirs)
+
+    def test_without_pictures_a_letter_does_not_name_the_employers(self):
+        self.resume.write_text("# Ana Lopez\nBristol\n\n## Experience\n### Stylist | 2019 to Present\n**Fernhollow Salons** | Bath\n- Cut hair\n", encoding="utf-8")
+        letter = self.a_letter("I run the floor at Fernhollow in Bath and I live in Clifton Down. Acme needs that.\n\nKind regards,\nAna Lopez\n")
+        self.run_compare("--with", "office", "--letter", str(letter), pictures=False)
+        both = " ".join((letter.parent / "compare" / f"{n}.txt").read_text(encoding="utf-8") for n in ("one", "two"))
+        for gone in ("Fernhollow", "Bath", "Clifton", "Acme", "Northwind", "Chicago", "Logan Square"):
+            self.assertNotIn(gone, both)
+        self.assertIn("I run the floor at [employer] in [town]", both)
+
     def test_scores_that_can_not_be_read(self):
-        self.assertEqual(self.scores("one 4/5, 4/5, 4/5, 5/5, 5/5, two 5/5, 5/5, 5/5, 5/5, 5/5", mine="one")[0], 0)
+        self.assertEqual(self.scores("one 4/5, 4/5, 5/5, 5/5, 5/5, two 5/5, 5/5, 5/5, 5/5, 5/5", mine="one")[0], 0)
         self.assertEqual(compare.scores("Page one (1-5): 4 3 4 5 5. Page two (1 to 5): 5 5 5 4 4."), [[4, 3, 4, 5, 5], [5, 5, 5, 4, 4]])
         for text in ("the first one is better", "one 5 5 5, two 4 4 4", "one 9 9 9 9 9, two 8 8 8 8 8"):
             self.assertEqual((self.scores(text)[0], compare.scores(text)), (1, None), text)

@@ -15,13 +15,14 @@ and the visual check. Run its resume pass when you finish here.
    audit or inspection, then an estimate, then scope) and how recent it is. Pick the top ones so that no
    two cover the same lane. The first bullet of the current job is the strongest match to the lane. Show the user the picks and the bench in ONE message.
    They swap what they like.
-3. **Write the bullets** from the story's own words, by Rule 4 in `../03-resume-rules.md`. A number keeps its status word ("estimated"). No
-   internal names.
+3. **Write the bullets** from the story's own words, by Rule 4 in `../03-resume-rules.md`: one line or two, as long as the fact needs (Rule 1). A
+   number keeps its status word ("estimated"). No internal names.
 4. **One scope line** under each employer, without a dash: how big the place is, their part in it, who they
-   report to. The daily work goes into the bullets too, with how much and how often, not only the projects.
+   report to. The daily work goes into the bullets too, with how much and how often, not only the projects. Every number, also one in the headline,
+   the summary or a scope line, has a confirmed row in NUMBERS.md (Rule 6), or the build fails.
 5. **Skills** come from confirmed rows in SKILLS.md only. "Daily at work" and "project at work" go in. Ask
    before listing a tool last used three or more years ago. "Study or lab" goes in
-   only if labelled and the user wants it. "Exposure" stays off. Four or five labelled lines, each most of the way across, ordered by
+   only if labelled and the user wants it. "Exposure" stays off. Four or five labelled lines, each on one line, ordered by
    what the target postings ask for most, spelled as the postings spell them.
 6. **Headline and summary** from PERSONA.md.
 7. **Education, certifications, projects.** Exact names. An unfinished degree uses the wording in SCREEN.md.

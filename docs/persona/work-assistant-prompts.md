@@ -10,8 +10,7 @@ that no memory holds. It is the last item of the sweep map (`1-evidence-sweep.md
 - **Skip this step** if they work under strict rules (health care, finance, defence, law, government), if
   their employer watches for data leaving, or if they are not sure it is allowed.
 - **Tell them this first:** "Your employer can see what you ask its assistant. A run of questions about
-  your whole career can look like a job search. On a quiet search, ask only two or three (the timeline, the
-  growth one, the recurring-work one), spread over a few days, the way you would before a yearly review."
+  your whole career can look like a job search. On a quiet search, leave this step out, or ask only for the timeline."
 - They ask about their OWN work only.
 - The assistant's raw answers stay at work: never forwarded, synced or pasted out whole. What comes home
   is the user's own short notes about their own work, in their own words: project names in plain words,

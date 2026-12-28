@@ -1,54 +1,48 @@
 # David Jones
-Cardiff | 07700 900 162 | david.jones.jobs@example.com
-Headline: Maintenance Engineer | Packing Lines, Electrical Fault Finding, Shift Lead
+Cardiff | 07700 900162 | david.jones.jobs@example.com
+Headline: Multi-Skilled Maintenance Engineer | Food Packing Lines, Electrical Bias, Shift Leader
 
 ## Summary
-Time-served electrical and mechanical engineer (18th Edition) with 15 years in food factories, now leading 4 engineers on a rotating shift. No reportable accident on the shift since 2021.
-
-## Skills
-- **Electrical:** three-phase motors, inverters, sensors, control panels, safety relays, fault finding on Siemens S7
-- **Mechanical:** conveyors, gearboxes, bearings, chain and belt drives, pumps, pneumatics, hydraulics, MIG welding
-- **Safety:** isolation and lock-off, permits to work, risk assessments, accident reports, guards and interlocks
-- **Food sites:** tool counts, food-grade oils and greases, clean-down after repairs, metal detector checks, audits
-- **Planning:** SAP maintenance orders, service dates, spare parts, contractors, weekend and yearly shutdowns
-
-## Experience
-### Shift Maintenance Engineer | Apr 2019 to Present
-**Penarth Bay Foods** | Cardiff
-One of 4 shift leads in a factory of 420 staff, open 24 hours a day, 360 days a year. Report to the engineering manager.
-- Lead 4 engineers on 14 packing lines. Our shift had **11 repeat faults** in 2025, and the other three had 19 or more
-- Cut unplanned stops on the worst line from **9 a week to 3** by changing belts, chains and bearings before they fail
-- Traced burning sauce pouches to **one loose cable** on the seal heat sensor, which the maker had missed twice
-- Rewired 6 conveyor control panels with 2 engineers over two weekends in 2024: **all 6 passed** inspection first time
-- Wrote photo guides for the 20 most common stops, and line operators now clear about half of them themselves
-- Trained 5 apprentices in isolation, fault finding and motor changes: **all 5 passed**, and 4 still work here as engineers
-- Run a £160,000 store of 2,400 parts: ordering from real use cut rush deliveries from **one a week to one a month**
-- Lead the Monday safety walk with hygiene: 60 findings closed in 12 months, from missing guards to leaking hoses
-- Count tools and parts out of the food area after each repair: in 2023 I held a line for 3 hours until a nut turned up
-
-### Maintenance Engineer | Sep 2015 to Mar 2019
-**Cwm Mill Bakery** | Newport
-One of 9 engineers in a bakery with 150 staff that supplies shops across South Wales. Reported to the chief engineer.
-- Kept 3 bread lines and 2 ovens running for 110,000 loaves a day, alone on the night shift from the second year on
-- Put the oven burners on a service every 6 months with a gas contractor: night stops fell from **7 a year to 1** in 2018
-- Made about 5 stainless guards, brackets or chutes a month at £40 each in steel: the bakery used to pay £300 each
-
-### Apprentice Engineer | 2011 to 2015
-**Cwm Mill Bakery** | Newport
-- Finished a four-year electrical and mechanical apprenticeship, and was one of the 2 out of 7 the bakery kept on
-
-## Projects
-### Five-Day Christmas Shutdown, Penarth Bay Foods | Dec 2024
-- Planned 62 jobs for 11 engineers and 5 outside firms in the 5 days a year the site is shut: **59 done**, 3 short of parts
-- Fixed 47 compressed air leaks that I found with an ultrasonic detector, enough to switch off one of 3 compressors
-### Slicing Line Moved to a New Hall, Cwm Mill Bakery | 2017
-- Took a slicing line apart with 2 engineers, moved it and had it running again in **4 days**, one day ahead of the plan
-- Labelled about 130 cables and air hoses before the first bolt came out, and only 2 were crossed on the first test
+Time-served engineer with 15 years in food factories, apprenticeship included. Leads a shift of four engineers and still spends most of it on the tools. Planned the 2025 Christmas shutdown. Full driving licence.
 
 ## Certifications
 ### First Aid at Work, valid to 2028 | 2025
 **St John Ambulance Cymru**
-### 18th Edition Wiring Regulations | 2023
+### Scissor Lifts and Boom Lifts (3a, 3b), valid to 2029 | 2024
+**IPAF**
+### 18th Edition Wiring Regulations, BS 7671 | 2023
 **City & Guilds**
 ### Level 3 Diploma in Engineering Maintenance | 2015
 **City & Guilds**
+
+## Experience
+### Maintenance Shift Leader | Apr 2019 to Present
+**Penarth Bay Foods** | Cardiff
+Sauces and ready meals, 420 staff, days and nights on a four on, four off pattern. Lead 4 engineers across 14 packing lines, and answer to the engineering manager.
+- Took the worst line from **9 breakdowns a week to 3** in 2023, by changing belts, chains and bearings on fixed dates instead of waiting for them to go
+- Traced burnt pouch seals to **a chafed sensor cable**, after the machine's maker had been out twice and missed it
+- Rewired 6 conveyor panels with two of the team over two weekends in 2024. **All six passed** inspection
+- Planned the 2025 Christmas shutdown for 11 engineers and 5 outside firms: **59 of 62 jobs** done in five days, the other three were waiting for parts
+- Brought on 5 apprentices since 2019, from safe isolation to fault finding. **Four are now engineers** on the site
+- Set minimum stocks in SAP for £160,000 of spares, and cut overnight couriers from **one a week to one a month**
+- Walk the lines with the hygiene manager every Monday. A loose guard or an oil leak stops the line there and then, the rest gets done the same week
+- Put photo guides for everyday jams on each machine, so operators clear those and engineers get the real faults
+- Count tools and parts out of the food area after each repair. Once held a line for three hours until a missing nut turned up at the bottom of a chute
+
+### Maintenance Engineer | Sep 2015 to Mar 2019
+**Cwm Mill Bakery** | Newport
+Plant bakery with 150 staff, sending 110,000 loaves a day to shops across South Wales.
+- Kept three bread lines and two ovens going, **alone on nights** after a year in the job, with the chief engineer on call
+- Found that most oven stops on nights came from dirty burners, and got a Gas Safe contractor in to service them every six months. Stops fell from **7 a year to 1**
+- Stripped down a slicing line, moved it to a new hall and had it cutting bread again in **four days**
+- Made stainless guards, brackets and chutes in the workshop that the bakery used to buy in
+
+### Apprentice Engineer | 2011 to 2015
+**Cwm Mill Bakery** | Newport
+- Completed a four-year electrical and mechanical apprenticeship, and was one of two kept on out of seven
+
+## Skills
+- **Electrical:** fault finding, three-phase motors, inverters, control panels, safety relays, Siemens S7
+- **Mechanical:** conveyors, gearboxes, bearings, pumps, pneumatics, hydraulics, MIG and TIG welding
+- **Packing:** flow wrappers, pouch fillers, multihead weighers, checkweighers, metal detectors
+- **Site:** isolation, permits to work, risk assessments, SAP work orders, shutdowns, BRCGS audits

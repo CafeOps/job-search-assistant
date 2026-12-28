@@ -9,10 +9,9 @@ file wins.
 A resume is finished only when ALL of this is true. The builder checks what a script can check, and refuses `--publish` until everything passes:
 - [ ] Exactly the agreed page count: one page under 10 years of experience, no blank page.
 - [ ] The page is 85 to 96% full of LINES: about 41 to 45 of them, close together. Space between the lines doesn't count. The last of two agreed pages: at least half full ("When there is nothing more" is the one exception).
-- [ ] The bullets run to the right edge: 90% of the width on average, better 95%. No white strip down the page: under 85% is refused.
 - [ ] A scope line stands under the employer of the two newest jobs, and the skills have 4 or 5 rows.
-- [ ] Every line fits (Rule 1), no word stands alone on a last line, no banned word (Rule 5).
-- [ ] The user confirmed every claim and every number (Rules 0 and 6). Nothing was added to fill the page.
+- [ ] Every bullet takes one line or two, never three, no last line holds only a word or two (Rule 1), and no banned word (Rule 5).
+- [ ] The user confirmed every claim and every number (Rules 0 and 6). Nothing was added to fill the page or a line.
 - [ ] You OPENED `preview/page-N.png` and went through the visual checklist.
 - [ ] A blind critic put the page next to the closest example, and no gap is left, or the user said that this is everything (step 5), or asked for `--skip-critic` (step 7).
 - [ ] The user saw that page and approved it. Only then `--publish`.
@@ -25,12 +24,17 @@ Unconfirmed is a question, never a silent deletion: never drop a job, a section 
 asking. AI tools invent certifications, inflate numbers and push "Senior" titles the years don't back. The bar is "true and defensible
 in an interview", not an audit. The user is the final fact check. A mistake they catch goes under "Correction history" in RESUME-RULES.md.
 
-## Rule 1. Line width
+## Rule 1. Lines
 
-One line per bullet, and it reaches the right edge: 93 to 99% of the width, about 107 to 119 characters. The builder measures the letters and refuses a page
-whose bullets stop at less than 85% on average, and calls it WEAK below 90%. A line that stops early lacks a fact: with what, for whom, how many, since when, what came of it. Ask for it.
-Never fill the gap with words. Two lines may stay shorter. The user's own width goes into RESUME-RULES.md as `Line width band (Rule 1): A to B`.
-A line outside of it is only a LOOK: letters differ in width, and the page decides.
+A bullet takes one line or two. A full line holds about 110 to 120 characters. A page where every bullet is one line that ends at the right edge reads
+like a wall, so let the fact decide the length, and never add words to reach the edge. The builder measures the letters and refuses:
+- a bullet of three lines or more. Cut or split it.
+- a last line with only a word or two, in a bullet, the summary or a scope line. A second line holds three words or more.
+- a skills row that doesn't fit on one line.
+
+A short line is fine when it says it all. Three or more bullets under half a line are WEAK: a fact is missing (with what, for whom, how many, since
+when, what came of it). Ask for it. The user's own width goes into RESUME-RULES.md as `Line width band (Rule 1): A to B`. A one-line bullet
+outside of it is only a LOOK: letters differ in width, and the page decides.
 
 ## Rule 2. Structure
 
@@ -53,7 +57,7 @@ what, for whom, what came of it.**
 
 | Weak | Strong: the same person, after two questions |
 |---|---|
-| Worked the till and helped customers | Served about 300 customers a shift on the till and settled refunds and complaints without calling a manager |
+| Worked the till (UK) or register (US, Canada) and helped customers | Served about 300 customers a shift on the till and settled refunds and complaints without calling a manager |
 | Responsible for deliveries | Drove a van on 60 to 80 drops a day across two counties, with no accident and no late start in four years |
 | Cared for residents | Looked after 8 residents with dementia per shift: medicines, meals, washing and a daily call to one family |
 | Cleaning and closing | Cleaned a three-floor clinic alone every evening, locked up, set the alarm and ordered supplies on a fixed budget |
@@ -65,7 +69,7 @@ events. "Which of these did you do? Just the letters, and a number or a few word
 Then three letters for the job before: how many a day, whom they trained, what they were trusted with.
 A student or a first job: school kitchens, projects, teams, clubs, family and unpaid work instead.
 
-- Their words go on the page, never the words of your list. One line for one fact, cause and result together. Two small facts may share a line.
+- Their words go on the page, never the words of your list. One bullet for one fact, cause and result together. Two small facts may share one.
 - **No padding.** "Alongside leading the team", "on a typical day", "used for the cooking" say nothing. Read each line and ask "so what?".
 - No absolutes: never, always, nothing. A count, or leave it out. An exact figure that is only an estimate looks made up: write "about 30%".
   You may calculate from their numbers (52 of 60 is 87%).
@@ -89,8 +93,15 @@ un-banned under "Allowed" in VOICE.md, so it's never flagged again.
 
 ## Rule 6. Locked numbers
 
-Every figure on the page has a row in `<data>/NUMBERS.md`: figure, source, status (measured, estimated,
-identified). The wording keeps the status ("estimated", "identified", never "saved" for identified money).
+Every figure on the page and in a letter has a row in `<data>/NUMBERS.md`: figure, source, status (measured, estimated,
+identified). The headline, the summary, the scope lines, the bullets and `--letter` all fail without it, also when a small number is written as a word
+("six clinics", "a team of twelve", "a hundred patients"). No row is needed for a year or a date ("from 2017", but not "2017 orders"), a clock time,
+a number in a name (Windows 11, Band 5, AS/NZS 3000, 401(k)), a phone number or the job's number (req 4471). Three more, only in these words:
+- Experience the job dates show: "7 years in kitchens", "7 years' experience". Not "in 3 months" or "an 18-month backlog": that is a result.
+- When and where they can work: "I can start in 2 weeks", "4 weeks' notice", "I live 20 minutes away".
+- In a letter, the pay they want ("my expected salary is $60,000") and what the ad says, in a sentence about the employer ("your 18 clinics").
+
+Refused? Confirm it in NUMBERS.md or take it out. The wording keeps the status ("estimated", "identified", never "saved" for identified money).
 The Figure column writes the unit (30%, $30, 30 calls): a percentage on the page needs a percentage there, and money needs money.
 "Confirmed by user" takes their yes or the date of it. A "no", a "?" or an empty cell is not confirmed.
 Never add separate figures into one total. A figure the user picked is locked. Repeating an unconfirmed
@@ -114,7 +125,8 @@ If it can't read the file, no person sees it.
 2. Contact details in the page body, line 2. Parsers often skip headers and footers.
 3. Standard section names: Summary, Skills, Experience, Projects, Education, Certifications.
 4. A plain font (Calibri, Arial, Cambria, Georgia) at 10 to 12 pt. Real bullets.
-5. Every job: title, employer, city, dates, with ONE date format ("Mar 2023 to Present").
+5. Every job: title, employer, city, dates, with ONE date format ("Mar 2023 to Present"). Seasonal work: "May to Sep 2025, May to Sep 2026" or
+   "Summers 2025 and 2026".
 6. The posting's exact words for skills the user really has ("QuickBooks", not "Quick books"). Never add one they lack.
 7. Send the .docx when a form takes either, unless the posting asks for PDF. Both must be real text.
 8. One page under about 10 years of experience. Two at most after that.
@@ -147,17 +159,22 @@ new lines to paste, and check the page with `tools/check_render.ps1` or `.sh`.
    (`examples/benchmarks/README.md`). It is also the bar: take its habits, never its facts or sentences. Read your draft as the user would say it: if
    it sounds like an AI resume, rewrite it.
 3. **Build:** `<python> tools/build_resume.py <data>/resume/resume.md`. It puts the result in `draft/`, runs the
-   QUALITY GATE and renders the page images. The live resume stays as it was. **Loop until nothing FAILs.** "Page fill" under 85% (under 50% on a second page),
-   "Right edge" and "Short bullets" mean that facts are missing, not words: look for confirmed ones in PROFILE, STORIES and SKILLS, ask the user, build again. WEAK is a line a recruiter stumbles over. LOOK lines are for you to judge. Paper is US Letter unless RESUME-RULES.md says `Paper: A4`.
+   QUALITY GATE and renders the page images. The live resume stays as it was. **Loop until nothing FAILs.** "Page fill" under 85% (under 50% on a second page)
+   means that facts are missing, not words: look for confirmed ones in PROFILE, STORIES and SKILLS, ask the user, build again. WEAK is a line a recruiter stumbles over. LOOK lines are for you to judge. Paper is US Letter unless RESUME-RULES.md says `Paper: A4`.
 4. **Look at it.** Open every `preview/page-N.png` (Claude Code: read the PNG file. Codex: view the image. Antigravity: `read_file`) and go through the visual
    checklist below. Fix and rebuild until every item passes. A script can't see a page.
 5. **Compare it with the example, blind:** `<python> tools/compare.py --with <first-job, hands-on, office or new-field>`. It covers the names and
-   prints a brief for ONE fresh critic that has not seen this conversation: a new session (Claude Code: `claude -p` in an empty folder, or a new chat. Codex: a new session.
-   Antigravity: `invoke_subagent`), on the strongest model you can use at high effort, never a fast or mini one. A helper started from this chat may get the user's messages along: its last
-   line says what it knew before, and if it knew whose page is whose, its scores don't count. The critic scores both pages without knowing whose they are. Give the scores back with `--scores`. Behind on craft, order or look: that is your own work, the user hears nothing
-   about it. Behind on facts: the critic's questions go to the user, word for word. Rewrite, build, compare again. It is about how well the page
-   tells what this person did, not how much that is, so a first job can hold up next to a long career. Only the user can end it with a gap left.
-   A user who wants a second opinion can give the two covered pictures and the brief to another AI chat. A free one is fine.
+   contact lines and prints a brief for ONE fresh critic that has not seen this conversation: a new session (Claude Code: `claude -p` in an empty folder,
+   or a new chat. Codex: a new session. Antigravity: `invoke_subagent`), on the strongest model you can use at high effort, never a fast or mini one.
+   The critic scores both pages without knowing whose they are. Employers, schools and towns can still be read on the pictures. Without the two
+   picture add-ons it compares the words, with names, employers, schools and towns taken out (one that is only mentioned in passing can stay).
+   A helper started from this chat may get the user's messages along, so the critic's last line has to read `Nothing gave it away`. It knew these
+   pages or people, or something told it who made one? Its scores don't count: start another. Give its first and last line back:
+   `<python> tools/compare.py --scores "<first line> <last line>"`. A gap is a score under 3, a 3 where the example has 4 or more, or three points or more
+   behind in all (4 4 4 4 against 5 5 5 5). The look needs one point more, because the builder takes care of it. Behind on craft, order or look: that is
+   your own work, the user hears nothing about it. Behind on facts: the critic's questions go to the user, word for word. Rewrite, build, compare
+   again. It is about how well the page tells what this person did, not how much that is, so a first job can hold up next to a long career. Only the
+   user can end it with a gap left. A user who wants a second opinion can give the two covered pictures and the brief to another AI chat. A free one is fine.
 6. **Show the user** the page image. Apply their corrections without re-arguing, then build again (the gate
    reruns).
 7. **Publish** what the user approved, with the same options as the last build: `<python> tools/build_resume.py <data>/resume/resume.md --publish`. The version before goes to `history/`.
@@ -171,10 +188,10 @@ it. Do steps 4 and 5 on that, and when the user approves: `<python> tools/build_
 
 ### Visual checklist (step 4)
 
-1. The page is full of text: no empty block at the bottom, no white strip on the right, no air between the lines. Put it next to the example's picture: does it look as
+1. The page is full of text: no empty block at the bottom, no air between the lines. Put it next to the example's picture: does it look as
    full? If not, facts are missing. No stray blank page.
 2. The top third says who they are and what they do, at a glance.
-3. Every bullet on one line. No word on a line of its own, no heading alone at the bottom.
+3. No bullet over two lines, each skills row on one. No last line with only a word or two, no heading alone at the bottom.
 4. Name, headline and contact line on the left. Dates in one straight right-hand column.
 5. Every item of a kind looks the same. Nothing cut off, overlapping, or shown as boxes or odd characters.
 
@@ -183,24 +200,14 @@ it. Do steps 4 and 5 on that, and when the user approves: `<python> tools/build_
 After the tick list, ask "Is that everything, or is there more?" They say that was all, or want to stop? That ends the questions, at once. Write their
 words into `<data>/DECISIONS.md`:
 `YYYY-MM-DD | finished as it is, nothing more to add after the tick list: "<what they said>" | revisit when: a new job, course or project`
-(or `finished as it is, the user wants to stop: "..."`). Page under 85%, or lines too short? Build with `--allow-short`: it takes a roomier layout, so
+(or `finished as it is, the user wants to stop: "..."`). Page under 85%? Build with `--allow-short`: it takes a roomier layout, so
 that a short page looks finished too. An answer to one narrow question ("no awards") is not that line. The critic still sees the page: that costs
 the user nothing. The line has no end date, so `--allow-short` keeps working with it. When a new job, course or project comes, ask again and take the old line out.
 
 ## In a chat, without files
 
-For a user in a normal chat, often on a phone. Everything above about truth and wording holds. The builder, the line widths, the page images and the critic
-don't apply here.
-1. Say: "About eight short questions. After four you see a first version." Then one question at a time, with three things to tick at most:
-   (1) the job, what kind of place, since when. (2) Which job next, and what must it not have? (3) The first three things of the tick list in Rule 4.
-   (4) What did they change or make better, and what came of it? (5) Three more of the tick list. (6) The job before, in one go. (7) Courses, licences,
-   school. (8) "Is that everything, or is there more?"
-2. After (4) show the first version, and again after (8). What is still open stands in [brackets]: name, phone, email, and an employer's name that they
-   would rather type in themselves. Never ask twice. Don't ask what the page doesn't need (who their boss is) or what nobody counts (customers a shift). "No idea" is an answer.
-3. The text: headline, a summary of two lines, experience (what they do, how much, what came of it), skills, education. Bullets of one or two lines, five to
-   seven for the newest job. In the UK, Ireland, the EU and Australia it is a CV on A4, and two pages are fine. In the US and Canada it is one page.
-   What they don't want (evenings, long ways) stays off the page and helps to choose ads.
-4. Then: "Copy this into Google Docs or Word, and make the headings bold." Offer one next step: a letter for an ad they paste, or interview practice.
+For a user in a normal chat, often on a phone: do what the text block in [`prompts/1-resume.md`](../prompts/1-resume.md) says, as if they had pasted it. A first version stands there after three answers.
+Everything above about truth and wording holds. The builder, the line widths, the page images and the critic don't apply there.
 
 ## Using an existing resume (quick start)
 

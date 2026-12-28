@@ -17,7 +17,7 @@ Two or three full lines: who you are, with years and field, and the one or two p
 One line about the place: how many people, sites or customers, your part in it, who you report to.
 - What you did + how many or how big + with what or for whom + what came of it
 - The best match for the job you want comes first, **its result in bold**, with a number from NUMBERS.md
-- Seven to nine lines for the newest job, no two about the same thing, each one to the right edge
+- Six to nine bullets for the newest job, no two about the same thing, one or two lines each
 
 ### Job Title | Mon YYYY to Mon YYYY
 **Employer** | City, Region

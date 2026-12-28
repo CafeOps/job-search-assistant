@@ -40,11 +40,12 @@ Remove extra rows autofill invents.
 ## Screening answers
 - Work authorization / sponsorship: Authorized to work in the United States. No sponsorship required now or later.
 - How did you hear: Employer careers site, found through the watchlist. Do not select LinkedIn.
-- Salary: expectation $60,000 annual base, range $56,000 to $66,000, minimum $56,000. If the form has only a desired-salary box, enter $60,000. Do not substitute the minimum.
+- Salary: expectation $60,000 annual base, range $56,000 to $64,000 (John's usual $66,000 is above what this ad pays), minimum $56,000. If the form has only a desired-salary box, enter $60,000. Do not substitute the minimum.
 - Hybrid / travel / overtime: Accepts the posted hybrid schedule (4 office days a week) and travel up to 10%. No on-call, evening or weekend work. Occasional planned weekday overtime is fine.
 - Start date: Two weeks after accepting a written offer and clearing required checks. If the form needs a fixed date, ask John. Do not invent one.
 - Previous employment at this company / relatives there / auditor ties: No / no / no.
 - Non-compete / other-employer commitments: No known non-compete. Currently employed at Lakeshore Dental Group. Patient confidentiality continues after leaving. Will leave before starting the replacement job. Do not authorize current-employer contact.
+- Medical billing, CPT and ICD-10: the ad calls them nice to have. Asked as text: "Dental claims today, physical therapy claims before that (CPT and ICD-10, until Feb 2023)." A yes-or-no box about medical billing experience: no.
 - Requirements they don't meet: Answer truthfully, don't volunteer. QuickBooks is entering and checking only, no bookkeeping sign-off. Do not round tenure up on a form asking for completed years.
 
 ## Voluntary self-identification

@@ -191,6 +191,17 @@ class WorkflowTests(unittest.TestCase):
             if "make_release.sh" in job:
                 self.assertNotIn("pip_install", job, name)
 
+    def test_a_release_waits_for_the_tests_on_windows(self):
+        jobs = (self.WORKFLOWS / "release.yml").read_text(encoding="utf-8").split("\njobs:\n")[1]
+        jobs = dict(zip(re.findall(r"^  (\w+):", jobs, re.M), re.split(r"^  \w+:.*\n", jobs, flags=re.M)[1:]))
+        needs = re.search(r"needs: \[?([\w, ]+)\]?", jobs["publish"]).group(1)
+        self.assertIn("windows", [name.strip() for name in needs.split(",")])
+        job = jobs["windows"]
+        self.assertIn("runs-on: windows-latest\n", job)
+        self.assertNotIn("write", job)          # it runs the code, so it may only read
+        for suite in ("scanner", "tools"):      # a step each: PowerShell only reports the last command of a step
+            self.assertRegex(job, rf"(?m)^ +run: python -m unittest discover -s {suite}/tests$")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -186,10 +186,11 @@ class BuildResume(unittest.TestCase):
         text = "Ana Lopez Bristol ana@example.com Ten years of experience. EXPERIENCE Stylist 2013 to Present Cut and colour Swept the floor Junior 2010 to 2013 Washed hair"
         check = lambda fill, pages=1, **more: {name: status for name, status, _ in build_resume.gate(doc, prof, {"pages": pages, "wraps": []}, text, fill, 1, **more)}
         rows = check(0.58)
-        self.assertEqual((rows["Page fill"], rows["Short bullets"], rows["One date format"], rows["ATS text order"]), ("FAIL", "FAIL", "PASS", "PASS"))
+        self.assertEqual((rows["Page fill"], rows["One date format"], rows["ATS text order"]), ("FAIL", "PASS", "PASS"))
+        self.assertEqual(rows["Thin lines"], "WEAK")          # short lines alone never fail
         self.assertEqual([check(x)["Page fill"] for x in (0.84, 0.85, 0.94)], ["FAIL", "PASS", "PASS"])
         rows = check(0.58, short_ok=True)
-        self.assertEqual((rows["Page fill"], rows["Short bullets"], rows["Page count"]), ("SHORT", "SHORT", "PASS"))
+        self.assertEqual((rows["Page fill"], rows["Thin lines"], rows["Page count"]), ("SHORT", "WEAK", "PASS"))
         self.assertEqual(check(0.9, pages=2, short_ok=True)["Page count"], "FAIL")
         with tempfile.TemporaryDirectory() as t:
             agreed = lambda line, day=dt.date(2027, 2, 8): (Path(t) / "DECISIONS.md").write_text(line, encoding="utf-8") and build_resume.user_is_done([Path(t)], day)
@@ -208,14 +209,56 @@ class BuildResume(unittest.TestCase):
                 build_resume.main()
             self.assertIn("Ask the tick list first", str(said.call_args))
 
-    def test_a_long_line_and_a_lonely_word_fail(self):
-        one = "word"
-        while len(build_resume.broken(one, build_resume.line_room() + build_resume.INDENT)) == 1:
-            one += " word"
-        doc = build_resume.parse(f"# Ana Lopez\nBristol\n\n## Summary\n{one}\n\n## Experience\n### Stylist | 2013 to Present\n- " + "Cut and coloured hair for many people " * 4 + "\n")
-        rows = {name: note for name, status, note in build_resume.gate(doc, build_resume.read_profile(None), {"pages": 1, "wraps": None}, None, 0.9, 1) if status == "FAIL"}
-        self.assertEqual(set(rows), {"Wrapped bullets", "Lonely words"})
-        self.assertIn("too long", rows["Wrapped bullets"])
+    def lines_of(self, bullet, summary="Stylist.", skills="Cut and colour", wraps=None):
+        """The rows of the gate about lines, for one bullet -> {name: (status, note)}"""
+        doc = build_resume.parse(f"# Ana Lopez\nBristol\n\n## Summary\n{summary}\n\n## Skills\n- **Hair:** {skills}\n\n## Experience\n### Stylist | 2013 to Present\n- {bullet}\n")
+        rows = build_resume.gate(doc, build_resume.read_profile(None), {"pages": 1, "wraps": wraps}, None, 0.9, 1)
+        return {name: (status, note) for name, status, note in rows}
+
+    def as_long_as(self, lines, words=0):
+        """A text that the page breaks into this many lines, with this many words on the last one (0: a full line)."""
+        room, text = build_resume.line_room(), "Cut"
+        while len(build_resume.broken(text, room)) < lines:
+            text += " hair"
+        for _ in range(words - 1 if words else 14):
+            text += " hair"
+        self.assertEqual(len(build_resume.broken(text, room)), lines)
+        return text
+
+    def failed(self, *args, **kwargs):
+        return {name for name, (status, _) in self.lines_of(*args, **kwargs).items() if status == "FAIL"}
+
+    def test_a_bullet_takes_one_line_or_two(self):
+        self.assertEqual(self.failed("Cut and coloured hair"), set())          # far from the right edge: no filler needed
+        self.assertEqual(self.failed(self.as_long_as(2)), set())
+        self.assertEqual(self.failed(self.as_long_as(2, 3)), set())            # three words on the second line
+        for words in (1, 2):
+            self.assertEqual(self.failed(self.as_long_as(2, words)), {"Lonely words"}, words)
+        self.assertEqual(self.failed(self.as_long_as(3)), {"Line count"})
+        self.assertIn("takes 3 lines", self.lines_of(self.as_long_as(3))["Line count"][1])
+        self.assertEqual(self.failed("x", summary=self.as_long_as(3)), set())          # the summary has two or three lines
+        self.assertEqual(self.failed("x", summary=self.as_long_as(2, 1)), {"Lonely words"})
+        self.assertEqual(self.failed("x", skills=self.as_long_as(2)), {"Line count"})          # a skills row takes one
+
+    def test_word_says_where_the_lines_break(self):
+        said = self.as_long_as(2)
+        wraps = lambda count, tail, text=said: [[text[:70], count, tail]]
+        self.assertEqual(self.failed(said, wraps=wraps(2, "hair and three more")), set())
+        self.assertEqual(self.failed(said, wraps=wraps(2, "hair hair")), {"Lonely words"})
+        self.assertEqual(self.failed(said, wraps=wraps(3, "hair and three more")), {"Line count"})
+        self.assertEqual(self.failed("x", skills="Cut and colour", wraps=[["Hair:\tCut and colour", 2, "and colour and more"]]), {"Line count"})
+        self.assertEqual(build_resume.wrapped("2\tand more \tHair:\tCut and colour"), ["Hair:\tCut and colour", 2, "and more"])
+        self.assertEqual(build_resume.wrapped("M\u00fcller"), "M\u00fcller")
+
+    def test_the_rules_say_what_the_gate_does(self):
+        """docs/03 and the gate once disagreed: one-line bullets to the right edge in one place, one or two lines in another."""
+        rules = (ROOT / "docs" / "03-resume-rules.md").read_text(encoding="utf-8")
+        self.assertIn("one line or two", rules)
+        self.assertIn("three words or more", rules)
+        self.assertIn("till (UK) or register (US, Canada)", rules)          # an AI carries "till" to an American page
+        self.assertNotIn("right edge", compare.POINTS["look"])          # the critic is not asked for it either
+        for gone in ("right edge: 9", "One line per bullet", "Every bullet on one line", "93 to 99%", "Right edge\"", "Short bullets", "under 85% is refused"):
+            self.assertNotIn(gone, rules)
 
     def test_numbers_that_are_part_of_a_name(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
@@ -242,7 +285,7 @@ class BuildResume(unittest.TestCase):
     def test_one_long_line_does_not_shrink_the_page(self):
         lines = "".join(f"- Served about {n}00 customers a shift on the till and settled refunds and complaints without a manager\n" for n in range(1, 6))
         doc = build_resume.parse("# Ana Lopez\nBristol\n\n## Experience\n### Cashier | 2019 to Present\n" + lines + "- Served about 300 customers a shift on the till and settled every single refund and every complaint without the shop manager\n")
-        self.assertTrue(build_resume.long_lines(doc, "roomy") and not build_resume.long_lines(doc, "compact"))
+        self.assertTrue(build_resume.lonely_words(doc, "roomy") and not build_resume.lonely_words(doc, "compact"))
         best = max(build_resume.TIERS, key=lambda t: build_resume.worth(doc, *build_resume.estimate(doc, t), t))
         self.assertEqual(best, "roomy")
 
@@ -263,15 +306,14 @@ class BuildResume(unittest.TestCase):
         plain = build_resume.parse(SAMPLE.read_text(encoding="utf-8").replace("**", ""))
         self.assertIn("Nothing stands out", dict(build_resume.weak_spots(plain)))
 
-    def test_air_is_not_text_and_a_white_strip_fails(self):
-        """31 lines spread over a page, or lines that stop early, once passed as a full page."""
+    def test_air_is_not_text_and_a_white_strip_is_fine(self):
+        """31 lines spread over a page once passed as a full page. Lines that stop early do not fail."""
         for tier in build_resume.TIERS.values():
             self.assertLess(tier["body"] * 1.2207 * tier["line"] + tier["after"], 15.1)           # from one line to the next, in points
         strong = SAMPLE.read_text(encoding="utf-8")
         check = lambda text, fill=0.94: {name: status for name, status, _ in build_resume.gate(build_resume.parse(text), build_resume.read_profile(None), {"pages": 1, "wraps": []}, None, fill, 1, tier="snug")}
-        self.assertEqual(check(strong)["Right edge"], "PASS")
         cut = "\n".join(x[:88].rstrip() if x.startswith("- ") and not x.startswith("- **") else x for x in strong.splitlines())
-        self.assertEqual(check(cut)["Right edge"], "FAIL")
+        self.assertNotIn("FAIL", check(cut).values())          # lines that stop early are fine
         lines = strong.splitlines()
         few = build_resume.parse("\n".join(x for n, x in enumerate(lines) if not (x.startswith("- ") and sum(y.startswith("- ") for y in lines[:n]) > 9)))
         self.assertLess(max(fill for _, fill in (build_resume.estimate(few, tier) for tier in build_resume.TIERS)), 0.85)
@@ -309,9 +351,11 @@ class BuildResume(unittest.TestCase):
             self.assertTrue(build_resume.check_numbers([line], numbers), line)
 
     def test_dates(self):
-        for good in ("Mar 2023 to present", "Paused", "Expected May 2027", "March 2023 to Present", "Sep 2019 to Aug 2021", "2013 to 2016", "2020"):
+        for good in ("Mar 2023 to present", "Paused", "Expected May 2027", "March 2023 to Present", "Sep 2019 to Aug 2021", "2013 to 2016", "2020",
+                     "May to Sep 2025", "May to Sep 2025, May to Sep 2026", "Jun 2024 to Aug 2024, Jun 2025 to Present", "Summers 2025 and 2026", "Summer 2025", "Summers 2023, 2024 and 2025"):
             self.assertRegex(good, build_resume.DATE_RE)
-        self.assertNotRegex("a while ago", build_resume.DATE_RE)
+        for bad in ("a while ago", "May 2025 to Sep", "May to Sep", "May to Sep 2025,", "05/2025 to 09/2025", "Summers 25 and 26", "2025, 2026", "Summers"):
+            self.assertNotRegex(bad, build_resume.DATE_RE)
 
     def test_a_number_used_for_something_else(self):
         numbers = (ROOT / "examples" / "john-smith" / "NUMBERS.md").read_text(encoding="utf-8")
@@ -394,22 +438,17 @@ class BuildResume(unittest.TestCase):
         doc = build_resume.parse("# Ana Lopez\nBristol\n\n## Experience\n### Clerk | 2019 to Present\n" + "- Packed the orders of the day\n" * 6)
         prof = {**build_resume.read_profile(None), "band": (107, 119)}
         check = lambda fill=0.9, allowed=1, **more: {name: status for name, status, _ in build_resume.gate(doc, prof, {"pages": allowed, "wraps": []}, None, fill, allowed, **more)}
-        for run, status in ((0.84, "FAIL"), (0.86, "WEAK"), (0.91, "PASS")):
-            with mock.patch.object(build_resume, "held_back", lambda *a: (run, [])):
-                self.assertEqual(check()["Right edge"], status)
         self.assertEqual(check()["Width band 107-119"], "LOOK")
+        two = build_resume.parse("# Ana Lopez\nBristol\n\n## Experience\n### Clerk | 2019 to Present\n- " + "Packed the orders of the day " * 6 + "\n")
+        self.assertEqual(dict((n, s) for n, s, _ in build_resume.gate(two, prof, {"pages": 1, "wraps": []}, None, 0.9, 1))["Width band 107-119"], "PASS")        # two lines
         self.assertEqual([check(fill, 2)["Page fill"] for fill in (0.45, 0.55, 0.9)], ["FAIL", "PASS", "PASS"])
         self.assertEqual(check(0.55)["Page fill"], "FAIL")
-        with mock.patch.multiple(build_resume, held_back=lambda d, tier, p: (0.84 if tier == "compact" else 0.86, []), short_lines=lambda *a: []):
-            passes = lambda tier: build_resume.worth(doc, 1, 0.9, tier, short_ok=False)[1]
-            self.assertEqual((passes("compact"), passes("snug")), (False, True))         # not a layout that the gate refuses
 
-    def test_a_full_page_with_short_lines_is_not_called_empty(self):
+    def test_a_page_that_is_not_full_is_said_so(self):
         with tempfile.TemporaryDirectory() as t:
             (Path(t) / "DECISIONS.md").write_text(f'{dt.date.today()} | finished as it is, the user wants to stop: "ok enough" | revisit when: a new job', encoding="utf-8")
-            for row, words in (("Short bullets", "some lines stop early"), ("Page fill", "the page is not full")):
-                with mock.patch.object(build_resume, "gate", lambda *a: [(row, "SHORT", "")]):
-                    self.assertIn(words, self.run_builder(t, "--allow-short"))
+            with mock.patch.object(build_resume, "gate", lambda *a: [("Page fill", "SHORT", "")]):
+                self.assertIn("the page is not full", self.run_builder(t, "--allow-short"))
 
     def test_what_stops_a_letter(self):
         try:
@@ -434,9 +473,11 @@ class BuildResume(unittest.TestCase):
                         code = e.code
                 return code, str(said.call_args_list)
             code, said = build("My plan covers 38 staff. I lead 27 people.")
-            self.assertEqual(code, 0)
-            self.assertIn("27 in 'I lead", said)
+            self.assertEqual(code, 1)
+            self.assertRegex(said, "27 in .{0,3}I lead")
+            self.assertIn("take it out", said)
             self.assertNotIn("38 in", said)
+            self.assertEqual(build("My plan covers 38 staff.")[0], 0)
             for body in ("I am passionate.", "I like [company].", "One word. " * 200, "I'm an office administrator for six dental clinics in Chicago."):
                 self.assertEqual(build(body)[0], 1, body[:30])
             said = build("I plan the routes, and I like to keep a busy front desk calm. I'm an office administrator for six dental clinics in Chicago.")[1]
@@ -480,7 +521,7 @@ class BuildResume(unittest.TestCase):
         doc = build_resume.parse("# Ana Lopez\nBristol\n\n## Skills\n- **Software:** Excel, the booking system and the till of the salon\n")
         word = {"pages": 1, "wraps": ["Software:\tExcel, the booking system and"]}
         rows = {name: status for name, status, _ in build_resume.gate(doc, build_resume.read_profile(None), word, None, 0.9, 1)}
-        self.assertEqual(rows["Wrapped bullets"], "FAIL")
+        self.assertEqual(rows["Line count"], "FAIL")
 
     def test_libre_office_that_fails_does_not_stop_the_build(self):
         for error in (subprocess.TimeoutExpired("soffice", 240), PermissionError(13, "not allowed"), FileNotFoundError(2, "gone")):

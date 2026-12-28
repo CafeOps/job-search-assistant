@@ -11,7 +11,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: Planning log, staff list, the workbook itself.
 - Who else was involved: Office manager (approved the new schedule), clinic leads (sent in the fixed days).
 - Lanes: scheduling / Excel / office organization
-- Use on resume: yes. Approved wording: "Plan the weekly shifts of 38 front-desk staff and assistants in an Excel workbook that I built, in 1.5 hours instead of 8"
+- Use on resume: yes. Approved wording: "Moved the weekly schedule for 38 front-desk staff and dental assistants from paper to Excel. That brought planning down from 8 hours a week to 1.5"
 
 ## Appointment reminders
 - When / where: Lakeshore Dental Group, Oct 2024, with a second look in Nov 2024.
@@ -21,7 +21,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: Appointment book of both months, old and new texts.
 - Who else was involved: Office manager (approved the wording), front-desk staff (told John what patients asked).
 - Lanes: patient contact / writing / scheduling
-- Use on resume: yes. Approved wording: "Rewrote the text reminders for about 3,000 visits a month: the address is now clear, and patients can answer yes or no". The count stays off the page and is for an interview, because of the season
+- Use on resume: no, on the bench since 2026-11-25: only two months were counted, and the season may play a part. Good for an interview question about something John changed
 
 ## Front-desk procedures
 - When / where: Lakeshore Dental Group, May 2025.
@@ -32,17 +32,18 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: Procedure binder, manager's approval.
 - Who else was involved: Clinic leads (checked the steps for their clinic), a new colleague (tried them out).
 - Lanes: written procedures / training / front desk
-- Use on resume: yes. Approved wording: "Trained 9 new people with the 11 front-desk procedures I wrote, and they run a desk alone after 2 weeks instead of 5", together with the training
+- Use on resume: yes. Approved wording: "Wrote 11 front-desk procedures, from opening up to a frozen card terminal, and trained 9 new hires with them. New people now run a desk alone after 2 weeks, down from 5", together with the training
 
 ## Claims before sending
 - When / where: Westbrook Physical Therapy, Nov 2022.
-- Situation: Claims came back from insurers because a code or signature was missing.
-- Their part: "I made a checklist and went through every claim before it was sent."
-- Result: 94% of claims were accepted the first time in the yearly review (N05, measured). The billing company put it at about 80% before (N12, estimated).
+- Situation: Claims came back from insurers because a code, a signature or the authorization was missing.
+- Their part: "I made a checklist and went through each claim before it was sent: the CPT code, the diagnosis code, the therapist's signature, and whether the visit was authorized."
+- Added 2026-12-11: "The therapists picked the codes. I checked that they were there and matched the note. It was a short list, about a dozen for nearly everything" (N36, estimated). Vaccines, office visits and children's checkups were never part of it.
+- Result: 94% of claims were accepted on the first try in the yearly review (N05, measured). The billing company put it at about 80% before (N12, estimated).
 - Proof: Insurer's summary, the checklist.
 - Who else was involved: Therapists (added missing notes), the billing company (explained the codes).
 - Lanes: insurance claims / accuracy / billing
-- Use on resume: yes. Approved wording: "Raised first-time acceptance of insurance claims from about 80% to 94% in a year, with a checklist for every claim"
+- Use on resume: yes. Approved wording: "Checked each claim for CPT and diagnosis codes, signatures and authorizations before it went out. Claims accepted on the first try rose from about 80% to 94% by the Nov 2022 review"
 
 ## Recall letters
 - When / where: Westbrook Physical Therapy, Jan 2023.
@@ -52,18 +53,19 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The letter template, John's account.
 - Who else was involved: Clinic owner (approved the letter).
 - Lanes: Word / patient contact / office organization
-- Use on resume: yes. Approved wording: "Wrote to about 30 patients a month who had stopped halfway through treatment, and about 8 came back to finish it". The word "about" stays
+- Use on resume: yes. Approved wording: "Booked and checked in patients, collected copays, balanced the drawer every evening, and wrote to patients who had stopped coming halfway through treatment", together with the copays. The two estimates are for an interview
 
 ## Evening claims check
 - When / where: Lakeshore Dental Group, since Jun 2024.
-- Situation: The six clinics send claims every evening, and small gaps were only found weeks later.
-- Their part: "I look through about 70 claims before closing time: codes, signatures, and whether the insurance was active that day. When something is missing I call the clinic."
+- Situation: The six clinics send claims every evening, and small gaps were only found weeks later, when the insurer sent the claim back.
+- Their part: "I go through about 70 claims before closing time. Does the crown have its X-ray, is the tooth number there, was the insurance active that day? When something is missing I call the clinic."
+- Codes: these are dental claims, with CDT codes from Dentrix. The dentists and hygienists pick them. John checks that the claim is complete.
 - Result: Denied or returned claims fell from 11% in spring 2024 to 4% in spring 2026 (N14 and N15, measured).
 - Proof: The billing company's quarterly reports, the list with John's notes.
 - Who else was involved: Clinic leads fix what John finds. The billing company sends the claims and shared its list of usual reasons.
 - Added 2026-12-11: "A call fixes one claim. A week later the same desk forgets the same thing. So one of the 11 procedures says what a claim needs before it leaves."
 - Lanes: insurance claims / accuracy / work across clinics
-- Use on resume: yes. Approved wording: "Check about 70 claims each evening for missing codes, signatures and coverage: denials fell from 11% to 4% in 2 years"
+- Use on resume: yes. Approved wording: "Check about 70 dental claims each evening for X-rays, tooth numbers and active coverage. Denied or returned claims went from 11% in spring 2024 to 4% in spring 2026"
 
 ## Training new staff
 - When / where: Lakeshore Dental Group, since Jun 2025.
@@ -73,7 +75,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: Training sheets with names, dates and signatures.
 - Who else was involved: Office manager (freed the hours).
 - Lanes: training / front desk
-- Use on resume: yes. Approved wording: "Trained 9 new people with the 11 front-desk procedures I wrote, and they run a desk alone after 2 weeks instead of 5", together with the procedures
+- Use on resume: yes. Approved wording: "Wrote 11 front-desk procedures, from opening up to a frozen card terminal, and trained 9 new hires with them. New people now run a desk alone after 2 weeks, down from 5", together with the procedures
 
 ## One supply list
 - When / where: Lakeshore Dental Group, Mar 2025.
@@ -83,7 +85,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The list, the manager's approval, the supplier's invoices.
 - Who else was involved: Clinic leads (counted their stock), office manager (sets the budget, approved the suppliers).
 - Lanes: supplies / work across clinics / organization
-- Use on resume: yes. Approved wording: "Compared the prices of 180 items, went from 5 suppliers to 2, and cut spending by 9% on a budget of $21,000 a month" and "Wrote down who orders what and when, and counted stock with every clinic lead: rush orders fell from 5 a month to 1"
+- Use on resume: yes. Approved wording: "Compared prices on 180 supplies and put all 6 clinics on one order list. Spending in 2025 was 9% lower". The suppliers, the budget and the rush orders are for an interview
 
 ## Month-end summary rebuild
 - When / where: Westbrook Physical Therapy, Sep 2022.
@@ -93,7 +95,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: Before-and-after procedure notes.
 - Who else was involved: Clinic owner (checked the first two months).
 - Lanes: Excel / billing / accuracy
-- Use on resume: yes. Approved wording: "Rebuilt the month-end billing summary for the owner with Excel formulas, and finished it in 3 hours instead of 2 days"
+- Use on resume: yes. Approved wording: "Rebuilt the owner's month-end billing summary in Excel, and 2 days of typing became 3 hours"
 
 ## Shift swap form
 - When / where: Lakeshore Dental Group, Sep 2025.
@@ -114,7 +116,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: Aging reports of both months.
 - Who else was involved: The billing company (sends corrected claims), clinic leads (get missing notes from the dentists).
 - Lanes: insurance claims / billing / follow-up
-- Use on resume: yes. Approved wording: "Cut claims unpaid for over 60 days from $52,000 to $17,000 in 2025, by going through the whole list every Friday"
+- Use on resume: yes. Approved wording: "Go over unpaid claims with the billing company on Fridays. Balances over 60 days fell from $52,000 to $17,000 in 2025"
 
 ## The sixth clinic
 - When / where: Lakeshore Dental Group, Nov 2023 to Jan 2024.
@@ -124,29 +126,30 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The checklist with dates.
 - Who else was involved: Owner and office manager (chose the place, hired the people), an IT company (set up the computers).
 - Lanes: opening a site / organization / work across clinics
-- Use on resume: yes. Approved wording: "Set up the front office in 8 weeks, open on the planned day: phones, Dentrix, card terminal, forms and first supplies" and "Wrote the 64-step checklist that the group keeps for its next opening, and planned the first two weeks of 3 new staff"
+- Use on resume: yes. Approved wording: "Set up the sixth clinic's front office, from phones and forms to the first supply order. It opened on the planned day". The 8 weeks and the checklist are for LinkedIn and an interview
 
-## Sick cover
+## Sick calls
 - When / where: Lakeshore Dental Group, since Sep 2024.
 - Situation: When somebody at a front desk called in sick, the clinic lead phoned around until the first patients stood there.
-- Their part: "I trained three people from other desks as stand-ins, keep their numbers and hours on one list, and call them in turn."
+- Their part: "I trained three people from other desks as backups, keep their numbers and hours on one list, and call them in turn. Most calls come in before seven, so it's usually settled before the first patient is in the chair."
 - Result: About 6 front-desk sick days a month. In the last 12 months 4 shifts stayed open, because nobody on the list was free (N26, measured).
 - Proof: The schedule workbook with the changes marked.
-- Who else was involved: The stand-ins, and the office manager, who pays them extra hours.
+- Who else was involved: The backups, and the office manager, who pays them extra hours.
 - Lanes: scheduling / people / work across clinics
-- Use on resume: yes. Approved wording: "Cover about 6 front-desk sick days a month with 3 stand-ins I trained: only 4 shifts stayed empty in the last 12 months"
+- Use on resume: yes. Approved wording: "Find coverage for about 6 front-desk sick days a month from 3 trained backups, usually before the first patient arrives". The 4 open shifts are for an interview
 
 ## Questions about bills
 - When / where: Lakeshore Dental Group, since Mar 2023.
 - Situation: Patients call because they don't understand what the insurance paid and what is left for them.
 - Their part: "I open the claim while they are on the phone and read them line by line what happened. If it is our mistake, I say so and fix it."
 - When the caller is not the patient (added 2026-12-11): "I only talk about a bill with the patient, or with somebody the patient has named on our form. I don't even say whether the person is a patient. They can call themselves, or sign the form. If the caller gets angry or I'm not sure, I ask the office manager." That is the group's rule, from the yearly HIPAA training.
-- Result: About 15 patients a week (N25, estimated). Most questions end in that call, by John's account.
+- One call (added 2026-12-11), from September 2026: "A patient was angry about a bill for a crown. She has two plans, her own and her husband's, and we had only billed the first. The second one was in her file. I said it was our mistake and that she shouldn't pay yet. The billing company sent the claim to the second plan, and I called her when it was settled. She owed a small part." Since then the evening check looks for a second plan too.
+- Result: About 15 patients a week (N25, estimated). Most questions end in that call, by John's account. Nobody counts how many are the office's mistake.
 - Added 2026-12-11: John wants to give patients one page that explains a bill. Since 2026-12-01 every such call gets a tick on a list, and the page waits until there is a number. No count yet.
 - Proof: Notes in Dentrix.
 - Who else was involved: The billing company, when a claim has to be sent again.
 - Lanes: patient contact / billing / phone
-- Use on resume: no, on the bench since 2026-11-25: claims are on the page three times already. Good for an interview question about upset patients
+- Use on resume: yes. Approved wording: "Explain bills to patients on the phone, line by line from the claim, and get the office's own mistakes corrected". The count is an estimate and stays off the page. The call in September is for an interview question about an upset person
 
 ## One page for the owners
 - When / where: Lakeshore Dental Group, every month since Jan 2025.
@@ -156,17 +159,17 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The pages of 2025 and 2026.
 - Who else was involved: Office manager (reads it first).
 - Lanes: Excel / reports / work across clinics
-- Use on resume: yes. Approved wording: "Built a monthly report on all 6 clinics that showed two of them full every Friday, and both now open on Saturdays"
+- Use on resume: no, on the bench since 2026-11-25. "Monthly reports" is in the skills. Opening on Saturdays was the owners' decision, and that takes longer to explain than a line has room for
 
-## Co-pays
+## Copays
 - When / where: Westbrook Physical Therapy, Jun 2021 to Feb 2023.
-- Situation: The front desk takes the co-pays, and at the end of the day the money has to fit the appointments.
+- Situation: The front desk takes the copays, and at the end of the day the money has to fit the appointments.
 - Their part: "I put the cash and the card slips next to the appointment book every evening and looked for the difference until I had it."
 - Result: About $1,100 a day (N27, estimated). On 3 days in 20 months the drawer was off by more than $5 (N32, measured).
 - Proof: Daily sheets, kept by the clinic.
 - Who else was involved: The colleague at the desk.
 - Lanes: billing / accuracy / front desk
-- Use on resume: yes. Approved wording: "Took in about $1,100 of co-pays a day, and the cash drawer was off by more than $5 on only 3 evenings in 20 months"
+- Use on resume: yes. Approved wording: "Booked and checked in patients, collected copays, balanced the drawer every evening, and wrote to patients who had stopped coming halfway through treatment", together with the letters
 
 ## From paper to the booking system
 - When / where: Westbrook Physical Therapy, Mar to Jun 2022.
@@ -177,7 +180,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The system's import list, the colleague's list and John's own.
 - Who else was involved: Colleague at the desk (checked every tenth file).
 - Lanes: records / accuracy / software
-- Use on resume: yes. Approved wording: "Entered 1,900 paper files into the new booking system in 4 months, in the gaps between patients at the front desk". The mistakes are for an interview, and only when somebody asks how exact the typing was: records are the main duty of the jobs John wants
+- Use on resume: yes. Approved wording: "Entered 1,900 paper files into a new booking system between patients, over 4 months". The mistakes are for an interview, and only when somebody asks how exact the typing was: records are the main duty of the jobs John wants
 
 ## Invoices
 - When / where: Lakeshore Dental Group, since Apr 2025.
@@ -187,7 +190,7 @@ Format and prompts: docs/04-story-bank.md. Told by John 2026-11-20. Figures and 
 - Proof: The entries under John's user name.
 - Who else was involved: The bookkeeper (signs off and pays).
 - Lanes: QuickBooks / supplies / accuracy
-- Use on resume: yes. Approved wording: "Check about 60 invoices a month against the orders in QuickBooks Online, and had 31 wrong ones fixed in 12 months"
+- Use on resume: yes. Approved wording: "Match supplier invoices to orders in QuickBooks Online, and send back the wrong ones before the bookkeeper pays". The counts are for an interview
 
 ## The gloves that tore
 - Added 2026-12-11, for the interview practice.

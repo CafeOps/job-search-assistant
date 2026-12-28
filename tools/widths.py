@@ -1,4 +1,4 @@
-"""widths.py: count the characters in every resume line and flag bullets outside the width band.
+"""widths.py: count the characters in every resume line and flag bullets that are too long.
 
 Usage:
   py tools/widths.py <data folder>/resume/live/Resume.docx
@@ -10,12 +10,14 @@ Where the band comes from, in order:
   1. --band A-B on the command line
   2. a line in RESUME-RULES.md (in the data folder) like:  Line width band (Rule 1): 95 to 110
   3. neither: the script only reports lengths, it flags nothing
+The band is the length of ONE full line. A bullet takes one line or two (docs/03, Rule 1).
 
 What it prints:
   HEADER lines (name, contact, headline), SKILLS lines and BULLETS, each with its character count.
-  Bullets outside the band are marked SHORT or LONG. Skills and header lines are not flagged, because
-  lines heavy in capital letters are wider on the page and usually need a lower limit. Check those
-  in the render (tools/check_render.ps1 or tools/check_render.sh).
+  LONG: a bullet of three lines, or a second line of only a word or two (up to 15 characters past the band).
+  "short" is only a mark: fine when the line says it all, so never add words to it. Skills and header lines
+  are not flagged, because lines heavy in capital letters are wider on the page. Check those in the render
+  (tools/check_render.ps1 or tools/check_render.sh).
 
 Character count is only a stand-in for width on the page. The render is the real test.
 Reading .docx needs python-docx (pip install python-docx). Without it, use the .md version.
@@ -31,6 +33,7 @@ from build_resume import clean  # noqa: E402
 
 BULLET_MARK = re.compile(r"^\s*([-*•▪●]|\d+[.)])\s+")
 HEADING_MD = re.compile(r"^\s*#{1,6}\s+")
+STUB = 15          # characters past one full line that leave only a word or two on the second
 BAND_LINE = re.compile(r"line width band.*?(\d{2,3})\s*(?:-|to)\s*(\d{2,3})", re.I)
 
 
@@ -146,9 +149,11 @@ def main():
             mark = ""
             if flag and band:
                 if n < band[0]:
-                    mark, bad = f"  SHORT by {band[0] - n}", bad + 1
-                elif n > band[1]:
-                    mark, bad = f"  LONG by {n - band[1]}", bad + 1
+                    mark = "  short"
+                elif n > 2 * band[1]:
+                    mark, bad = "  LONG: three lines", bad + 1
+                elif band[1] < n <= band[1] + STUB:
+                    mark, bad = "  LONG: a second line of only a word or two", bad + 1
             print(f"  {n:>4}  {t[:90]}{'...' if len(t) > 90 else ''}{mark}")
         print()
         return bad
@@ -159,13 +164,12 @@ def main():
 
     if band:
         if bad:
-            print(f"Result: {bad} of {len(bullets)} bullets are outside the band. Rewrite those, then run again.")
+            print(f"Result: {bad} of {len(bullets)} bullets are too long. Cut or split those, then run again.")
         else:
-            print(f"Result: all {len(bullets)} bullets are inside the band. Now check the render for wraps.")
+            print(f"Result: none of the {len(bullets)} bullets is too long. Now check the render, where the page decides.")
     longest = max(bullets, key=len, default="")
     if longest:
-        print(f"Longest bullet: {len(longest)} characters. If it fits on one line in the render, it is a good")
-        print("upper end for the band (Rule 1).")
+        print(f"Longest bullet: {len(longest)} characters.")
 
 
 if __name__ == "__main__":

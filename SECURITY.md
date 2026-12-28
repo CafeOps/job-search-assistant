@@ -28,7 +28,7 @@ A prompt that you paste into a normal chat is only text: nothing of ours runs, a
 | Your own mail server | only if you set up the daily email | the job list, sent to yourself |
 
 It opens only public web addresses, never one inside your home or office network: it looks a name up, refuses it when any answer is inside, and connects only to an address that it checked. Behind a
-proxy it can check only what is written in the address, because the proxy looks the names up. Made-up addresses of proxy and VPN apps (198.18.x.x) are let through.
+proxy it can check only what is written in the address, because the proxy looks the names up. Made-up addresses of proxy and VPN apps (198.18.0.0/15 and fc00::/18) are let through.
 A local AI model is asked only after you said yes, and only the one you said yes to. It is on your own computer, unless you wrote another address in the settings.
 
 ## What it touches on your computer
@@ -110,7 +110,7 @@ public code and signs it ([the steps](.github/workflows/release.yml)). Two ways 
   which asks you to sign in to GitHub first:
   `gh attestation verify job-search-assistant.zip --repo CafeOps/job-search-assistant --signer-workflow CafeOps/job-search-assistant/.github/workflows/release.yml`
 - **The checksum** says if your download is complete. The release page shows it. Compare: `Get-FileHash job-search-assistant.zip` (Windows, PowerShell) or
-  `shasum -a 256 job-search-assistant.zip` (Mac).
+  `shasum -a 256 job-search-assistant.zip` (Mac). Capital or small letters make no difference.
 
 # Report a problem
 

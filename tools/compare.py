@@ -4,11 +4,15 @@ Usage:
   python tools/compare.py --with office                                the last draft of the resume next to the closest example
   python tools/compare.py --with office --letter <letter.md>           the same for a cover letter
   python tools/compare.py --with office --file <resume-salon.md>       a second resume (without --file: the draft built last)
-  python tools/compare.py --scores "one 4 3 4 5 5, two 5 5 4 5 5"      what the critic said (for a letter also --letter <letter.md>) -> finished, or what to do
+  python tools/compare.py --scores "one 4 3 4 5 5, two 5 5 4 5 5 Nothing gave it away"
+                                                                       the critic's first and last line (for a letter also --letter <letter.md>) -> finished, or what to do
 
 The examples: first-job, hands-on, office, new-field. examples/benchmarks/README.md says which one is the closest.
-It covers names and contact lines, calls the pages "one" and "two", and prints the brief for a critic who doesn't know which is which.
-Without the two picture add-ons (pypdfium2, pillow) it compares the words only.
+It calls the pages "one" and "two" and prints the brief for a critic who doesn't know which is which.
+What the critic can still see: on the pictures only the names and contact lines are covered, so employers, schools and towns can be read there.
+Without the two picture add-ons (pypdfium2, pillow) it compares the words only, and takes names, employers, schools and towns out of both
+(one that is only mentioned in passing can stay).
+The critic's last line has to say that nothing gave away who is who. Without it the scores don't count.
 build_resume.py --publish needs a comparison of this page. Only the user's own words can end it with a gap left (docs/03, "Done when"),
 and only their wish to publish without it skips it (build_resume.py --publish --skip-critic).
 """
@@ -34,14 +38,17 @@ POINTS = {"craft": "every line says one thing, starts with what they did, and ha
           "specific": "a stranger knows what they did, with what and for whom",
           "proof": "how many, how often, from what to what, or a fact that can be checked, and all of it believable",
           "order": "the best match for the job is in the top third, and nothing important hides at the bottom",
-          "look": "the page is full of text down to the bottom and out to the right edge, close lines, clear blocks, results that stand out, nothing broken, easy to skim in ten seconds"}
+          "look": "the page is full down to the bottom, close lines, bullets of one or two lines, clear blocks, results that stand out, nothing broken, easy to skim in ten seconds"}
 FACTS = ("specific", "proof")       # only the user can close these. The other three are the writer's work
 LETTER = {"craft": "every sentence says one thing, in a human voice, with no empty opening line, no flourish and no boast",
           "order": "it opens with what the employer needs and the one reason they fit, and then proves it",
           "look": "easy to skim: a greeting, a few short paragraphs and a closing, nothing crammed or broken. White space under a letter is normal"}
 WORDS = {"look": "easy to skim in ten seconds: clear blocks, one thing per line, results that stand out"}          # a resume without its picture
-SHOWN = {"pictures": "The gray bars only cover names, so ignore them.",
-         "text files": "Names are taken out. The marks # and ** are only layout, and ** means printed bold."}
+SHOWN = {"pictures": "The gray bars only cover names and contact lines, so ignore them. Employers, schools and towns can still be read: they say nothing about how good a page is.",
+         "text files": "Names, employers, schools and towns are taken out and stand as [name], [employer], [school] and [town]. The marks # and ** are only layout, and ** means printed bold."}
+STILL_SEEN = {"pictures": "Only names and contact lines are covered: employers, schools and towns can still be read on the pictures.",
+              "text files": "Names, employers, schools and towns are taken out. One that is only mentioned in passing can still be there."}
+CONFIRMS = "Nothing gave it away"
 BRIEF = """You hire people. Open these two {kind}: {what} of two different people, for different jobs. You know neither of them.
   {one}
   {two}
@@ -51,7 +58,8 @@ Score both from 1 to 5 on:
 5 = among the best you have seen for that kind of job, 3 = like most. Be strict. Then quote the three weakest lines of each page,
 and for each the question you would ask that person to make it strong. Don't rewrite, and don't invent anything.
 Start your answer with this line, with your numbers in the order above: one 0 0 0 0 0, two 0 0 0 0 0
-End it with one line: what you knew about these pages or people before you opened the {kind}. "Nothing" is the right answer."""
+End it with one line: what you knew about these pages or people before you opened the {kind}, or what on them told you who made one.
+If there was nothing of that kind, write exactly this line: {confirms}"""
 
 
 # ---------- the two pages ----------
@@ -103,11 +111,76 @@ def letter_parts(file, doc):
     return lines[:start], lines[start:]
 
 
-def words_only(file, doc, letter):
-    """For a critic who gets no pictures: the text without the name, the contact line and the signature."""
+# Words that name too little to be taken out on their own: "City" of "City Food Bank", "May" of "May Chen"
+COMMON = {"the", "city", "national", "royal", "saint", "food", "first", "new", "united", "general", "high", "public", "community", "north", "south", "east", "west",
+          "may", "june", "april", "august", "will", "mark"}
+SCHOOL = (r"\b(?:(?!(?:High|Secondary|Primary|Middle|Elementary|Grammar|Trade|Night|Business|The|A|An)\b)[A-Z][\w'-]+ )+(?:University|College|School|Academy|Institute|Polytechnic)\b|"
+          r"\b(?:University|College) of [A-Z][\w'-]+")
+
+
+def who_it_is(doc, employers=()):
+    """What says who somebody is, from the resume's own lines -> {words: what stands there instead}"""
+    out = {}
+
+    def note(words, stands):
+        words = words.strip(" .*")
+        if len(words) > 1 and words[0].isupper():
+            out.setdefault(words, stands)
+
+    def place(text):
+        for part in text.split(","):
+            note(part, "[town]")
+
+    def employer(text, stands="[employer]"):
+        name, _, where = text.partition(",")
+        note(name, stands)
+        place(where)
+        first = name.split()[0] if name.split() else ""
+        if len(first) > 3 and first.lower() not in COMMON:          # "the Lakeshore group"
+            note(first, stands)
+
+    name = doc.get("name", "")
+    note(name, "[name]")
+    for word in name.split():
+        if len(word) > 2 and word.lower() not in COMMON:
+            note(word, "[name]")
+    for part in re.split(r"\s*[|\u2022]\s*", doc.get("contact", "")):
+        if not re.search(r"@|\d{3}|/|\.[a-z]{2}", part):          # not the email, the phone or a link
+            place(part)
+    for s in doc.get("sections", []):
+        if re.search(r"certif|licen|course|training", s["title"], re.I):          # who gave a certificate is part of what it is
+            continue
+        stands, items = "[school]" if re.search(r"educat|school", s["title"], re.I) else "[employer]", s["items"]
+        for n, (kind, a, b) in enumerate(items):
+            if kind == "org":
+                employer(a, stands)
+                place(b)
+            elif kind == "role" and "," in a and not (n + 1 < len(items) and items[n + 1][0] == "org"):          # "Cashier, Corner Shop, Bristol"
+                employer(a.split(",", 1)[1].strip(), stands)
+    for one in employers:          # the one a letter goes to
+        employer(one[:1].upper() + one[1:])
+    return out
+
+
+def masked(text, doc, employers=()):
+    for words, stands in sorted(who_it_is(doc, employers).items(), key=lambda x: -len(x[0])):
+        text = re.sub(rf"(?<![\w\[]){re.escape(words)}(?![\w\]])", stands, text)
+    text = re.sub(SCHOOL, "[school]", text)
+    return re.sub(r"(?<=\blive in )[A-Z][\w'-]+(?: [A-Z][\w'-]+)*", "[town]", text)
+
+
+def applied_to(*stems):
+    """"northwind-clinics-4471" -> the employer's name, as a letter would write it"""
+    return [first for first in (re.split(r"[-_ ]+", stem)[0] for stem in stems) if len(first) > 3 and first.isalpha() and first.lower() not in COMMON | {"cover", "letter"}]
+
+
+def words_only(file, doc, letter, employers=()):
+    """For a critic who gets no pictures: the text without the signature, and without names, employers, schools and towns."""
     if letter:
-        return builder.unlinked("\n".join(letter_parts(file, doc)[0]))          # as printed: a link's address can hold the name
-    return builder.unlinked(doc["headline"] + "\n\n" + "".join(re.split(r"^(?=## )", file.read_text(encoding="utf-8"), flags=re.M)[1:]))
+        text = "\n".join(letter_parts(file, doc)[0])
+    else:
+        text = doc.get("headline", "") + "\n\n" + "".join(re.split(r"^(?=## )", file.read_text(encoding="utf-8"), flags=re.M)[1:])
+    return masked(builder.unlinked(text), doc, employers)          # as printed: a link's address can hold the name
 
 
 def covered(page, out, doc, letter=False, sign=()):
@@ -182,7 +255,13 @@ def compare(name, letter=None, file=None):
                 sign = letter_parts(words, who)[1] if letter else ()
                 covered(one_picture(pages) if side == mine else page, folder / f"{side}.png", who, bool(letter), sign)
             else:
-                (folder / f"{side}.txt").write_text(words_only(words, who, letter), encoding="utf-8")
+                to = []
+                if letter:          # the resume names the schools and employers, and the file's name or the saved application says who the letter is for
+                    known = resume if side == mine else example / "resume.md"
+                    if side == mine and known.exists():
+                        who = {**who, "sections": builder.parse(known.read_text(encoding="utf-8"))["sections"]} if not who["sections"] else who
+                    to = applied_to(*([letter.stem] if side == mine else [f.stem for f in (example / "applications").glob("*.md")]))
+                (folder / f"{side}.txt").write_text(words_only(words, who, letter, to), encoding="utf-8")
     kind, end = ("pictures", "png") if pages else ("text files", "txt")
     before = load(note)
     note.write_text(json.dumps({"mine": mine, "with": name, "file": pdf.stem, "letter": str(letter or ""), "lines": wording(source),
@@ -192,10 +271,10 @@ def compare(name, letter=None, file=None):
     print("Give this brief, word for word, to ONE critic that has not seen this conversation (a new session. Claude Code: claude -p in an empty folder, or a new chat. Antigravity: invoke_subagent) on the strongest model you can use, at high effort. Never a fast or mini model:\n"
           "it misses weak writing. Nothing else goes with it: not whose pages these are, not what you think. Never score it yourself: you wrote one of them.\n"
           "You can't start one, or the user wants a second opinion from outside? They drop one." + end + ", two." + end + " and the brief into another AI chat, also a free one (Gemini, ChatGPT), and\n"
-          "bring back the answer with its first line. Names are covered, employers are not.\n\n"
-          + BRIEF.format(kind=kind, hidden=SHOWN[kind], what="cover letters" if letter else "resumes", one=folder / f"one.{end}", two=folder / f"two.{end}",
+          f"bring back the whole answer. {STILL_SEEN[kind]}\n\n"
+          + BRIEF.format(kind=kind, hidden=SHOWN[kind], confirms=CONFIRMS, what="cover letters" if letter else "resumes", one=folder / f"one.{end}", two=folder / f"two.{end}",
                          points="\n".join(f"  {point}: {meaning}" for point, meaning in {**POINTS, **(LETTER if letter else {} if pages else WORDS)}.items()))
-          + '\n\nThen: <python> tools/compare.py --scores "<that first line>"' + (f' --letter "{letter}"' if letter else ""))
+          + '\n\nThen: <python> tools/compare.py --scores "<its first line> <its last line>"' + (f' --letter "{letter}"' if letter else ""))
 
 
 # ---------- the verdict ----------
@@ -233,12 +312,17 @@ def verdict(text, letter=None):
     if not key or key["letter"] != str(letter or ""):
         builder.die("This one was not compared yet. Start with: <python> tools/compare.py --with <the closest example>" + (f' --letter "{letter}"' if letter else ""))
     if not found:
-        builder.die('Two times five scores from 1 to 5 are needed, like: --scores "one 4 3 4 5 5, two 5 5 4 5 5"')
+        builder.die(f'Two times five scores from 1 to 5 are needed, like: --scores "one 4 3 4 5 5, two 5 5 4 5 5 {CONFIRMS}"')
+    if not re.search(rf"\b{CONFIRMS}\b(?![^.\n]*\b(?:but|except|apart|besides|although|though|however)\b)", text, re.I):
+        builder.die(f'The critic\'s last line is needed too, word for word: --scores "<its first line> <its last line>". It counts only when it says "{CONFIRMS}".\n'
+                    "Something did give it away, or the critic knew these pages or people? Then its scores don't count: give the same brief to a new one.")
     one, two = (dict(zip(POINTS, x)) for x in found)
     mine, theirs = (one, two) if key["mine"] == "one" else (two, one)
-    gaps = [p for p in POINTS if mine[p] < 3 or mine[p] == 3 and theirs[p] > 3 + (p == "look")]         # the builder takes care of the look, so there it needs two points
-    if builder.user_is_done([paths.data_dir()]):
-        gaps = [p for p in gaps if p not in (*FACTS, "look")]          # they have nothing more to tell, so nobody asks again, and the page may be short
+    done = builder.user_is_done([paths.data_dir()])          # they have nothing more to tell, so nobody asks again, and the page may be short
+    left = [p for p in POINTS if not (done and p in (*FACTS, "look"))]
+    gaps = [p for p in left if mine[p] < 3 or mine[p] == 3 and theirs[p] > 3 + (p == "look")]         # the builder takes care of the look, so there it needs two points
+    if sum(max(0, theirs[p] - mine[p]) for p in left if p != "look") >= 3:          # a little behind almost everywhere is a gap too: 4 4 4 4 against 5 5 5 5
+        gaps = [p for p in left if p in gaps or mine[p] < theirs[p] - (p == "look")]
     note.write_text(json.dumps({**key, "passed": not gaps, "scores": mine, "example": theirs}), encoding="utf-8")
     print(f"The draft was page {key['mine']}, page {'two' if key['mine'] == 'one' else 'one'} the example ({key['with']}).")
     print("\n".join(f"  {p:<10}{mine[p]}  example {theirs[p]}{'   GAP' if p in gaps else ''}" for p in POINTS))
@@ -263,7 +347,7 @@ def still_open(folder, resume, name):
     if result.get("file") != name or len(now & then) < 0.6 * max(1, len(now), len(then)):
         return f"This text was not compared with an example yet: {command}. That takes a minute, and no question to the user.", False
     if "passed" not in result:
-        return 'The critic\'s scores were never entered: <python> tools/compare.py --scores "<the first line of the answer>"', False
+        return 'The critic\'s scores were never entered: <python> tools/compare.py --scores "<the first line of the answer> <its last line>"', False
     if not result["passed"]:
         return f"The comparison found gaps that are still open. Work on them and compare again. The user wants to leave it like this? Then add their words to DECISIONS.md and publish:\n  {builder.FINISHED}", True
     return None, False

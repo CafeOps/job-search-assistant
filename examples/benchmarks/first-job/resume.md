@@ -1,54 +1,49 @@
 # Emma Brown
 Ottawa, ON | 613-555-0142 | emma.brown.jobs@example.com
-Headline: Customer Service | Till, Food Safety, Opening and Closing
+Headline: Customer Service | Cash Handling, Fryer, Opening and Closing
 
 ## Summary
-Second-year business student with two summers at a busy park kiosk, trusted with the keys, the cash and the new staff. Used to phone calls in English and French. Free on evenings and weekends, all year, and full time from May to August.
-
-## Skills
-- **Customers:** counter and phone orders, cash and card payments, refunds, complaints, English, conversational French
-- **Food:** food handler certificate, fryer, espresso machine, temperature checks, allergies, expiry dates, stock orders
-- **Shifts:** opening, closing alone, cash count, till report, fryer cleaning, alarm, checklists, showing new staff around
-- **Computer:** Square register, Excel (sums, charts), Google Sheets, Google Forms (surveys), Canva (menus, posters), Word
+Business student with two summers at a park snack bar. Closed alone three evenings a week in the second one. Bilingual, English and French. Available weekday evenings, Saturdays from noon and Sundays during school, and full time from May to August.
 
 ## Experience
-### Kiosk Attendant (two summers) | May 2025 to Sep 2026
+### Kiosk Attendant (May to September) | 2025 to 2026
 **Riverbend Park Kiosk** | Ottawa, ON
-One of 7 summer staff at a snack kiosk beside the soccer fields, open from May to September. Reported to the owner.
-- Took orders and payments from about **150 customers a shift** on Square, with the till right on all but 3 shifts in 2026
-- Closed alone **three evenings a week** in 2026: counted the cash, cleaned the fryer, set the alarm and locked up by 9:30
-- Moved the weekly cold drinks order to Thursday after two sold-out Saturdays, and the stock then **lasted all weekend**
-- Wrote the closing checklist that the kiosk still uses, and taught **4 new staff** the till and the fryer on quiet weekdays
-- Settled wrong orders and refunds of up to $30 without calling the owner, and wrote each one down for her to see
-- Noted fridge and freezer temperatures when I opened or closed, in the log the health inspector checked in July 2026
-- Made a bigger menu board in Canva, in English and French, so that people at the back of the line could read the prices
+Snack bar beside the soccer fields, run by the owner and 7 students. Asked back in 2026 to do the closings.
+- Took orders at a two-person counter, about **150 a shift**, and walked the lineup with a notepad on tournament days
+- Closed alone **three evenings a week** in 2026: fryer drained, cash counted, alarm set and doors locked by 9:30
+- Fixed wrong orders at the window, and gave refunds of up to $30 without calling the owner
+- Told the owner that the cold drinks kept running out on Saturday afternoons. She moved the weekly order from Monday to Thursday, and **the drinks lasted the weekend**
+- Trained **4 new students** on the register and the fryer, on slow weekday afternoons
+- Made a bigger menu board in English and French, so people at the back of the lineup could read the prices
+- Logged the fridge and freezer temperatures at opening and closing, and went through the log with the health inspector
 
 ## Volunteering
-### Food Bank Helper | Sep 2024 to Present
+### Food Bank Volunteer | Sep 2024 to Present
 **Lowertown Pantry** | Ottawa, ON
-A neighbourhood food bank with about 25 volunteers, open Fridays and Saturdays. Report to the volunteer coordinator.
-- Pack about **90 family boxes** every Saturday from 8 to 10 with 5 other helpers, from a list of family sizes and allergies
-- Put 40 shelves in order of expiry date in 2025, so that everybody now packs the oldest food first and less is thrown out
-- Phone 15 to 20 families every Friday to set a pickup time, about half of them in French, and note who needs a delivery
-
+Neighbourhood food bank with about 25 volunteers. Joined for the 40 community involvement hours in high school.
+- Pack about **90 food hampers** with five others on Saturday mornings, each from a card with the family's size and allergies
+- Call about 15 families every Friday, in English or French, to set a pickup time
+- Wrote the French version of the text message that reminds families of their pickup
 ### Volleyball Team Captain | 2023 to 2025
 **Fairmont Hill High School** | Ottawa, ON
-- Led a **team of 12** for two seasons, and planned two practices a week and the rides to 18 away games with the coach
-- Raised **$2,300** for new uniforms in 2024 with three bake sales and a car wash, and kept the accounts in Google Sheets
-
-## Projects
-### Lunch Survey for the Campus Cafe, Bytown City College | 2026
-- With 3 classmates, asked **120 students** what they pay for lunch and why they leave campus, for a marketing course
-- Showed the cafe manager the answers in 5 Excel charts, and she then put a $7 soup and sandwich deal on the menu
+- Ran warm-ups, organized the rides to away games and chased the permission forms
+- Raised **$2,300** with the team for new uniforms, from bake sales and a car wash, and tracked it in Google Sheets
 
 ## Education
-### Business Administration Diploma, second year of three | Expected 2028
+### Business Administration (Advanced Diploma), second of three years | Expected 2028
 **Bytown City College** | Ottawa, ON
-### High School Diploma, honour roll | 2025
+- With 3 classmates, asked **120 students** where they eat lunch and why, for a marketing course. The campus cafe read the results and added a $7 soup and sandwich
+### Ontario Secondary School Diploma, honour roll, French immersion | 2025
 **Fairmont Hill High School** | Ottawa, ON
 
+## Skills
+- **Counter:** Square register, cash, debit and credit, refunds, opening and closing
+- **Food:** fryer, coffee and espresso, food allergies, temperature logs
+- **Languages:** English, French (immersion to Grade 12, on the phone every week)
+- **Computer:** Excel, Google Sheets and Forms, Canva (menus, posters), Word
+
 ## Certifications
-### Standard First Aid and CPR | 2026
+### Standard First Aid and CPR Level C | 2026
 **Canadian Red Cross**
 ### Food Handler Certificate | 2025
 **Ottawa Public Health**

@@ -1,18 +1,27 @@
 # John Smith
 Chicago, IL | 312-555-0146 | john.smith.jobs@example.com | linkedin.com/in/john-smith-example
 
-Dear Hiring Manager,
+December 11, 2026
 
-In October Northwind brought the scheduling and claims of 18 clinics into one office. I know that work on a smaller scale: I'm an office administrator for six dental clinics in Chicago, and their shifts, claims and supplies meet on my desk. So I'm applying for your Office Administrator job (req 4471).
+Northwind Clinics
+Chicago, IL
 
-Claims show how I work. A missing signature used to surface weeks later, when the insurer sent the claim back. Now I check the day's claims before closing time, and call the clinic while the person who knows the answer is still there. In spring 2024, 11% of our claims were denied or sent back. Two years later it was 4%. Our billing company shares the credit, because it gave me its list of the usual reasons. I made the time by moving our shift plan from paper to Excel: eight hours of planning a week became one and a half.
+Re: Office Administrator, req 4471
 
-But a call fixes only one claim, and a week later the same desk forgets the same thing. So I also wrote down what a claim needs before it leaves, as one of eleven procedures for our front desks. New people learn from them. They used to need five weeks to work alone, and now it's two.
+Dear Northwind Hiring Team,
 
-Your posting asks for written procedures, and that is the part I'd enjoy most. I like an office that still runs when somebody is out sick. With 18 clinics, that only works when things are written down.
+In October, Northwind moved the scheduling and claims of 18 clinics into one office. I'm an office administrator for six dental clinics in Chicago, and our office does the same for them. When a claim bounces, or a clinic is short one person at the front desk, the call comes to me.
 
-I live in Logan Square, four office days suit me, and I can start two weeks after a written offer. I'd be glad to talk about what your clinics need first. Thank you for your time.
+In spring 2024, 11% of our claims were denied or returned, some of them for something as small as a missing X-ray. Since June 2024 I've gone through the day's claims every evening before the clinics close, and I call whoever can still fix what's missing. This spring it was 4%. On Fridays I follow up on what insurers haven't paid yet.
 
-Kind regards,
+The weekly plan for 38 people is mine too. It used to be on paper, and it took me a full day. Now it's an Excel workbook, and I'm done in an hour and a half.
+
+You want procedures that every clinic can use. That's the part of my job I like best. I've written eleven for our front desks, starting with a card terminal that kept freezing. A new coworker tried them without my help, and where they got stuck I rewrote the step. Since then, nine new people have learned the job with them.
+
+My claims today are dental, and until early 2023 I checked CPT and ICD-10 codes at a physical therapy clinic, so I've worked with both.
+
+I live in Logan Square, and four days a week in the office works for me. I can start two weeks after a written offer and your checks. I'd like to hear which denials you've seen most since October.
+
+Thank you,
 
 John Smith

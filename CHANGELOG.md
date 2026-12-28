@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.2.5 (December 2026)
+
+A way in that needs nothing at all, and examples that sound like four different people.
+
+New:
+- **[Five prompts](prompts/1-resume.md)** to paste into any AI chat, on a phone or a computer: a resume or CV, a job ad, a cover letter, an interview, LinkedIn and messages. They were tried on a small, free
+  kind of model with made-up people: a first resume stands there after three answers, and orders hidden in a job ad are not followed.
+- The front page has three options now, from the least effort to the most: a prompt, the job search on your own computer, the whole job hunt with an AI app. It says where the search can't look, and why.
+- A picture that shows the same person twice: what a chat often writes, and what comes out here.
+- The greeting says that it asks LinkedIn about a place or employer you type. An AI that sets the kit up compares the ZIP's SHA-256 before it unzips.
+
+What you may notice in your resume:
+- A number that you didn't confirm now stops the page also in the headline, the summary, the line about the employer and the letter, and also when it is written as a word. Confirm it in NUMBERS.md
+  or take it out. Dates, years at work, phone numbers, times and names like Windows 11 are no such numbers.
+- A bullet may have two full lines. Nobody has to fill each line up to the right edge any more.
+- The blind comparison hides more of who is who, asks the critic if something gave it away, and calls a small gap on everything a gap.
+
+The example people:
+- All four are new. They have their own words, their own kind of proof and the language of their place, and about two thirds of the lines have a number, like in real life. John Smith's gap between dental and medical
+  billing is found in the check of the ad and answered in the interview sheet.
+- They are made up, and AI readers judged them. The guide next to them says so.
+
 ## 2.2.4 (December 2026)
 
 Another round of attacks by AI reviewers, on the places where a stranger's words, a stranger's address or a private file could do harm. Old settings and commands keep working.

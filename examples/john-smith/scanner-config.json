@@ -11,12 +11,12 @@
   ],
   "max_detail_fetches": 60,
   "max_age_hours": 48,
-  "max_picks": 3,
+  "max_picks": 4,
   "title_exclude_seniority": ["senior", "lead", "principal", "manager", "director", "head", "vp", "chief", "supervisor"],
   "title_exclude_words": ["executive assistant", "medical assistant", "dental assistant", "sales", "recruiter", "intern", "volunteer"],
   "title_exceptions": [],
   "wanted_titles": ["office administrator", "office coordinator", "administrative coordinator", "administrative assistant"],
-  "skills": [["scheduling", "schedule", "schedules"], ["insurance claims", "claims", "billing"], ["excel", "spreadsheets"], ["front desk", "front-desk", "reception"], ["supplies", "ordering"], ["quickbooks", "bookkeeping"], ["records", "filing"]],
+  "skills": [["scheduling", "schedule", "schedules"], ["insurance claims", "claims", "billing"], ["written procedures", "procedures"], ["excel", "spreadsheets"], ["front desk", "front-desk", "reception"], ["supplies", "ordering"], ["quickbooks", "bookkeeping"], ["records", "filing"]],
   "must_mention": [["scheduling", "schedule", "schedules"]],
   "min_skills": 3,
   "min_skills_other_titles": 5,
@@ -39,7 +39,7 @@
     "CedarVale Energy | Administrative Assistant | https://cedarvale.example.com/jobs/CV311",
     "Meridian Vale Financial | Office Administrator | https://www.linkedin.com/jobs/view/0000000006/"
   ],
-  "flag_companies": ["Bramble Point Staffing"],
+  "flag_companies": ["Cedarline Dental Supply"],
   "agency_words": ["staffing", "recruitment", "recruiting", "talent"],
   "email": {"mode": "smtp", "from": "john.smith.jobs@example.com", "to": "john.smith.digest@example.com", "smtp_host": "smtp.example.com", "smtp_port": 465, "subject_prefix": "John | office jobs"}
 }
