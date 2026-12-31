@@ -4,7 +4,9 @@ Take the route from `browser:` in `<data>/PROGRESS.md`:
 - **Browser:** your tool controls a browser (`docs/09-tool-setup.md`). The user says yes before you fill in the
   form, signs in, sees it filled in on one screen, and approves the submit. Every time.
 - **Manual packet:** your tool can't, or the user prefers to click. Write every answer ready to paste, in
-  the form's order, plus the resume path. The user fills it in. A form on LinkedIn (Easy Apply) always goes this way.
+  the form's order, plus the resume path. The user fills it in. On LinkedIn Easy Apply this is the
+  default (automation can restrict a LinkedIn account). Fill it in the browser only if the user explicitly asks
+  after that warning, with the same approval before the submit.
 
 Each application needs its own go-ahead: "Apply to X" covers X only. Log it in `<data>/AUTHORIZATIONS.md`.
 A handoff is NOT permission to submit. If the resume file, salary answer, location or job changes after the

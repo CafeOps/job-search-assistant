@@ -42,8 +42,8 @@ about the work, not for a job: "What does a normal week look like, and what do n
 - Keep those notes for a strong APPLY: first the person who runs the team, then the recruiter. Someone they are already connected with gets a normal message.
 - An open profile (free "Message" button) allows a longer message with the PDF attached.
 - One recruiter per company at a time. Don't ask strangers for referrals.
-- Draft only. On LinkedIn the user sends each note themselves. An email you may send once they approve its exact text. Never message anyone from their
-  account on your own.
+- Draft first. The user sends each note, or explicitly approves its exact text before you send it (on LinkedIn, warn once that automated messaging
+  can restrict the account and let them choose). Never message anyone from their account on your own.
 
 **Weak:** "Hi, I came across your profile and would love to connect and explore opportunities."
 

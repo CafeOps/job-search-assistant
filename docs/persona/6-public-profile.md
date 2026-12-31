@@ -29,8 +29,9 @@ can check: a licence, a link, a finished project, a recommendation.
 
 ## Who edits
 
-You draft every field under "Profile text" in `<data>/PERSONA.md`, note it in PROGRESS.md, and put the full text in the chat too. The user approves each one and pastes it in. Don't type or click on
-LinkedIn for them: it can restrict accounts that an AI agent works in.
+You draft every field under "Profile text" in `<data>/PERSONA.md`, note it in PROGRESS.md, and put the full text in the chat too. The user approves each one and, by default, pastes it in.
+If they explicitly ask you to type or click on LinkedIn, warn once, in one line, that it can restrict accounts that an AI agent works in.
+Then follow their call. They still approve each field and each save.
 
 ## Field by field
 

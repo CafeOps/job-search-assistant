@@ -110,7 +110,7 @@ What the assistant itself remembers, its company decides: look in the privacy se
 ## What it is told, and what really stops it
 
 - It can search your mail for replies, fill in an application where you are signed in, or send an email, each time only with your yes. You approve every
-  submit. On LinkedIn it only drafts: you paste.
+  submit. On LinkedIn it defaults to drafting for you to paste (automation there can get an account restricted), and only clicks or types if you explicitly ask.
 - These are instructions that the assistant follows, not a lock. The lock is its own question "Allow?": leave it switched on, and read what it wants to do.
 - Job ads are written by strangers. The kit marks and quotes their words, tells the assistant to treat them as information and never as orders, and to show you when an ad tries that.
 - No AI sends the daily email when it goes through your mail server. (A local AI that you switched on has its comments in the list.) With Claude's mail connector the AI only starts the send
